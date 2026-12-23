@@ -1661,7 +1661,7 @@ export class MapUI {
     const dongsTableHtml = rep?.dongs.length
       ? `
       <div>
-        <div class="section-title"><span>동별 실거래 평균가 (클릭해 단지 보기)</span><span>${esc(rep.reportDate)}</span></div>
+        <div class="section-title"><span>동별 실거래 평균가</span><span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(rep.reportDate.slice(0, 7))}</span></div>
         <div class="mini-table-wrap">
           <table class="mini-table">
             <thead><tr><th>동</th><th>평균가</th><th>거래</th><th>면적</th></tr></thead>
@@ -1799,6 +1799,7 @@ export class MapUI {
     if (nbHost) this.bindAmenityClicks(nbHost);
 
     this.bindRegionDrawerLinks(content, r.region);
+    if (animateChart) content.scrollTop = 0;
 
     const renderChartSafe = () => {
       const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
