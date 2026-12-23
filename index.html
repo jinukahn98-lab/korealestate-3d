@@ -132,6 +132,7 @@
             <button class="chip" data-sort="year">신축순</button>
           </div>
           <div id="apt-count-label" class="apt-count-label">수도권 단지 로딩 중…</div>
+          <div id="apt-active-region-bar" class="apt-region-filter-bar hidden"></div>
         </div>
         <div id="complex-flagship-wrap"></div>
         <div id="complex-list" class="card-list"></div>
@@ -151,7 +152,7 @@
 
       <div id="pane-sim" class="pane hidden">
         <div class="sim-intro">
-          <div class="sim-desc">가중치를 조정하면 광역 3D 타워 높이와 지역 순위가 실시간으로 재계산됩니다.</div>
+          <div class="sim-desc">가중치를 조정하면 지도 권역 색상과 지역 순위가 실시간으로 재계산됩니다.</div>
           <div class="sim-preset-row">
             <button id="sim-default" class="mini-btn">기본 v3</button>
             <button id="sim-ml" class="mini-btn accent">ML 최적화</button>
@@ -187,7 +188,7 @@
       <button class="layer-chip active" data-layer="hospitals" aria-pressed="true">병원</button>
       <button class="layer-chip active" data-layer="culture" aria-pressed="true">문화</button>
       <button class="layer-chip active" data-layer="jobHubs" aria-pressed="true">업무지구</button>
-      <button class="layer-chip active" data-layer="towers" aria-pressed="true">타워</button>
+      <button class="layer-chip" data-layer="towers" aria-pressed="false">3D기둥</button>
       <button class="layer-chip active" data-layer="gtxArcs" aria-pressed="true">GTX</button>
       <button class="layer-chip active" data-layer="boundaries" aria-pressed="true">경계</button>
     </div>

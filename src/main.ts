@@ -24,6 +24,7 @@ async function bootstrap(): Promise<void> {
         onHoverBuilding: (info, x, y) => ui?.showBuildingTooltip(info, x, y),
         onHoverRealApt: (apt, x, y) => ui?.showRealAptTooltip(apt, x, y),
         onSelectRegion: (region) => ui?.openDetailDrawer(region),
+        onSelectUnscoredRegion: (regionName) => ui?.openUnscoredRegionDrawer(regionName),
         onSelectComplex: (complex, analysis) => ui?.openComplexDrawer(complex, analysis),
         onSelectRealApt: (apt, analysis) => ui?.openRealAptDrawer(apt, analysis),
         onSelectBuilding: (ctx) => ui?.openBuildingDrawer(ctx),

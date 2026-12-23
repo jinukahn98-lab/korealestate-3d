@@ -50,11 +50,34 @@ export interface MapCallbacks {
   onHoverBuilding: (info: BuildingHoverInfo | null, x: number, y: number) => void;
   onHoverRealApt: (apt: RealAptComplex | null, x: number, y: number) => void;
   onSelectRegion: (region: EnrichedRegion | null) => void;
+  onSelectUnscoredRegion?: (regionName: string) => void;
   onSelectComplex: (complex: FlagshipComplex | null, analysis: NearbyAnalysis | null) => void;
   onSelectRealApt: (apt: RealAptComplex | null, analysis: NearbyAnalysis | null) => void;
   onSelectBuilding: (ctx: PickedBuildingContext) => void;
   onUpdateAnalysis: (analysis: NearbyAnalysis) => void;
   onZoomChange: (zoom: number, isComplexView: boolean) => void;
+}
+
+function extendBoundsFromCoords(coords: unknown, bounds: [number, number, number, number]): void {
+  if (!Array.isArray(coords)) return;
+  if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
+    const lng = coords[0];
+    const lat = coords[1];
+    if (lng < bounds[0]) bounds[0] = lng;
+    if (lat < bounds[1]) bounds[1] = lat;
+    if (lng > bounds[2]) bounds[2] = lng;
+    if (lat > bounds[3]) bounds[3] = lat;
+    return;
+  }
+  for (const child of coords) extendBoundsFromCoords(child, bounds);
+}
+
+function computeGeomBounds(geom: GeoJSON.Geometry | null | undefined): [[number, number], [number, number]] | null {
+  if (!geom || !('coordinates' in geom)) return null;
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  extendBoundsFromCoords(geom.coordinates, b);
+  if (!Number.isFinite(b[0]) || !Number.isFinite(b[1])) return null;
+  return [[b[0], b[1]], [b[2], b[3]]];
 }
 
 const GRADE_COLORS = {
@@ -111,13 +134,17 @@ export class MapApp {
   private complexes: FlagshipComplex[];
   private sudogwonApts: RealAptComplex[];
   private aptById = new Map<string, RealAptComplex>();
+  private aptCountByRegion = new Map<string, number>();
   private regionByName = new Map<string, EnrichedRegion>();
+  private regionBoundsMap = new Map<string, [[number, number], [number, number]]>();
   private baseGeojson: GeoJSON.FeatureCollection;
   private currentMetric: MetricKey = 'score';
   private gradeFilter = 'all';
   private selectedName: string | null = null;
   private selectedComplexId: string | null = null;
   private selectedRealAptId: string | null = null;
+  private highlightRegion: string | null = null;
+  private highlightDong: string | null = null;
   private hoveredName: string | null = null;
   private activeAnalysisCenter: [number, number] | null = null;
   private activeAnalysisFilter: AmenityCategory | 'all' = 'all';
@@ -128,7 +155,7 @@ export class MapApp {
   private toggles: LayerToggles = {
     buildings3d: true,
     allApts: true,
-    towers: true,
+    towers: false,
     boundaries: true,
     gtxArcs: true,
     complexPins: true,
@@ -161,7 +188,16 @@ export class MapApp {
     this.baseGeojson = geojson;
     this.cb = callbacks;
     regions.forEach((r) => this.regionByName.set(r.region, r));
-    sudogwonApts.forEach((a) => this.aptById.set(a.id, a));
+    sudogwonApts.forEach((a) => {
+      this.aptById.set(a.id, a);
+      this.aptCountByRegion.set(a.region, (this.aptCountByRegion.get(a.region) || 0) + 1);
+    });
+    for (const feat of geojson.features) {
+      const regName = feat.properties?.region as string | undefined;
+      if (!regName) continue;
+      const b = computeGeomBounds(feat.geometry);
+      if (b) this.regionBoundsMap.set(regName, b);
+    }
 
     const startPreset = CAMERA_PRESETS[0];
 
@@ -286,36 +322,41 @@ export class MapApp {
     const features = this.baseGeojson.features.map((feat) => {
       const regName = feat.properties?.region as string | undefined;
       const r = regName ? this.regionByName.get(regName) : undefined;
+      const aptCount = regName ? (this.aptCountByRegion.get(regName) || 0) : 0;
+      const isSelected = !!regName && regName === this.selectedName;
+      const isHovered = !!regName && regName === this.hoveredName;
       if (!r) {
         return {
           ...feat,
           properties: {
             ...feat.properties,
             hasData: false,
-            visible: true,
-            fillColor: isDark ? '#111827' : '#cbd5e1',
-            fillOpacity: isDark ? 0.14 : 0.08,
-            selected: false,
-            hovered: false,
+            hasApts: aptCount > 0,
+            aptCount,
+            visible: aptCount > 0 && this.gradeFilter === 'all',
+            fillColor: aptCount > 0 ? (isDark ? '#334155' : '#94a3b8') : (isDark ? '#111827' : '#cbd5e1'),
+            fillOpacity: isSelected ? 0.22 : isHovered && aptCount > 0 ? 0.16 : isDark ? 0.1 : 0.06,
+            selected: isSelected,
+            hovered: isHovered,
           },
         };
       }
       const norm = getMetricNormalized(r, this.currentMetric, bounds);
       const color = colorForMetric(r, this.currentMetric, norm, GRADE_COLORS);
       const matches = this.gradeFilter === 'all' || r.gradeKey === this.gradeFilter;
-      const isSelected = r.region === this.selectedName;
-      const isHovered = r.region === this.hoveredName;
 
       return {
         ...feat,
         properties: {
           ...feat.properties,
           hasData: true,
+          hasApts: aptCount > 0,
+          aptCount,
           region: r.region,
           shortName: r.shortName,
           visible: matches,
           fillColor: color,
-          fillOpacity: !matches ? 0.02 : isSelected ? 0.34 : isHovered ? 0.28 : isDark ? 0.16 : 0.14,
+          fillOpacity: !matches ? 0.02 : isSelected ? 0.26 : isHovered ? 0.2 : isDark ? 0.13 : 0.11,
           selected: isSelected,
           hovered: isHovered,
           score: r.score,
@@ -324,6 +365,34 @@ export class MapApp {
     });
 
     return { type: 'FeatureCollection', features };
+  }
+
+  private buildRegionLabelsGeoJson(): GeoJSON.FeatureCollection {
+    return {
+      type: 'FeatureCollection',
+      features: this.regions.map((r) => {
+        const aptCount = this.aptCountByRegion.get(r.region) || 0;
+        const metricTxt =
+          this.currentMetric === 'price' && r.avgPrice > 0
+            ? `${r.avgPrice.toFixed(1)}억`
+            : this.currentMetric === 'jeonse' && r.jeonseRate > 0
+              ? `${r.jeonseRate.toFixed(0)}%`
+              : this.currentMetric === 'momentum'
+                ? `${r.momentumPct > 0 ? '+' : ''}${r.momentumPct.toFixed(1)}%`
+                : `${r.score.toFixed(0)}점`;
+        const sub = aptCount > 0 ? `${metricTxt} · ${aptCount}단지` : metricTxt;
+        return {
+          type: 'Feature',
+          properties: {
+            region: r.region,
+            name: r.shortName,
+            labelText: `${r.shortName}\n${sub}`,
+            selected: r.region === this.selectedName,
+          },
+          geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
+        };
+      }),
+    };
   }
 
   private installDataLayers(): void {
@@ -352,7 +421,7 @@ export class MapApp {
               ['linear'],
               ['zoom'],
               10.5, ['get', 'fillOpacity'],
-              13.2, this.buildingColorMode === 'heatmap' ? 0.2 : 0.03,
+              13.2, this.buildingColorMode === 'heatmap' ? 0.16 : 0.03,
             ],
           },
         },
@@ -370,48 +439,49 @@ export class MapApp {
           paint: {
             'line-color': [
               'case',
-              ['get', 'selected'], '#ffffff',
+              ['get', 'selected'], isDark ? '#38bdf8' : '#0284c7',
               ['get', 'hovered'], '#38bdf8',
               ['get', 'hasData'], ['get', 'fillColor'],
               isDark ? 'rgba(148,163,184,0.16)' : 'rgba(71,85,105,0.22)',
             ],
-            'line-width': ['case', ['get', 'selected'], 2.4, ['get', 'hovered'], 1.8, ['get', 'hasData'], 1.1, 0.4],
-            'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.0, 0.72, 13.8, 0.3],
+            'line-width': ['case', ['get', 'selected'], 2.8, ['get', 'hovered'], 1.9, ['get', 'hasData'], 1.15, 0.4],
+            'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.0, 0.8, 13.8, 0.42],
           },
         },
         labelLayerId
       );
     }
 
-    const labelPoints: GeoJSON.FeatureCollection = {
-      type: 'FeatureCollection',
-      features: this.regions.map((r) => ({
-        type: 'Feature',
-        properties: { region: r.region, name: r.shortName },
-        geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
-      })),
-    };
+    const labelPoints = this.buildRegionLabelsGeoJson();
     if (!this.map.getSource('region-labels')) {
       this.map.addSource('region-labels', { type: 'geojson', data: labelPoints });
+    } else {
+      (this.map.getSource('region-labels') as maplibregl.GeoJSONSource).setData(labelPoints);
     }
     if (!this.map.getLayer('region-labels-layer')) {
       this.map.addLayer({
         id: 'region-labels-layer',
         type: 'symbol',
         source: 'region-labels',
-        minzoom: 8.6,
+        minzoom: 8.4,
         maxzoom: 12.6,
         layout: {
-          'text-field': ['get', 'name'],
+          'text-field': ['get', 'labelText'],
           'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 8.6, 10, 11.5, 12.5],
-          'text-offset': [0, 1.2],
-          'text-anchor': 'top',
+          'text-size': ['interpolate', ['linear'], ['zoom'], 8.4, 9.5, 11.2, 11.5],
+          'text-line-height': 1.2,
+          'text-anchor': 'center',
+          'text-allow-overlap': false,
+          'text-padding': 4,
         },
         paint: {
-          'text-color': isDark ? 'rgba(241,245,249,0.9)' : 'rgba(15,23,42,0.88)',
-          'text-halo-color': isDark ? 'rgba(9,13,22,0.92)' : 'rgba(255,255,255,0.95)',
-          'text-halo-width': 1.5,
+          'text-color': [
+            'case',
+            ['get', 'selected'], isDark ? '#7dd3fc' : '#0369a1',
+            isDark ? 'rgba(241,245,249,0.94)' : 'rgba(15,23,42,0.92)',
+          ],
+          'text-halo-color': isDark ? 'rgba(9,13,22,0.92)' : 'rgba(255,255,255,0.96)',
+          'text-halo-width': 2.0,
         },
       });
     }
@@ -976,6 +1046,8 @@ export class MapApp {
           properties: {
             id: a.id,
             name: a.name,
+            region: a.region,
+            dong: a.dong,
             price: a.latestPrice > 0 ? a.latestPrice : a.avgPrice,
             priceLabel: `${(a.latestPrice > 0 ? a.latestPrice : a.avgPrice).toFixed(1)}억`,
             tradeCount: a.tradeCount,
@@ -987,8 +1059,8 @@ export class MapApp {
         type: 'geojson',
         data: geo,
         cluster: true,
-        clusterMaxZoom: 12,
-        clusterRadius: 48,
+        clusterMaxZoom: 11,
+        clusterRadius: 44,
       });
     }
 
@@ -1012,12 +1084,12 @@ export class MapApp {
           'circle-radius': [
             'step',
             ['get', 'point_count'],
-            14,
-            50, 18,
-            200, 22,
-            600, 27,
+            13,
+            50, 17,
+            200, 21,
+            600, 25,
           ],
-          'circle-opacity': isDark ? 0.82 : 0.86,
+          'circle-opacity': isDark ? 0.8 : 0.84,
           'circle-stroke-width': 2,
           'circle-stroke-color': isDark ? '#0f172a' : '#ffffff',
         },
@@ -1049,15 +1121,15 @@ export class MapApp {
         type: 'circle',
         source: 'sudogwon-apts',
         filter: ['!', ['has', 'point_count']],
-        minzoom: 11.2,
+        minzoom: 10.6,
         layout: { visibility: vis },
         paint: {
           'circle-radius': [
             'interpolate',
             ['linear'],
             ['zoom'],
-            11.2, 3.0,
-            13.5, 4.8,
+            10.6, 3.0,
+            13.2, 4.8,
             15.5, 6.8,
           ],
           'circle-color': [
@@ -1083,12 +1155,12 @@ export class MapApp {
         type: 'symbol',
         source: 'sudogwon-apts',
         filter: ['!', ['has', 'point_count']],
-        minzoom: 13.1,
+        minzoom: 12.4,
         layout: {
           visibility: vis,
           'text-field': ['concat', ['get', 'name'], ' ', ['get', 'priceLabel']],
           'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 13.1, 9.8, 15.5, 11.5],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 12.4, 9.5, 15.5, 11.5],
           'text-offset': [0, 0.85],
           'text-anchor': 'top',
           'text-max-width': 10,
@@ -1439,10 +1511,16 @@ export class MapApp {
 
       const towerHit = this.native3d.pickTower(e.point);
       let hitName: string | null = towerHit;
+      if (!hitName && this.map.getLayer('region-labels-layer') && z < 12.6) {
+        const lFeats = this.map.queryRenderedFeatures(e.point, { layers: ['region-labels-layer'] });
+        if (lFeats.length > 0 && lFeats[0].properties?.region) {
+          hitName = String(lFeats[0].properties.region);
+        }
+      }
       if (!hitName && this.toggles.boundaries && this.map.getLayer('sigungu-fill')) {
         const feats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
         for (const f of feats) {
-          if (f.properties?.hasData && f.properties?.visible) {
+          if ((f.properties?.hasData || f.properties?.hasApts) && f.properties?.visible) {
             hitName = String(f.properties.region);
             break;
           }
@@ -1501,12 +1579,26 @@ export class MapApp {
             src.getClusterExpansionZoom(clusterId).then((zoom) => {
               this.map.easeTo({
                 center: geom.coordinates as [number, number],
-                zoom: Math.min(15.2, zoom + 0.5),
+                zoom: Math.min(15.2, Math.max(zoom + 0.6, 12.6)),
                 duration: 600,
               });
             }).catch(() => {});
             return;
           }
+        }
+      }
+
+      // Priority 3: clicking a region label cleanly drills down into that region's complexes
+      if (z < 12.6 && this.map.getLayer('region-labels-layer')) {
+        const lFeats = this.map.queryRenderedFeatures(e.point, { layers: ['region-labels-layer'] });
+        if (lFeats.length > 0 && lFeats[0].properties?.region) {
+          const hitRegion = String(lFeats[0].properties.region);
+          this.clearPickedPin();
+          this.selectedComplexId = null;
+          this.native3d.setSelectedComplex(null);
+          this.syncMarkerVisibility();
+          this.selectRegion(hitRegion, true);
+          return;
         }
       }
 
@@ -1554,7 +1646,7 @@ export class MapApp {
       if (!hitName && this.toggles.boundaries && this.map.getLayer('sigungu-fill')) {
         const feats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
         for (const f of feats) {
-          if (f.properties?.hasData && f.properties?.visible) {
+          if ((f.properties?.hasData || f.properties?.hasApts) && f.properties?.visible) {
             hitName = String(f.properties.region);
             break;
           }
@@ -1566,7 +1658,7 @@ export class MapApp {
         this.selectedComplexId = null;
         this.native3d.setSelectedComplex(null);
         this.syncMarkerVisibility();
-        this.selectRegion(hitName, z < COMPLEX_ZOOM_THRESHOLD);
+        this.selectRegion(hitName, z < 13.0);
       }
     });
 
@@ -1581,6 +1673,8 @@ export class MapApp {
   public refreshGeoJson(): void {
     const src = this.map.getSource('korea-sigungu') as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(this.buildStyledGeoJson());
+    const lblSrc = this.map.getSource('region-labels') as maplibregl.GeoJSONSource | undefined;
+    if (lblSrc) lblSrc.setData(this.buildRegionLabelsGeoJson());
   }
 
   public updateData(regions: EnrichedRegion[], metric: MetricKey): void {
@@ -1726,38 +1820,127 @@ export class MapApp {
   public flyToPreset(presetId: string): void {
     const p = CAMERA_PRESETS.find((x) => x.id === presetId);
     if (!p) return;
+    if (presetId === 'metro' || presetId === 'korea') {
+      this.highlightRegion = null;
+      this.highlightDong = null;
+      this.selectedName = null;
+      this.native3d.setSelected(null);
+      this.refreshGeoJson();
+      this.syncSelectedAptStyle();
+    }
     this.map.flyTo({
       center: p.center,
       zoom: p.zoom,
       pitch: p.pitch,
       bearing: p.bearing,
       padding: { top: 64, bottom: 24, left: 0, right: 0 },
-      duration: 1450,
+      duration: 1350,
       essential: true,
     });
+  }
+
+  public setAptRegionHighlight(regionName: string | null, dongName: string | null = null): void {
+    this.highlightRegion = regionName;
+    this.highlightDong = dongName;
+    this.syncSelectedAptStyle();
+  }
+
+  public flyToPoints(points: [number, number][], maxZoom = 14.3): void {
+    if (!points.length) return;
+    const isWide = window.innerWidth >= 1024;
+    const padding = {
+      top: 84,
+      bottom: 52,
+      left: isWide ? 310 : 28,
+      right: isWide ? 390 : 28,
+    };
+    if (points.length === 1) {
+      this.map.flyTo({
+        center: points[0],
+        zoom: Math.min(maxZoom, 14.2),
+        pitch: 56,
+        padding,
+        duration: 950,
+        essential: true,
+      });
+      return;
+    }
+    let minLng = Infinity;
+    let minLat = Infinity;
+    let maxLng = -Infinity;
+    let maxLat = -Infinity;
+    for (const [lng, lat] of points) {
+      if (lng < minLng) minLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lng > maxLng) maxLng = lng;
+      if (lat > maxLat) maxLat = lat;
+    }
+    if (maxLng - minLng < 0.002 && maxLat - minLat < 0.002) {
+      this.map.flyTo({
+        center: [(minLng + maxLng) / 2, (minLat + maxLat) / 2],
+        zoom: Math.min(maxZoom, 14.1),
+        pitch: 56,
+        padding,
+        duration: 950,
+        essential: true,
+      });
+      return;
+    }
+    this.map.fitBounds(
+      [[minLng, minLat], [maxLng, maxLat]],
+      { padding, maxZoom, pitch: 52, duration: 950, essential: true }
+    );
   }
 
   private syncSelectedAptStyle(): void {
     if (!this.map.getLayer('sudogwon-unclustered-dot')) return;
     const sel = this.selectedRealAptId ?? '';
+    const reg = this.highlightRegion;
+    const dong = this.highlightDong;
+
+    const matchCond: maplibregl.ExpressionSpecification | null = reg
+      ? dong
+        ? ['all', ['==', ['get', 'region'], reg], ['==', ['get', 'dong'], dong]]
+        : ['==', ['get', 'region'], reg]
+      : null;
+
     this.map.setPaintProperty('sudogwon-unclustered-dot', 'circle-radius', [
-      'case',
-      ['==', ['get', 'id'], sel],
-      9.0,
-      ['interpolate', ['linear'], ['zoom'], 11.2, 3.0, 13.5, 4.8, 15.5, 6.8],
-    ]);
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      10.6, ['case', ['==', ['get', 'id'], sel], 9.0, ...(matchCond ? [matchCond, 3.8] : []), 2.8],
+      13.2, ['case', ['==', ['get', 'id'], sel], 9.2, ...(matchCond ? [matchCond, 5.6] : []), 4.4],
+      15.5, ['case', ['==', ['get', 'id'], sel], 9.6, ...(matchCond ? [matchCond, 7.2] : []), 6.4],
+    ] as maplibregl.ExpressionSpecification);
+
+    this.map.setPaintProperty('sudogwon-unclustered-dot', 'circle-opacity', (
+      matchCond
+        ? ['case', ['==', ['get', 'id'], sel], 1.0, matchCond, 0.96, 0.18]
+        : 0.92
+    ) as maplibregl.ExpressionSpecification);
+
     this.map.setPaintProperty('sudogwon-unclustered-dot', 'circle-stroke-width', [
       'case',
       ['==', ['get', 'id'], sel],
       3.0,
-      1.4,
-    ]);
+      ...(matchCond ? [matchCond, 1.8] : []),
+      1.2,
+    ] as maplibregl.ExpressionSpecification);
+
     this.map.setPaintProperty('sudogwon-unclustered-dot', 'circle-stroke-color', [
       'case',
       ['==', ['get', 'id'], sel],
       '#10b981',
       this.mood === 'night' ? '#0f172a' : '#ffffff',
     ]);
+
+    if (this.map.getLayer('sudogwon-unclustered-label')) {
+      this.map.setPaintProperty('sudogwon-unclustered-label', 'text-opacity', (
+        matchCond
+          ? ['case', ['==', ['get', 'id'], sel], 1.0, matchCond, 1.0, 0.22]
+          : 1.0
+      ) as maplibregl.ExpressionSpecification);
+    }
   }
 
   public selectComplex(complexId: string | null, fly = true): void {
@@ -1776,6 +1959,9 @@ export class MapApp {
     if (!c) return;
 
     this.selectedName = c.region;
+    this.highlightRegion = c.region;
+    this.highlightDong = null;
+    this.syncSelectedAptStyle();
     this.native3d.setSelected(c.region);
     this.refreshGeoJson();
     if (this.pickedPinMarker) {
@@ -1798,10 +1984,10 @@ export class MapApp {
         padding: {
           top: 72,
           bottom: 40,
-          left: isWide ? 210 : 0,
+          left: isWide ? 240 : 0,
           right: isWide ? 360 : 0,
         },
-        duration: 1300,
+        duration: 1200,
         essential: true,
       });
     }
@@ -1810,17 +1996,19 @@ export class MapApp {
   public selectRealApt(apt: RealAptComplex | null, fly = true): void {
     this.selectedComplexId = null;
     this.selectedRealAptId = apt?.id ?? null;
-    this.syncSelectedAptStyle();
     this.native3d.setSelectedComplex(null);
     this.syncMarkerVisibility();
 
     if (!apt) {
       this.clearPickedPin();
+      this.syncSelectedAptStyle();
       this.cb.onSelectRealApt(null, null);
       return;
     }
 
     this.selectedName = apt.region;
+    this.highlightRegion = apt.region;
+    this.syncSelectedAptStyle();
     this.native3d.setSelected(apt.region);
     this.refreshGeoJson();
 
@@ -1835,15 +2023,15 @@ export class MapApp {
       this.map.flyTo({
         center: [apt.lng, apt.lat],
         zoom: Math.max(this.map.getZoom(), 14.5),
-        pitch: 62,
+        pitch: 60,
         bearing: this.map.getBearing(),
         padding: {
           top: 72,
           bottom: 40,
-          left: isWide ? 210 : 0,
+          left: isWide ? 240 : 0,
           right: isWide ? 360 : 0,
         },
-        duration: 1100,
+        duration: 1050,
         essential: true,
       });
     }
@@ -1859,11 +2047,11 @@ export class MapApp {
       this.map.easeTo({
         center: [lng, lat],
         zoom: Math.max(this.map.getZoom(), 15.1),
-        pitch: 62,
+        pitch: 60,
         padding: {
           top: 72,
           bottom: 40,
-          left: isWide ? 210 : 0,
+          left: isWide ? 240 : 0,
           right: isWide ? 360 : 0,
         },
         duration: 750,
@@ -1875,39 +2063,69 @@ export class MapApp {
   public selectRegion(regionName: string | null, fly = true): void {
     this.selectedName = regionName;
     this.selectedRealAptId = null;
-    this.syncSelectedAptStyle();
+    this.highlightRegion = regionName;
+    this.highlightDong = null;
+    this.activeAnalysisCenter = null;
+    this.renderAnalysisOverlay(null);
+    this.clearPickedPin();
+    this.selectedComplexId = null;
+    this.native3d.setSelectedComplex(null);
     this.native3d.setSelected(regionName);
+    this.syncSelectedAptStyle();
+    this.syncMarkerVisibility();
     this.refreshGeoJson();
 
     if (!regionName) {
-      this.clearPickedPin();
-      this.selectedComplexId = null;
-      this.native3d.setSelectedComplex(null);
-      this.syncMarkerVisibility();
       this.cb.onSelectRegion(null);
       return;
     }
 
     const r = this.regionByName.get(regionName);
-    if (!r) return;
-    this.cb.onSelectRegion(r);
+    if (r) {
+      this.cb.onSelectRegion(r);
+    } else if (this.aptCountByRegion.get(regionName)) {
+      this.cb.onSelectUnscoredRegion?.(regionName);
+    } else {
+      return;
+    }
 
     if (fly) {
       const isWide = window.innerWidth >= 1024;
-      this.map.flyTo({
-        center: [r.lng, r.lat],
-        zoom: 11.1,
-        pitch: 60,
-        bearing: this.map.getBearing(),
-        padding: {
-          top: 72,
-          bottom: 40,
-          left: isWide ? 220 : 0,
-          right: isWide ? 360 : 0,
-        },
-        duration: 1100,
-        essential: true,
-      });
+      const padding = {
+        top: 84,
+        bottom: 48,
+        left: isWide ? 310 : 28,
+        right: isWide ? 390 : 28,
+      };
+      const bounds = this.regionBoundsMap.get(regionName);
+      if (bounds && this.aptCountByRegion.get(regionName)) {
+        // Fit the district nicely while ensuring zoom is high enough to reveal individual complexes
+        this.map.fitBounds(bounds, {
+          padding,
+          maxZoom: 13.6,
+          pitch: 46,
+          duration: 1050,
+          essential: true,
+        });
+      } else if (bounds) {
+        this.map.fitBounds(bounds, {
+          padding,
+          maxZoom: 12.8,
+          pitch: 42,
+          duration: 1050,
+          essential: true,
+        });
+      } else if (r) {
+        this.map.flyTo({
+          center: [r.lng, r.lat],
+          zoom: 12.8,
+          pitch: 46,
+          bearing: this.map.getBearing(),
+          padding,
+          duration: 1050,
+          essential: true,
+        });
+      }
     }
   }
 }

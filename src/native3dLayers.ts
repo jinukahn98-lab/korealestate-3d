@@ -86,7 +86,7 @@ export class Native3DLayers {
   private hoveredRegion: string | null = null;
   private selectedComplexId: string | null = null;
   private isDark = false;
-  private showTowers = true;
+  private showTowers = false;
   private showArcs = true;
   private showComplexPins = true;
 
@@ -105,13 +105,12 @@ export class Native3DLayers {
       const isHovered = r.region === this.hoveredRegion;
       const norm = getMetricNormalized(r, this.currentMetric, bounds);
       const shaped = Math.pow(norm, this.currentMetric === 'price' ? 1.05 : 1.35);
-      const heightM = matches ? Math.round(1400 + shaped * 14000) : 280;
+      const heightM = matches ? Math.round(450 + shaped * 4800) : 120;
       const color = colorForMetric(r, this.currentMetric, norm, GRADE_COLORS);
-      const capColor = mixWithWhite(color, isSelected || isHovered ? 0.65 : 0.36);
+      const capColor = mixWithWhite(color, isSelected || isHovered ? 0.55 : 0.3);
 
-      // Radius scaled lightly by metro density so Seoul gus stay crisp without overlapping
-      const baseR = r.province === '서울' ? 1250 : r.province === '경기' || r.province === '인천' ? 1650 : 2100;
-      const rad = baseR * (isSelected || isHovered ? 1.18 : 1.0);
+      const baseR = r.province === '서울' ? 950 : r.province === '경기' || r.province === '인천' ? 1300 : 1700;
+      const rad = baseR * (isSelected || isHovered ? 1.15 : 1.0);
       const ring = makePolygonRing(r.lng, r.lat, rad, 6);
 
       features.push({
@@ -121,10 +120,10 @@ export class Native3DLayers {
           visible: matches,
           height: heightM,
           capBase: heightM,
-          capTop: heightM + (isSelected ? 650 : 420),
+          capTop: heightM + (isSelected ? 260 : 160),
           color: matches ? color : this.isDark ? '#1e293b' : '#cbd5e1',
           capColor: matches ? capColor : this.isDark ? '#334155' : '#e2e8f0',
-          opacity: matches ? (isSelected || isHovered ? 0.96 : this.isDark ? 0.88 : 0.84) : 0.16,
+          opacity: matches ? (isSelected || isHovered ? 0.85 : this.isDark ? 0.68 : 0.62) : 0.12,
           selected: isSelected,
           hovered: isHovered,
         },
@@ -364,7 +363,7 @@ export class Native3DLayers {
           'fill-extrusion-color': ['get', 'color'],
           'fill-extrusion-height': ['get', 'height'],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-opacity': 0.72,
           'fill-extrusion-vertical-gradient': true,
         },
       });

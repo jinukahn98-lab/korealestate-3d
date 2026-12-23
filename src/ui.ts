@@ -92,7 +92,12 @@ export class MapUI {
   private searchQuery = '';
   private aptSearchQuery = '';
   private aptProvFilter = 'all';
+  private aptRegionFilter: string | null = null;
+  private aptDongFilter: string | null = null;
+  private unscoredRegionName: string | null = null;
   private aptSort: 'trades' | 'price' | 'jeonse' | 'year' = 'trades';
+  private regionAptSort: 'trades' | 'price' | 'jeonse' = 'trades';
+  private aptCountByRegion = new Map<string, number>();
   private selectedRegion: EnrichedRegion | null = null;
   private selectedComplex: FlagshipComplex | null = null;
   private selectedRealApt: RealAptComplex | null = null;
@@ -110,7 +115,7 @@ export class MapUI {
   private toggles: LayerToggles = {
     buildings3d: true,
     allApts: true,
-    towers: true,
+    towers: false,
     boundaries: true,
     gtxArcs: true,
     complexPins: true,
@@ -134,6 +139,9 @@ export class MapUI {
     this.mapApp = mapApp;
     this.state = state;
     for (const f of SIMULATOR_FACTORS) this.multipliers[f.key] = 1.0;
+    for (const a of state.sudogwonApts) {
+      this.aptCountByRegion.set(a.region, (this.aptCountByRegion.get(a.region) || 0) + 1);
+    }
 
     this.renderSourcePill();
     this.renderKPIs();
@@ -225,19 +233,131 @@ export class MapUI {
     this.panelToggleBtn.setAttribute('aria-expanded', String(open));
   }
 
+  private shortRegionLabel(regionName: string): string {
+    return regionName.replace(/^(서울특별시|경기도|인천광역시)\s*/, '');
+  }
+
+  private setTab(key: 'complex' | 'ranking' | 'dev' | 'cyk' | 'sim'): void {
+    const rankingControls = document.getElementById('ranking-controls')!;
+    document.querySelectorAll<HTMLButtonElement>('#panel-tabs .tab-item').forEach((t) => {
+      const active = t.dataset.tab === key;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.pane').forEach((p) => p.classList.add('hidden'));
+    document.getElementById(`pane-${key}`)?.classList.remove('hidden');
+    rankingControls.classList.toggle('hidden', key !== 'ranking');
+  }
+
+  private applyRegionFilter(regionName: string | null, dongName: string | null = null, switchTab = false): void {
+    this.aptRegionFilter = regionName;
+    this.aptDongFilter = regionName ? dongName : null;
+    if (regionName) {
+      this.aptProvFilter = 'all';
+      document.querySelectorAll('#apt-prov-chips .chip').forEach((c) => {
+        c.classList.toggle('active', (c as HTMLElement).dataset.prov === 'all');
+      });
+    }
+    this.mapApp.setAptRegionHighlight(this.aptRegionFilter, this.aptDongFilter);
+    this.renderComplexList();
+    if (switchTab) this.setTab('complex');
+  }
+
+  private getRegionApts(regionName: string, dongName?: string | null): RealAptComplex[] {
+    return this.state.sudogwonApts.filter((a) => {
+      if (a.region !== regionName) return false;
+      if (dongName && a.dong !== dongName) return false;
+      return true;
+    });
+  }
+
+  private findRegionNameMatch(rawRegion: string): string | null {
+    if (!rawRegion) return null;
+    if (this.state.regions.some((r) => r.region === rawRegion) || this.aptCountByRegion.has(rawRegion)) {
+      return rawRegion;
+    }
+    const prefix = this.state.regions.find((r) => r.region.startsWith(rawRegion));
+    if (prefix) return prefix.region;
+    for (const rName of this.aptCountByRegion.keys()) {
+      if (rName.startsWith(rawRegion)) return rName;
+    }
+    return null;
+  }
+
+  private findAptByNameInRegion(regionName: string, aptName: string): RealAptComplex | null {
+    const norm = (s: string) => s.replace(/[\s()\-_.·]/g, '').toLowerCase();
+    const target = norm(aptName);
+    if (!target) return null;
+    return (
+      this.state.sudogwonApts.find(
+        (a) => a.region === regionName && (norm(a.name) === target || norm(a.name).includes(target) || target.includes(norm(a.name)))
+      ) ?? null
+    );
+  }
+
+  private selectRealAptWithSnap(apt: RealAptComplex): void {
+    this.mapApp.selectRealApt(apt, true);
+    if (window.innerWidth <= 820) this.setPanelOpen(false);
+    forwardGeocodeComplex(apt.region, apt.dong, apt.name, apt.lat, apt.lng).then((hit) => {
+      if (!hit || this.selectedRealApt?.id !== apt.id) return;
+      const analysis = this.mapApp.recenterAnalysis(hit.lng, hit.lat, true);
+      this.updateNearbyAnalysis(analysis);
+    });
+  }
+
   private renderComplexList(): void {
     const flagWrap = document.getElementById('complex-flagship-wrap');
     const host = document.getElementById('complex-list')!;
     const countEl = document.getElementById('apt-count-label');
+    const filterBar = document.getElementById('apt-active-region-bar');
     const q = this.aptSearchQuery.trim().toLowerCase();
 
-    // Flagship quick chips when search is empty
+    // Active region / dong filter pill bar
+    if (filterBar) {
+      if (this.aptRegionFilter) {
+        const regLabel = this.shortRegionLabel(this.aptRegionFilter);
+        const regCnt = this.getRegionApts(this.aptRegionFilter, this.aptDongFilter).length;
+        filterBar.classList.remove('hidden');
+        filterBar.innerHTML = `
+          <div class="arf-chips">
+            <span class="arf-pill">
+              ${esc(regLabel)}${this.aptDongFilter ? ` · ${esc(this.aptDongFilter)}` : ''}
+              <small>${regCnt.toLocaleString('ko-KR')}단지</small>
+            </span>
+          </div>
+          <div class="arf-actions">
+            ${this.aptDongFilter ? `<button type="button" class="arf-btn" id="btn-clear-dong">동 해제</button>` : ''}
+            <button type="button" class="arf-btn clear" id="btn-clear-region">× 전체</button>
+          </div>`;
+        filterBar.querySelector('#btn-clear-dong')?.addEventListener('click', () => {
+          this.applyRegionFilter(this.aptRegionFilter, null, false);
+          if (this.aptRegionFilter) this.mapApp.selectRegion(this.aptRegionFilter, true);
+        });
+        filterBar.querySelector('#btn-clear-region')?.addEventListener('click', () => {
+          this.applyRegionFilter(null, null, false);
+          this.mapApp.flyToPreset('metro');
+        });
+      } else {
+        filterBar.classList.add('hidden');
+        filterBar.innerHTML = '';
+      }
+    }
+
+    // Flagship quick chips (filtered to selected region when active!)
     if (flagWrap) {
-      if (!q && this.aptProvFilter === 'all') {
+      const matchingFlagships = this.aptRegionFilter
+        ? this.state.complexes.filter((c) => c.region === this.aptRegionFilter && (!this.aptDongFilter || c.dong === this.aptDongFilter))
+        : !q && this.aptProvFilter === 'all'
+          ? this.state.complexes
+          : [];
+      if (matchingFlagships.length > 0 && !q) {
+        const title = this.aptRegionFilter
+          ? `${this.shortRegionLabel(this.aptRegionFilter)} 대표 랜드마크 (${matchingFlagships.length})`
+          : `대표 랜드마크 (${matchingFlagships.length})`;
         flagWrap.innerHTML = `
-          <div class="flagship-strip-title">대표 랜드마크 (${this.state.complexes.length})</div>
+          <div class="flagship-strip-title">${esc(title)}</div>
           <div class="flagship-chip-strip">
-            ${this.state.complexes
+            ${matchingFlagships
               .map(
                 (c) =>
                   `<button type="button" class="flagship-mini-chip ${this.selectedComplex?.id === c.id ? 'active' : ''}" data-complex-id="${esc(c.id)}">${esc(c.name)}</button>`
@@ -256,6 +376,8 @@ export class MapUI {
     }
 
     const filtered = this.state.sudogwonApts.filter((a) => {
+      if (this.aptRegionFilter && a.region !== this.aptRegionFilter) return false;
+      if (this.aptDongFilter && a.dong !== this.aptDongFilter) return false;
       if (this.aptProvFilter !== 'all' && !a.region.startsWith(this.aptProvFilter)) return false;
       if (!q) return true;
       return (
@@ -272,22 +394,26 @@ export class MapUI {
       return b.tradeCount - a.tradeCount;
     });
 
-    const shown = filtered.slice(0, 60);
+    const shown = filtered.slice(0, 80);
     if (countEl) {
       const total = this.state.sudogwonApts.length.toLocaleString('ko-KR');
       const matched = filtered.length.toLocaleString('ko-KR');
-      countEl.innerHTML = `<span>검색결과 <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>`;
+      const scope = this.aptRegionFilter ? `${esc(this.shortRegionLabel(this.aptRegionFilter))} 단지` : '검색결과';
+      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>`;
     }
 
     if (!shown.length) {
-      host.innerHTML = `<div style="padding:22px 10px;text-align:center;color:var(--text-muted);font-size:12px;">일치하는 수도권 단지가 없습니다.</div>`;
+      host.innerHTML = `<div style="padding:22px 10px;text-align:center;color:var(--text-muted);font-size:12px;">일치하는 수도권 단지가 없습니다.${this.aptRegionFilter ? '<br/><button type="button" class="mini-btn" id="empty-clear-reg" style="margin-top:8px">지역 필터 해제</button>' : ''}</div>`;
+      host.querySelector('#empty-clear-reg')?.addEventListener('click', () => {
+        this.applyRegionFilter(null, null, false);
+      });
       return;
     }
 
     host.innerHTML = shown
       .map((a) => {
         const isSel = this.selectedRealApt?.id === a.id;
-        const shortReg = a.region.replace(/^(서울특별시|경기도|인천광역시)\s*/, '');
+        const shortReg = this.shortRegionLabel(a.region);
         const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
         const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '연식미상';
         const jr = a.jeonseRate > 0 ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
@@ -313,14 +439,7 @@ export class MapUI {
       const go = () => {
         const apt = byId.get(el.dataset.aptId!);
         if (!apt) return;
-        this.mapApp.selectRealApt(apt, true);
-        if (window.innerWidth <= 820) this.setPanelOpen(false);
-        // Attempt live OSM Nominatim footprint snap so the pin lands directly on the real 3D apartment dong
-        forwardGeocodeComplex(apt.region, apt.dong, apt.name, apt.lat, apt.lng).then((hit) => {
-          if (!hit || this.selectedRealApt?.id !== apt.id) return;
-          const analysis = this.mapApp.recenterAnalysis(hit.lng, hit.lat, true);
-          this.updateNearbyAnalysis(analysis);
-        });
+        this.selectRealAptWithSnap(apt);
       };
       el.addEventListener('click', go);
       el.addEventListener('keydown', (e) => {
@@ -362,6 +481,7 @@ export class MapUI {
         const norm = getMetricNormalized(r, this.currentMetric, bounds);
         const metricColor = colorForMetric(r, this.currentMetric, norm, GRADE_COLORS);
         const isSel = !this.selectedComplex && !this.selectedBuilding && this.selectedRegion?.region === r.region;
+        const aptCnt = this.aptCountByRegion.get(r.region) || 0;
         const deltaHtml =
           Math.abs(r.scoreDelta) >= 0.1
             ? `<span class="r-delta ${r.scoreDelta > 0 ? 'pos' : 'neg'}">${r.scoreDelta > 0 ? '+' : ''}${r.scoreDelta.toFixed(1)}</span>`
@@ -372,7 +492,7 @@ export class MapUI {
             <div class="r-left">
               <span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>
               <div class="r-names">
-                <div class="r-name">${esc(r.shortName)}</div>
+                <div class="r-name">${esc(r.shortName)}${aptCnt > 0 ? `<small class="r-apt-cnt">${aptCnt}단지</small>` : ''}</div>
                 <div class="r-sub">${esc(r.province)} · ${r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'} · 전세 ${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(0)}%` : '—'}</div>
               </div>
             </div>
@@ -389,11 +509,12 @@ export class MapUI {
 
     host.querySelectorAll<HTMLButtonElement>('.region-row').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const regName = btn.dataset.region!;
         this.selectedComplex = null;
         this.selectedRealApt = null;
         this.selectedBuilding = null;
-        this.renderComplexList();
-        this.mapApp.selectRegion(btn.dataset.region!, true);
+        this.unscoredRegionName = null;
+        this.mapApp.selectRegion(regName, true);
         if (window.innerWidth <= 820) this.setPanelOpen(false);
       });
     });
@@ -401,16 +522,15 @@ export class MapUI {
 
   private renderDevList(): void {
     const host = document.getElementById('dev-list')!;
-    const regNames = new Set(this.state.regions.map((r) => r.region));
     const sorted = [...this.state.development].sort(
       (a, b) => (b.impact_score || 0) - (a.impact_score || 0)
     );
     host.innerHTML = sorted
       .slice(0, 60)
       .map((d) => {
-        const canJump = regNames.has(d.region);
+        const target = this.findRegionNameMatch(d.region);
         return `
-          <div class="mini-card" data-jump-region="${canJump ? esc(d.region) : ''}">
+          <div class="mini-card ${target ? '' : 'disabled'}" data-jump-region="${target ? esc(target) : ''}">
             <div class="mc-top">
               <div style="min-width:0">
                 <div class="mc-region">${esc(d.region)}</div>
@@ -439,14 +559,13 @@ export class MapUI {
 
   private renderCheongyakList(): void {
     const host = document.getElementById('cyk-list')!;
-    const regNames = new Set(this.state.regions.map((r) => r.region));
     host.innerHTML = this.state.cheongyak
       .slice(0, 50)
       .map((c) => {
-        const canJump = regNames.has(c.region);
+        const target = this.findRegionNameMatch(c.region);
         const comp = c.total_competition ? `${Number(c.total_competition).toFixed(1)}:1` : '접수/집계중';
         return `
-          <div class="mini-card" data-jump-region="${canJump ? esc(c.region) : ''}">
+          <div class="mini-card ${target ? '' : 'disabled'}" data-jump-region="${target ? esc(target) : ''}">
             <div class="mc-top">
               <div style="min-width:0">
                 <div class="mc-region">${esc(c.region)}</div>
@@ -659,16 +778,18 @@ export class MapUI {
     this.selectedRealApt = c ? this.findMatchingRealApt(c) : null;
     this.selectedBuilding = null;
     this.selectedBuildingMeta = null;
+    this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.fvAskingEok = null;
     this.fvAreaSqm = null;
-    this.renderComplexList();
     if (!c) {
       this.openDetailDrawer(null);
       return;
     }
     const r = this.state.regions.find((x) => x.region === c.region) || null;
     this.selectedRegion = r;
+    this.applyRegionFilter(c.region, null, false);
+    this.renderRegionList();
     document.body.classList.add('drawer-open');
     this.drawerEl.classList.add('open');
     this.drawerEl.setAttribute('aria-hidden', 'false');
@@ -680,16 +801,19 @@ export class MapUI {
     this.selectedComplex = null;
     this.selectedBuilding = null;
     this.selectedBuildingMeta = null;
+    this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.fvAskingEok = null;
     this.fvAreaSqm = null;
-    this.renderComplexList();
     if (!apt) {
       this.openDetailDrawer(null);
       return;
     }
     const r = this.state.regions.find((x) => x.region === apt.region) || null;
     this.selectedRegion = r;
+    if (!r) this.unscoredRegionName = apt.region;
+    this.applyRegionFilter(apt.region, this.aptDongFilter === apt.dong ? apt.dong : null, false);
+    this.renderRegionList();
     document.body.classList.add('drawer-open');
     this.drawerEl.classList.add('open');
     this.drawerEl.setAttribute('aria-hidden', 'false');
@@ -701,6 +825,7 @@ export class MapUI {
     this.selectedComplex = null;
     this.selectedRealApt = null;
     this.selectedBuildingMeta = null;
+    this.unscoredRegionName = null;
     this.selectedRegion = ctx.region;
     this.activeAnalysis = ctx.analysis;
     this.fvAskingEok = null;
@@ -724,7 +849,6 @@ export class MapUI {
       }
       const addrEl = document.getElementById('picked-addr-val');
       if (addrEl) addrEl.textContent = meta.road || meta.dong || meta.displayName.split(',')[0] || '—';
-      // Recompute valuation anchored to exact resolved dong average price if available!
       const valHost = document.getElementById('valuation-host');
       if (valHost && this.activeAnalysis) {
         valHost.innerHTML = this.renderValuationHtml(this.activeAnalysis);
@@ -733,14 +857,31 @@ export class MapUI {
     });
   }
 
+  public openUnscoredRegionDrawer(regionName: string): void {
+    this.selectedRegion = null;
+    this.selectedComplex = null;
+    this.selectedRealApt = null;
+    this.selectedBuilding = null;
+    this.selectedBuildingMeta = null;
+    this.activeAnalysis = null;
+    this.unscoredRegionName = regionName;
+    this.applyRegionFilter(regionName, null, true);
+    this.renderRegionList();
+    document.body.classList.add('drawer-open');
+    this.drawerEl.classList.add('open');
+    this.drawerEl.setAttribute('aria-hidden', 'false');
+    this.renderCurrentDrawer(true);
+  }
+
   public openDetailDrawer(r: EnrichedRegion | null): void {
     this.selectedRegion = r;
+    this.selectedComplex = null;
+    this.selectedRealApt = null;
+    this.selectedBuilding = null;
+    this.selectedBuildingMeta = null;
+    this.activeAnalysis = null;
+    this.unscoredRegionName = null;
     if (!r) {
-      this.selectedComplex = null;
-      this.selectedRealApt = null;
-      this.selectedBuilding = null;
-      this.selectedBuildingMeta = null;
-      this.activeAnalysis = null;
       this.renderComplexList();
       this.renderRegionList();
       document.body.classList.remove('drawer-open');
@@ -748,6 +889,7 @@ export class MapUI {
       this.drawerEl.setAttribute('aria-hidden', 'true');
       return;
     }
+    this.applyRegionFilter(r.region, null, true);
     this.renderRegionList();
     document.body.classList.add('drawer-open');
     this.drawerEl.classList.add('open');
@@ -1204,6 +1346,170 @@ export class MapUI {
     });
   }
 
+  private renderRegionAptsSectionHtml(regionName: string, dongFilter: string | null = null): string {
+    const allApts = this.getRegionApts(regionName, dongFilter);
+    if (!allApts.length) return '';
+    const sorted = [...allApts].sort((a, b) => {
+      if (this.regionAptSort === 'price') return (b.latestPrice || b.avgPrice) - (a.latestPrice || a.avgPrice);
+      if (this.regionAptSort === 'jeonse') return b.jeonseRate - a.jeonseRate;
+      return b.tradeCount - a.tradeCount;
+    });
+    const top = sorted.slice(0, 10);
+    const shortReg = this.shortRegionLabel(regionName);
+    const titleLabel = dongFilter ? `${esc(dongFilter)} 실거래 단지` : `${esc(shortReg)} 실거래 단지`;
+    const flagships = this.state.complexes.filter((c) => c.region === regionName && (!dongFilter || c.dong === dongFilter));
+
+    const flagshipHtml = flagships.length
+      ? `<div class="flagship-chip-strip" style="margin-bottom:8px">
+           ${flagships.map((c) => `<button type="button" class="flagship-mini-chip" data-jump-complex="${esc(c.id)}">${esc(c.name)}</button>`).join('')}
+         </div>`
+      : '';
+
+    return `
+      <div class="region-apts-section">
+        <div class="section-title">
+          <span>${titleLabel} (${allApts.length.toLocaleString('ko-KR')})</span>
+          <button type="button" class="drawer-link-btn" data-show-all-region="${esc(regionName)}" data-show-all-dong="${esc(dongFilter || '')}">목록 전체 ›</button>
+        </div>
+        ${flagshipHtml}
+        <div class="drawer-apt-sort">
+          <button type="button" class="chip ${this.regionAptSort === 'trades' ? 'active' : ''}" data-rapt-sort="trades">거래량순</button>
+          <button type="button" class="chip ${this.regionAptSort === 'price' ? 'active' : ''}" data-rapt-sort="price">실거래가</button>
+          <button type="button" class="chip ${this.regionAptSort === 'jeonse' ? 'active' : ''}" data-rapt-sort="jeonse">전세가율</button>
+        </div>
+        <div class="card-list">
+          ${top
+            .map((a) => {
+              const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
+              const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '';
+              const jr = a.jeonseRate > 0 ? `전세 ${a.jeonseRate.toFixed(0)}%` : '';
+              return `
+                <button type="button" class="mini-card region-apt-card" data-jump-apt-id="${esc(a.id)}">
+                  <div class="mc-top">
+                    <div style="min-width:0;text-align:left">
+                      <div class="mc-region">${esc(a.dong)}${yr ? ` · ${yr}` : ''} · ${a.tradeCount}건</div>
+                      <div class="mc-title">${esc(a.name)}</div>
+                    </div>
+                    <strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
+                  </div>
+                  <div class="mc-meta">
+                    <span>${a.latestArea.toFixed(0)}㎡${jr ? ` · ${jr}` : ''}</span>
+                    <span class="rac-cta">상세·적정가 ›</span>
+                  </div>
+                </button>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+  }
+
+  private renderRelatedRegionItemsHtml(regionName: string): string {
+    const devs = this.state.development.filter((d) => d.region === regionName).slice(0, 4);
+    const cyks = this.state.cheongyak.filter((c) => c.region === regionName || (c.region && regionName.startsWith(c.region))).slice(0, 4);
+    if (!devs.length && !cyks.length) return '';
+
+    const devHtml = devs.length
+      ? `<div>
+           <div class="section-title"><span>이 지역 개발호재 (${devs.length})</span><button type="button" class="drawer-link-btn" data-open-tab="dev">전체 ›</button></div>
+           <div class="card-list">
+             ${devs.map((d) => `
+               <div class="mini-card" style="cursor:default;padding:8px 10px">
+                 <div class="mc-top"><div class="mc-title" style="margin:0">${esc(d.project_name)}</div><span class="mc-tag">${esc(DEV_TYPE_LABEL[d.project_type] || d.project_type || '기타')}</span></div>
+                 <div class="mc-meta" style="margin-top:3px"><span>${esc(DEV_STATUS_LABEL[d.status] || d.status || '—')} · ${esc(d.expected_completion || '미정')}</span><span style="color:#f59e0b;font-weight:700">영향도 ${d.impact_score}/5</span></div>
+               </div>`).join('')}
+           </div>
+         </div>`
+      : '';
+
+    const cykHtml = cyks.length
+      ? `<div>
+           <div class="section-title"><span>연관 청약 일정 (${cyks.length})</span><button type="button" class="drawer-link-btn" data-open-tab="cyk">전체 ›</button></div>
+           <div class="card-list">
+             ${cyks.map((c) => `
+               <div class="mini-card" style="cursor:default;padding:8px 10px">
+                 <div class="mc-top"><div class="mc-title" style="margin:0">${esc(c.pblanc_name)}</div><span class="mc-tag">${Number(c.total_supply || 0).toLocaleString('ko-KR')}세대</span></div>
+                 <div class="mc-meta" style="margin-top:3px"><span>${esc(c.pblanc_start || '—')} ~ ${esc((c.pblanc_end || '').slice(5))}</span><span>${c.total_competition ? `경쟁률 ${Number(c.total_competition).toFixed(1)}:1` : '접수/집계중'}</span></div>
+               </div>`).join('')}
+           </div>
+         </div>`
+      : '';
+
+    return `${devHtml}${cykHtml}`;
+  }
+
+  private bindRegionDrawerLinks(container: HTMLElement, regionName: string): void {
+    container.querySelectorAll<HTMLButtonElement>('[data-jump-complex]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.jumpComplex;
+        if (cid) this.mapApp.selectComplex(cid, true);
+      });
+    });
+
+    container.querySelectorAll<HTMLElement>('[data-jump-apt-id]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const aid = el.dataset.jumpAptId;
+        if (!aid) return;
+        const apt = this.state.sudogwonApts.find((x) => x.id === aid);
+        if (apt) this.selectRealAptWithSnap(apt);
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-rapt-sort]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = btn.dataset.raptSort as 'trades' | 'price' | 'jeonse';
+        this.regionAptSort = s;
+        this.renderCurrentDrawer(false);
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-show-all-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reg = btn.dataset.showAllRegion || regionName;
+        const dong = btn.dataset.showAllDong || null;
+        this.setPanelOpen(true);
+        this.applyRegionFilter(reg, dong, true);
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-open-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.openTab as 'complex' | 'ranking' | 'dev' | 'cyk' | 'sim';
+        this.setPanelOpen(true);
+        this.setTab(tab);
+      });
+    });
+
+    container.querySelectorAll<HTMLElement>('[data-jump-dong]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const dong = row.dataset.jumpDong;
+        if (!dong) return;
+        this.setPanelOpen(true);
+        this.applyRegionFilter(regionName, dong, true);
+        const dongApts = this.getRegionApts(regionName, dong);
+        if (dongApts.length) {
+          this.mapApp.flyToPoints(dongApts.map((a) => [a.lng, a.lat]), 14.3);
+        }
+        this.renderCurrentDrawer(false);
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-back-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const reg = btn.dataset.backRegion;
+        const dong = btn.dataset.backDong || null;
+        if (!reg) return;
+        if (dong) {
+          this.setPanelOpen(true);
+          this.applyRegionFilter(reg, dong, true);
+          const dongApts = this.getRegionApts(reg, dong);
+          if (dongApts.length) this.mapApp.flyToPoints(dongApts.map((a) => [a.lng, a.lat]), 14.3);
+        } else {
+          this.mapApp.selectRegion(reg, true);
+        }
+      });
+    });
+  }
+
   private renderCurrentDrawer(animateChart: boolean): void {
     const r = this.selectedRegion;
     const complex = this.selectedComplex;
@@ -1225,7 +1531,22 @@ export class MapUI {
     } else if (r) {
       document.getElementById('d-eyebrow')!.textContent = `RANK #${r.rank} · ${r.province} · ${r.version}`;
       document.getElementById('d-title')!.textContent = r.region;
+    } else if (this.unscoredRegionName) {
+      const cnt = this.getRegionApts(this.unscoredRegionName).length;
+      document.getElementById('d-eyebrow')!.textContent = `실거래 단지 권역 · 총 ${cnt.toLocaleString('ko-KR')}단지`;
+      document.getElementById('d-title')!.textContent = this.unscoredRegionName;
     }
+
+    const activeRegionName = realApt?.region || complex?.region || r?.region || this.unscoredRegionName || '';
+    const activeDongName = realApt?.dong || complex?.dong || '';
+    const isComplexFocused = !!(complex || realApt || building);
+
+    const breadcrumbHtml = isComplexFocused && activeRegionName
+      ? `<div class="drawer-breadcrumb">
+           <button type="button" class="drawer-bc-btn" data-back-region="${esc(activeRegionName)}">← ${esc(this.shortRegionLabel(activeRegionName))} 전체 (${(this.aptCountByRegion.get(activeRegionName) || 0).toLocaleString('ko-KR')}단지)</button>
+           ${activeDongName ? `<button type="button" class="drawer-bc-btn subtle" data-back-region="${esc(activeRegionName)}" data-back-dong="${esc(activeDongName)}">${esc(activeDongName)} (${this.getRegionApts(activeRegionName, activeDongName).length}단지)</button>` : ''}
+         </div>`
+      : '';
 
     const rep = r ? this.state.districtReports[r.region] : undefined;
     const dongMatch = (complex || realApt) && rep
@@ -1265,7 +1586,7 @@ export class MapUI {
             <div class="kb-val">${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · ${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
-        <div class="real-apt-note">국토부 2024+ 실거래 DB 집계 · 적정가는 모델 참고치이며 실거래가와 다를 수 있습니다. 좌표는 동 중심(또는 호갱노노 실좌표) 기준이며 클릭 시 OSM 건물로 보정합니다.</div>
+        <div class="real-apt-note">국토부 2024+ 실거래 DB 집계 · 적정가는 모델 참고치이며 실거래가와 다를 수 있습니다.</div>
       </div>`
       : '';
 
@@ -1283,7 +1604,7 @@ export class MapUI {
       : '';
 
     const valuationHtml =
-      this.activeAnalysis && (complex || realApt || building)
+      this.activeAnalysis && isComplexFocused
         ? `<div id="valuation-host">${this.renderValuationHtml(this.activeAnalysis)}</div>`
         : '';
 
@@ -1296,13 +1617,38 @@ export class MapUI {
       : '';
 
     if (!r) {
-      content.innerHTML = `${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
+      if (this.unscoredRegionName && !isComplexFocused) {
+        const regApts = this.getRegionApts(this.unscoredRegionName);
+        const dongMap = new Map<string, { count: number; sumP: number; nP: number }>();
+        for (const a of regApts) {
+          const cur = dongMap.get(a.dong) || { count: 0, sumP: 0, nP: 0 };
+          cur.count += 1;
+          const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
+          if (p > 0) { cur.sumP += p; cur.nP += 1; }
+          dongMap.set(a.dong, cur);
+        }
+        const topDongs = [...dongMap.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8);
+        const dongChipsHtml = topDongs.length
+          ? `<div>
+               <div class="section-title"><span>동별 단지 보기 (클릭해 필터)</span></div>
+               <div class="flagship-chip-strip">
+                 ${topDongs.map(([d, st]) => `<button type="button" class="flagship-mini-chip ${this.aptDongFilter === d ? 'active' : ''}" data-jump-dong="${esc(d)}">${esc(d)} (${st.count})</button>`).join('')}
+               </div>
+             </div>`
+          : '';
+        content.innerHTML = `${dongChipsHtml}${this.renderRegionAptsSectionHtml(this.unscoredRegionName, this.aptDongFilter)}${this.renderRelatedRegionItemsHtml(this.unscoredRegionName)}`;
+        this.bindRegionDrawerLinks(content, this.unscoredRegionName);
+        return;
+      }
+
+      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
       const vh = document.getElementById('valuation-host');
       if (vh) this.bindValuationEvents(vh);
       const bh = document.getElementById('complex-benchmark-host');
       if (bh) this.bindPeerClicks(bh);
       const nbHost = document.getElementById('nearby-analysis-host');
       if (nbHost) this.bindAmenityClicks(nbHost);
+      if (activeRegionName) this.bindRegionDrawerLinks(content, activeRegionName);
       return;
     }
 
@@ -1315,7 +1661,7 @@ export class MapUI {
     const dongsTableHtml = rep?.dongs.length
       ? `
       <div>
-        <div class="section-title"><span>동별 실거래 평균가 (${esc(r.shortName)})</span><span>${esc(rep.reportDate)}</span></div>
+        <div class="section-title"><span>동별 실거래 평균가 (클릭해 단지 보기)</span><span>${esc(rep.reportDate)}</span></div>
         <div class="mini-table-wrap">
           <table class="mini-table">
             <thead><tr><th>동</th><th>평균가</th><th>거래</th><th>면적</th></tr></thead>
@@ -1324,8 +1670,8 @@ export class MapUI {
                 .slice(0, 8)
                 .map(
                   (d) => `
-                  <tr class="${(realApt?.dong || complex?.dong) === d.dong ? 'hi' : ''}">
-                    <td>${esc(d.dong)}</td>
+                  <tr class="clickable ${(realApt?.dong || complex?.dong || this.aptDongFilter) === d.dong ? 'hi' : ''}" data-jump-dong="${esc(d.dong)}">
+                    <td>${esc(d.dong)} <span class="dong-go">›</span></td>
                     <td class="num"><strong>${esc(d.avgPrice)}</strong></td>
                     <td class="num">${esc(d.trades)}</td>
                     <td class="num">${esc(d.avgArea)}</td>
@@ -1341,20 +1687,21 @@ export class MapUI {
     const topJeonseHtml = rep?.topJeonseApts.length
       ? `
       <div>
-        <div class="section-title"><span>전세가율 TOP 단지 (2024+ 실거래)</span></div>
+        <div class="section-title"><span>전세가율 TOP 단지 (클릭해 이동)</span></div>
         <div class="card-list">
           ${rep.topJeonseApts
             .slice(0, 5)
-            .map(
-              (a) => `
-              <div class="mini-card" style="cursor:default;padding:7px 10px">
+            .map((a) => {
+              const matched = this.findAptByNameInRegion(r.region, a.apt);
+              return `
+              <div class="mini-card ${matched ? '' : 'disabled'}" style="padding:7px 10px" ${matched ? `data-jump-apt-id="${esc(matched.id)}" role="button" tabindex="0"` : ''}>
                 <div class="mc-top">
                   <div class="mc-title" style="margin:0">${esc(a.apt)}</div>
                   <span class="mc-tag" style="color:#ff4d6d;background:rgba(255,77,109,0.12)">${esc(a.jeonseRate)}</span>
                 </div>
-                <div class="mc-meta" style="margin-top:3px"><span>매매 ${esc(a.price)}</span><span>전세 ${esc(a.deposit)}</span></div>
-              </div>`
-            )
+                <div class="mc-meta" style="margin-top:3px"><span>매매 ${esc(a.price)} · 전세 ${esc(a.deposit)}</span>${matched ? '<span class="rac-cta">이동 ›</span>' : ''}</div>
+              </div>`;
+            })
             .join('')}
         </div>
       </div>`
@@ -1375,6 +1722,12 @@ export class MapUI {
       })
       .join('');
 
+    const regionAptsHtml = !isComplexFocused
+      ? this.renderRegionAptsSectionHtml(r.region, this.aptRegionFilter === r.region ? this.aptDongFilter : null)
+      : '';
+
+    const relatedHtml = !isComplexFocused ? this.renderRelatedRegionItemsHtml(r.region) : '';
+
     const macroSectionInner = `
       <div class="hero-score" style="border-color:${gs.border}">
         <div>
@@ -1384,14 +1737,18 @@ export class MapUI {
         <span class="hs-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.emoji} ${gs.label}</span>
       </div>
 
-      ${dongsTableHtml}
-
       <div class="kpi-grid-4">
         <div class="kpi-box"><div class="kb-label">구 평균 매매</div><div class="kb-val">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(2)}억` : '—'}</div></div>
         <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—'}</div></div>
         <div class="kpi-box"><div class="kb-label">가격 모멘텀</div><div class="kb-val" style="color:${r.momentumPct >= 0 ? '#10e8a5' : '#fb7185'}">${momSign}${r.momentumPct.toFixed(1)}%</div></div>
         <div class="kpi-box"><div class="kb-label">월 거래량</div><div class="kb-val">${Math.round(r.tradeCount).toLocaleString('ko-KR')}건</div></div>
       </div>
+
+      ${regionAptsHtml}
+
+      ${dongsTableHtml}
+
+      ${relatedHtml}
 
       <div>
         <div class="section-title"><span>12개월 매매가 · 거래량 추이</span><span style="color:var(--text-muted);font-weight:500">억 / 건</span></div>
@@ -1411,7 +1768,6 @@ export class MapUI {
       </div>
     `;
 
-    const isComplexFocused = !!(complex || realApt || building);
     const macroWrapped = isComplexFocused
       ? `<details class="macro-details">
            <summary>
@@ -1423,6 +1779,7 @@ export class MapUI {
       : macroSectionInner;
 
     content.innerHTML = `
+      ${breadcrumbHtml}
       ${buildingHeroHtml}
       ${complexHeroHtml}
       ${!complex && realApt ? realAptHeroHtml : ''}
@@ -1440,6 +1797,8 @@ export class MapUI {
 
     const nbHost = document.getElementById('nearby-analysis-host');
     if (nbHost) this.bindAmenityClicks(nbHost);
+
+    this.bindRegionDrawerLinks(content, r.region);
 
     const renderChartSafe = () => {
       const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
@@ -1470,9 +1829,13 @@ export class MapUI {
     // Camera presets
     document.querySelectorAll<HTMLButtonElement>('#preset-group .pill').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const presetId = btn.dataset.preset!;
         document.querySelectorAll('#preset-group .pill').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
-        this.mapApp.flyToPreset(btn.dataset.preset!);
+        if (presetId === 'metro' || presetId === 'korea') {
+          this.applyRegionFilter(null, null, false);
+        }
+        this.mapApp.flyToPreset(presetId);
       });
     });
 
@@ -1564,6 +1927,11 @@ export class MapUI {
         document.querySelectorAll('#apt-prov-chips .chip').forEach((c) => c.classList.remove('active'));
         chip.classList.add('active');
         this.aptProvFilter = chip.dataset.prov || 'all';
+        if (this.aptRegionFilter) {
+          this.aptRegionFilter = null;
+          this.aptDongFilter = null;
+          this.mapApp.setAptRegionHighlight(null, null);
+        }
         this.renderComplexList();
       });
     });

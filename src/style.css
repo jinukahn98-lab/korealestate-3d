@@ -1711,3 +1711,143 @@ html, body {
   flex-direction: column;
   gap: 12px;
 }
+
+/* ===== Seamless Region <-> Complex Cross-Linking ===== */
+.apt-region-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  background: rgba(14, 165, 233, 0.1);
+}
+.apt-region-filter-bar.hidden { display: none; }
+.arf-chips { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.arf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arf-pill small {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.arf-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.arf-btn {
+  border: 1px solid var(--glass-border);
+  background: var(--surface-chip);
+  color: var(--text-sub);
+  border-radius: 7px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.arf-btn:hover { border-color: var(--accent); color: var(--accent); }
+.arf-btn.clear { color: var(--text-main); }
+
+.r-apt-cnt {
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.drawer-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.drawer-bc-btn {
+  border: 1px solid rgba(14, 165, 233, 0.3);
+  background: rgba(14, 165, 233, 0.08);
+  color: var(--accent);
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.drawer-bc-btn:hover {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: var(--accent);
+}
+.drawer-bc-btn.subtle {
+  border-color: var(--glass-border);
+  background: var(--surface-chip);
+  color: var(--text-sub);
+}
+.drawer-bc-btn.subtle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.drawer-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.drawer-link-btn:hover { text-decoration: underline; }
+
+.drawer-apt-sort {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.region-apt-card {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+}
+.rac-price {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rac-cta {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.mini-table tr.clickable {
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.mini-table tr.clickable:hover {
+  background: rgba(14, 165, 233, 0.1);
+}
+.dong-go {
+  color: var(--accent);
+  font-weight: 800;
+  opacity: 0.7;
+  margin-left: 2px;
+}
+.mini-card.disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+.mini-card.disabled:hover {
+  transform: none;
+  border-color: var(--glass-border);
+}
+
