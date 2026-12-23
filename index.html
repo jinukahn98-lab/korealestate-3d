@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>K-RE 3D · 실제 아파트 단지 3D 투자 지도</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Crect x='6' y='15' width='5' height='11' rx='2' fill='%2338bdf8'/%3E%3Crect x='13.5' y='6' width='5' height='20' rx='2' fill='%23ff4d6d'/%3E%3Crect x='21' y='11' width='5' height='15' rx='2' fill='%2310e8a5'/%3E%3C/svg%3E" />
+  <meta name="description" content="OpenFreeMap 실제 3D 아파트 건물 + 순수 MapLibre WebGL + Cloudflare Worker 연동 한국 부동산 3D 투자 지도" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+</head>
+<body>
+  <div id="map" aria-label="한국 부동산 3D 아파트 단지 지도"></div>
+
+  <div class="map-vignette" aria-hidden="true"></div>
+
+  <!-- Loading overlay -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-spinner"></div>
+      <div class="loading-title">K-RE 3D 단지 지도 불러오는 중</div>
+      <div class="loading-sub">실제 3D 건물 · 대표 단지 좌표 · 라이브 스코어 연동</div>
+    </div>
+  </div>
+
+  <!-- ============== TOP HUD ============== -->
+  <header class="hud-top">
+    <div class="brand-cluster glass">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="brand-bar b1"></span>
+        <span class="brand-bar b2"></span>
+        <span class="brand-bar b3"></span>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">
+          K-RE 3D
+          <span id="mode-pill" class="mode-pill">단지 3D</span>
+          <span id="source-pill" class="source-pill">연동 중</span>
+        </div>
+        <div class="brand-kpis" id="brand-kpis">
+          <span>단지 <strong>17</strong></span>
+          <span class="dot">·</span>
+          <span>지역 <strong>—</strong></span>
+          <span class="dot">·</span>
+          <span>최고 <strong>—</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="camera-bar glass" aria-label="대표 단지 및 광역 카메라 프리셋">
+      <div class="preset-group" id="preset-group">
+        <button class="pill active" data-preset="banpo">반포·압구정</button>
+        <button class="pill" data-preset="jamsil">잠실·헬리오</button>
+        <button class="pill" data-preset="daechi">대치·도곡</button>
+        <button class="pill" data-preset="hannam">한남·성수</button>
+        <button class="pill" data-preset="haeundae">해운대</button>
+        <button class="pill" data-preset="metro">수도권 광역</button>
+        <button class="pill" data-preset="korea">전국</button>
+      </div>
+    </div>
+
+    <div class="mood-bar glass" aria-label="테마 및 시간대 조명 제어">
+      <button id="btn-darklight" class="pill theme-pill" title="라이트/다크 모드 전환" aria-label="라이트/다크 모드 전환">☾ 다크</button>
+      <div class="icon-divider"></div>
+      <div class="mood-group" id="mood-group">
+        <button class="pill active" data-mood="day" title="주간 태양광">☀ 주간</button>
+        <button class="pill" data-mood="sunset" title="노을 조명">◐ 노을</button>
+        <button class="pill" data-mood="night" title="야경 모드">☾ 야경</button>
+      </div>
+      <div class="icon-divider"></div>
+      <button id="btn-orbit" class="icon-btn" title="자동 회전" aria-label="자동 회전" aria-pressed="false">↻</button>
+    </div>
+  </header>
+
+  <!-- ============== LEFT PANEL TOGGLE ============== -->
+  <button id="btn-panel-toggle" class="panel-toggle glass" aria-expanded="true" aria-controls="left-panel">
+    ☰ 탐색
+  </button>
+
+  <!-- ============== LEFT FLOATING RAIL ============== -->
+  <aside id="left-panel" class="left-panel glass" aria-label="단지 및 지역 탐색">
+    <div class="panel-head">
+      <div class="panel-tabs" role="tablist" id="panel-tabs">
+        <button class="tab-item active" data-tab="complex" role="tab" aria-selected="true">단지</button>
+        <button class="tab-item" data-tab="ranking" role="tab" aria-selected="false">지역</button>
+        <button class="tab-item" data-tab="dev" role="tab" aria-selected="false">호재</button>
+        <button class="tab-item" data-tab="cyk" role="tab" aria-selected="false">청약</button>
+        <button class="tab-item" data-tab="sim" role="tab" aria-selected="false">가중치</button>
+      </div>
+      <button id="btn-panel-close" class="panel-close" aria-label="패널 접기">✕</button>
+    </div>
+
+    <!-- Search + Filters (shown on ranking) -->
+    <div id="ranking-controls" class="panel-controls hidden">
+      <div class="search-box">
+        <span class="search-ico" aria-hidden="true">⌕</span>
+        <input id="region-search" type="search" placeholder="지역 검색 (예: 강남, 분당, 해운대…)" autocomplete="off" />
+      </div>
+      <div class="metric-mini-row" id="metric-bar">
+        <button class="chip active" data-metric="score">점수</button>
+        <button class="chip" data-metric="price">매매가</button>
+        <button class="chip" data-metric="jeonse">전세가율</button>
+        <button class="chip" data-metric="momentum">모멘텀</button>
+        <button class="chip" data-metric="volume">거래량</button>
+      </div>
+      <div class="grade-chips" id="grade-chips">
+        <button class="chip active" data-grade="all">전체</button>
+        <button class="chip" data-grade="strong_buy"><span class="cdot" style="--c:#ff4d6d"></span>강력</button>
+        <button class="chip" data-grade="buy"><span class="cdot" style="--c:#10e8a5"></span>매수</button>
+        <button class="chip" data-grade="watch"><span class="cdot" style="--c:#38bdf8"></span>관망</button>
+        <button class="chip" data-grade="sell"><span class="cdot" style="--c:#a78bfa"></span>매도</button>
+      </div>
+    </div>
+
+    <!-- Tab Body -->
+    <div class="panel-body">
+      <div id="pane-complex" class="pane">
+        <div class="apt-search-panel">
+          <div class="search-box">
+            <span class="search-ico" aria-hidden="true">⌕</span>
+            <input id="apt-search" type="search" placeholder="수도권 단지·동·구 검색 (예: 은마, 배곧, 헬리오)" autocomplete="off" />
+          </div>
+          <div class="apt-filter-row" id="apt-prov-chips">
+            <button class="chip active" data-prov="all">전체</button>
+            <button class="chip" data-prov="서울">서울</button>
+            <button class="chip" data-prov="경기">경기</button>
+            <button class="chip" data-prov="인천">인천</button>
+          </div>
+          <div class="apt-filter-row" id="apt-sort-chips">
+            <button class="chip active" data-sort="trades">거래량순</button>
+            <button class="chip" data-sort="price">실거래가</button>
+            <button class="chip" data-sort="jeonse">전세가율</button>
+            <button class="chip" data-sort="year">신축순</button>
+          </div>
+          <div id="apt-count-label" class="apt-count-label">수도권 단지 로딩 중…</div>
+        </div>
+        <div id="complex-flagship-wrap"></div>
+        <div id="complex-list" class="card-list"></div>
+      </div>
+
+      <div id="pane-ranking" class="pane hidden">
+        <div id="region-list" class="region-list"></div>
+      </div>
+
+      <div id="pane-dev" class="pane hidden">
+        <div id="dev-list" class="card-list"></div>
+      </div>
+
+      <div id="pane-cyk" class="pane hidden">
+        <div id="cyk-list" class="card-list"></div>
+      </div>
+
+      <div id="pane-sim" class="pane hidden">
+        <div class="sim-intro">
+          <div class="sim-desc">가중치를 조정하면 광역 3D 타워 높이와 지역 순위가 실시간으로 재계산됩니다.</div>
+          <div class="sim-preset-row">
+            <button id="sim-default" class="mini-btn">기본 v3</button>
+            <button id="sim-ml" class="mini-btn accent">ML 최적화</button>
+            <button id="sim-gap" class="mini-btn">갭투자 중심</button>
+            <button id="sim-dev" class="mini-btn">호재 중심</button>
+          </div>
+        </div>
+        <div id="sim-sliders" class="sim-sliders"></div>
+      </div>
+    </div>
+
+    <!-- Solar & Building controls footer -->
+    <div class="sun-footer">
+      <div class="sun-head">
+        <span>일조 방향</span>
+        <span id="sun-val">145°</span>
+      </div>
+      <input id="sun-slider" class="sim-range" type="range" min="0" max="360" step="5" value="145" />
+      <div class="color-mode-row" id="color-mode-row">
+        <button class="layer-chip active" data-bcolor="architectural">건축 실사</button>
+        <button class="layer-chip" data-bcolor="heatmap">높이 히트맵</button>
+      </div>
+    </div>
+
+    <div class="layer-footer layer-footer-wrap">
+      <button class="layer-chip active" data-layer="buildings3d" aria-pressed="true">3D건물</button>
+      <button class="layer-chip active" data-layer="allApts" aria-pressed="true">전체단지</button>
+      <button class="layer-chip active" data-layer="complexPins" aria-pressed="true">대표핀</button>
+      <button class="layer-chip active" data-layer="schools" aria-pressed="true">학교</button>
+      <button class="layer-chip active" data-layer="transit" aria-pressed="true">지하철</button>
+      <button class="layer-chip active" data-layer="parks" aria-pressed="true">공원</button>
+      <button class="layer-chip active" data-layer="retail" aria-pressed="true">상권</button>
+      <button class="layer-chip active" data-layer="hospitals" aria-pressed="true">병원</button>
+      <button class="layer-chip active" data-layer="culture" aria-pressed="true">문화</button>
+      <button class="layer-chip active" data-layer="jobHubs" aria-pressed="true">업무지구</button>
+      <button class="layer-chip active" data-layer="towers" aria-pressed="true">타워</button>
+      <button class="layer-chip active" data-layer="gtxArcs" aria-pressed="true">GTX</button>
+      <button class="layer-chip active" data-layer="boundaries" aria-pressed="true">경계</button>
+    </div>
+  </aside>
+
+  <!-- ============== RIGHT DETAIL DRAWER ============== -->
+  <aside id="detail-drawer" class="detail-drawer glass" aria-label="단지 및 지역 상세 분석" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-eyebrow" id="d-eyebrow">RANK #1 · v3.0</div>
+        <h2 class="drawer-title" id="d-title">아크로리버파크</h2>
+      </div>
+      <button id="btn-drawer-close" class="icon-btn" aria-label="상세 패널 닫기">✕</button>
+    </div>
+    <div id="drawer-content" class="drawer-content"></div>
+  </aside>
+
+  <!-- ============== HOVER TOOLTIP ============== -->
+  <div id="map-tooltip" class="map-tooltip glass" aria-hidden="true"></div>
+
+  <!-- ============== LEGEND ============== -->
+  <div id="map-legend" class="map-legend glass">
+    <div class="legend-title" id="legend-title">실제 건물 높이 (m)</div>
+    <div id="legend-body" class="legend-body"></div>
+    <div class="legend-gtx" id="legend-gtx">
+      <span><i style="background:#22d3ee"></i>GTX-A</span>
+      <span><i style="background:#34d399"></i>GTX-B</span>
+      <span><i style="background:#e879f9"></i>GTX-C</span>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

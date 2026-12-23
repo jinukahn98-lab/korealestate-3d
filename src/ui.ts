@@ -1,0 +1,1636 @@
+import { renderFactorRadarSvg, renderPriceTrendChart } from './charts';
+import { analyzeComplexBenchmark } from './complexAnalytics';
+import {
+  FACTOR_MAX,
+  GRADE_STYLES,
+  LIGHTING_MOODS,
+  METRIC_META,
+  SIMULATOR_FACTORS,
+} from './constants';
+import {
+  applyWeightSimulation,
+  colorForMetric,
+  computeMetricBounds,
+  fetchLiveRegionDetail,
+  formatMetricValue,
+  getMetricNormalized,
+} from './data';
+import {
+  forwardGeocodeComplex,
+  reverseGeocodeBuilding,
+  type AmenityCategory,
+  type NearbyAmenity,
+  type NearbyAnalysis,
+  type ReverseGeocodeResult,
+} from './geoAnalysis';
+import { evaluateComplex } from './valuation';
+import type { BuildingHoverInfo, MapApp, PickedBuildingContext } from './mapApp';
+import type {
+  BuildingColorMode,
+  CheongyakItem,
+  DevelopmentProject,
+  DistrictReport,
+  EnrichedRegion,
+  FlagshipComplex,
+  GradeKey,
+  LayerToggles,
+  MetricKey,
+  RealAptComplex,
+  TimeOfDay,
+  WeightRow,
+} from './types';
+
+function esc(v: unknown): string {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const GRADE_COLORS = {
+  strong_buy: GRADE_STYLES.strong_buy.color,
+  buy: GRADE_STYLES.buy.color,
+  watch: GRADE_STYLES.watch.color,
+  sell: GRADE_STYLES.sell.color,
+};
+
+const DEV_TYPE_LABEL: Record<string, string> = {
+  gtx: 'GTX',
+  metro: '지하철',
+  complex: '복합개발',
+  'new-town': '신도시',
+  reconstruction: '재건축',
+  regeneration: '도시재생',
+};
+
+const DEV_STATUS_LABEL: Record<string, string> = {
+  'under-construction': '공사중',
+  approved: '승인',
+  planned: '계획',
+  completed: '완료',
+};
+
+export interface UIState {
+  regions: EnrichedRegion[];
+  complexes: FlagshipComplex[];
+  sudogwonApts: RealAptComplex[];
+  development: DevelopmentProject[];
+  cheongyak: CheongyakItem[];
+  weights: WeightRow[];
+  districtReports: Record<string, DistrictReport>;
+  sourceMode: 'live' | 'hybrid' | 'snapshot';
+  fetchedAt: string;
+}
+
+export class MapUI {
+  private mapApp: MapApp;
+  private state: UIState;
+  private currentMetric: MetricKey = 'score';
+  private gradeFilter = 'all';
+  private searchQuery = '';
+  private aptSearchQuery = '';
+  private aptProvFilter = 'all';
+  private aptSort: 'trades' | 'price' | 'jeonse' | 'year' = 'trades';
+  private selectedRegion: EnrichedRegion | null = null;
+  private selectedComplex: FlagshipComplex | null = null;
+  private selectedRealApt: RealAptComplex | null = null;
+  private selectedBuilding: PickedBuildingContext | null = null;
+  private selectedBuildingMeta: ReverseGeocodeResult | null = null;
+  private activeAnalysis: NearbyAnalysis | null = null;
+  private amenityFilter: AmenityCategory | 'all' = 'all';
+  private fvAreaSqm: number | null = null;
+  private fvRatePct = 3.8;
+  private fvAskingEok: number | null = null;
+  private mood: TimeOfDay = 'day';
+  private isComplexView = true;
+  private buildingColorMode: BuildingColorMode = 'architectural';
+  private multipliers: Record<string, number> = {};
+  private toggles: LayerToggles = {
+    buildings3d: true,
+    allApts: true,
+    towers: true,
+    boundaries: true,
+    gtxArcs: true,
+    complexPins: true,
+    schools: true,
+    transit: true,
+    parks: true,
+    retail: true,
+    hospitals: true,
+    culture: true,
+    jobHubs: true,
+    orbit: false,
+  };
+
+  private tooltipEl = document.getElementById('map-tooltip')!;
+  private drawerEl = document.getElementById('detail-drawer')!;
+  private panelEl = document.getElementById('left-panel')!;
+  private panelToggleBtn = document.getElementById('btn-panel-toggle')!;
+  private darkLightBtn = document.getElementById('btn-darklight')!;
+
+  constructor(mapApp: MapApp, state: UIState) {
+    this.mapApp = mapApp;
+    this.state = state;
+    for (const f of SIMULATOR_FACTORS) this.multipliers[f.key] = 1.0;
+
+    this.renderSourcePill();
+    this.renderKPIs();
+    this.renderComplexList();
+    this.renderRegionList();
+    this.renderDevList();
+    this.renderCheongyakList();
+    this.renderSimulator();
+    this.renderLegend();
+    this.syncThemeButton();
+    this.bindEvents();
+
+    if (window.innerWidth <= 820) this.setPanelOpen(false);
+  }
+
+  private syncThemeButton(): void {
+    const isDark = this.mood === 'night';
+    this.darkLightBtn.textContent = isDark ? '☀ 라이트' : '☾ 다크';
+    this.darkLightBtn.classList.toggle('is-dark', isDark);
+  }
+
+  private applyMood(mood: TimeOfDay): void {
+    this.mood = mood;
+    document.querySelectorAll('#mood-group .pill').forEach((b) => {
+      b.classList.toggle('active', (b as HTMLElement).dataset.mood === mood);
+    });
+    document.documentElement.setAttribute('data-theme', mood === 'night' ? 'dark' : 'light');
+    this.syncThemeButton();
+    const sunSlider = document.getElementById('sun-slider') as HTMLInputElement;
+    const az = LIGHTING_MOODS[mood].defaultAzimuth;
+    sunSlider.value = String(az);
+    document.getElementById('sun-val')!.textContent = `${az}°`;
+    this.mapApp.setTimeOfDay(mood);
+    this.renderLegend();
+    if (this.selectedRegion || this.selectedRealApt || this.selectedBuilding) {
+      this.renderCurrentDrawer(false);
+    }
+  }
+
+  private renderSourcePill(): void {
+    const pill = document.getElementById('source-pill')!;
+    if (this.state.sourceMode === 'live') {
+      pill.textContent = 'LIVE · CF';
+      pill.classList.remove('snapshot');
+    } else if (this.state.sourceMode === 'hybrid') {
+      pill.textContent = 'HYBRID';
+      pill.classList.remove('snapshot');
+    } else {
+      pill.textContent = 'SNAPSHOT';
+      pill.classList.add('snapshot');
+    }
+  }
+
+  public setZoomMode(_zoom: number, isComplexView: boolean): void {
+    if (this.isComplexView === isComplexView) return;
+    this.isComplexView = isComplexView;
+    const modePill = document.getElementById('mode-pill')!;
+    modePill.textContent = isComplexView ? '단지 3D' : '광역 스코어';
+    modePill.classList.toggle('macro', !isComplexView);
+    this.renderLegend();
+  }
+
+  private renderKPIs(): void {
+    const regs = this.state.regions;
+    const top = regs.reduce((a, b) => (b.score > a.score ? b : a), regs[0]);
+    const el = document.getElementById('brand-kpis')!;
+    const aptCount = this.state.sudogwonApts.length;
+    el.innerHTML = `
+      <span>수도권 <strong>${aptCount.toLocaleString('ko-KR')}</strong>단지</span>
+      <span class="dot">·</span>
+      <span>지역 <strong>${regs.length}</strong></span>
+      <span class="dot">·</span>
+      <span>최고 <strong>${top ? top.score.toFixed(1) : '—'}</strong></span>
+    `;
+  }
+
+  private findMatchingRealApt(c: FlagshipComplex): RealAptComplex | null {
+    const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+    const target = norm(c.name);
+    const exact = this.state.sudogwonApts.find(
+      (a) => a.region === c.region && (norm(a.name) === target || norm(a.name).includes(target) || target.includes(norm(a.name)))
+    );
+    return exact ?? null;
+  }
+
+  private setPanelOpen(open: boolean): void {
+    this.panelEl.classList.toggle('collapsed', !open);
+    this.panelToggleBtn.style.display = open ? 'none' : 'inline-flex';
+    this.panelToggleBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  private renderComplexList(): void {
+    const flagWrap = document.getElementById('complex-flagship-wrap');
+    const host = document.getElementById('complex-list')!;
+    const countEl = document.getElementById('apt-count-label');
+    const q = this.aptSearchQuery.trim().toLowerCase();
+
+    // Flagship quick chips when search is empty
+    if (flagWrap) {
+      if (!q && this.aptProvFilter === 'all') {
+        flagWrap.innerHTML = `
+          <div class="flagship-strip-title">대표 랜드마크 (${this.state.complexes.length})</div>
+          <div class="flagship-chip-strip">
+            ${this.state.complexes
+              .map(
+                (c) =>
+                  `<button type="button" class="flagship-mini-chip ${this.selectedComplex?.id === c.id ? 'active' : ''}" data-complex-id="${esc(c.id)}">${esc(c.name)}</button>`
+              )
+              .join('')}
+          </div>`;
+        flagWrap.querySelectorAll<HTMLButtonElement>('.flagship-mini-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.mapApp.selectComplex(btn.dataset.complexId!, true);
+            if (window.innerWidth <= 820) this.setPanelOpen(false);
+          });
+        });
+      } else {
+        flagWrap.innerHTML = '';
+      }
+    }
+
+    const filtered = this.state.sudogwonApts.filter((a) => {
+      if (this.aptProvFilter !== 'all' && !a.region.startsWith(this.aptProvFilter)) return false;
+      if (!q) return true;
+      return (
+        a.name.toLowerCase().includes(q) ||
+        a.dong.toLowerCase().includes(q) ||
+        a.region.toLowerCase().includes(q)
+      );
+    });
+
+    filtered.sort((a, b) => {
+      if (this.aptSort === 'price') return (b.latestPrice || b.avgPrice) - (a.latestPrice || a.avgPrice);
+      if (this.aptSort === 'jeonse') return b.jeonseRate - a.jeonseRate;
+      if (this.aptSort === 'year') return b.buildYear - a.buildYear;
+      return b.tradeCount - a.tradeCount;
+    });
+
+    const shown = filtered.slice(0, 60);
+    if (countEl) {
+      const total = this.state.sudogwonApts.length.toLocaleString('ko-KR');
+      const matched = filtered.length.toLocaleString('ko-KR');
+      countEl.innerHTML = `<span>검색결과 <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>`;
+    }
+
+    if (!shown.length) {
+      host.innerHTML = `<div style="padding:22px 10px;text-align:center;color:var(--text-muted);font-size:12px;">일치하는 수도권 단지가 없습니다.</div>`;
+      return;
+    }
+
+    host.innerHTML = shown
+      .map((a) => {
+        const isSel = this.selectedRealApt?.id === a.id;
+        const shortReg = a.region.replace(/^(서울특별시|경기도|인천광역시)\s*/, '');
+        const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
+        const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '연식미상';
+        const jr = a.jeonseRate > 0 ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
+        return `
+          <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0">
+            <div class="mc-top">
+              <div style="min-width:0">
+                <div class="mc-region">${esc(shortReg)} ${esc(a.dong)} · ${yr}</div>
+                <div class="mc-title">${esc(a.name)}</div>
+              </div>
+              <span class="mc-tag">${a.tradeCount}건</span>
+            </div>
+            <div class="mc-meta">
+              <span>${a.latestArea.toFixed(0)}㎡${jr}</span>
+              <strong style="color:var(--accent)">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    const byId = new Map(shown.map((x) => [x.id, x]));
+    host.querySelectorAll<HTMLElement>('.complex-card').forEach((el) => {
+      const go = () => {
+        const apt = byId.get(el.dataset.aptId!);
+        if (!apt) return;
+        this.mapApp.selectRealApt(apt, true);
+        if (window.innerWidth <= 820) this.setPanelOpen(false);
+        // Attempt live OSM Nominatim footprint snap so the pin lands directly on the real 3D apartment dong
+        forwardGeocodeComplex(apt.region, apt.dong, apt.name, apt.lat, apt.lng).then((hit) => {
+          if (!hit || this.selectedRealApt?.id !== apt.id) return;
+          const analysis = this.mapApp.recenterAnalysis(hit.lng, hit.lat, true);
+          this.updateNearbyAnalysis(analysis);
+        });
+      };
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+    });
+  }
+
+  private renderRegionList(): void {
+    const host = document.getElementById('region-list')!;
+    const q = this.searchQuery.trim().toLowerCase();
+    const filtered = this.state.regions
+      .filter((r) => {
+        if (this.gradeFilter !== 'all' && r.gradeKey !== this.gradeFilter) return false;
+        if (!q) return true;
+        return r.region.toLowerCase().includes(q) || r.shortName.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (this.currentMetric === 'score') return b.score - a.score;
+        if (this.currentMetric === 'price') return b.avgPrice - a.avgPrice;
+        if (this.currentMetric === 'jeonse') return b.jeonseRate - a.jeonseRate;
+        if (this.currentMetric === 'momentum') return b.momentumPct - a.momentumPct;
+        if (this.currentMetric === 'volume') return b.tradeCount - a.tradeCount;
+        return b.devImpactSum - a.devImpactSum;
+      });
+
+    if (!filtered.length) {
+      host.innerHTML = `<div style="padding:28px 12px;text-align:center;color:var(--text-muted);font-size:12px;">조건에 맞는 지역이 없습니다.</div>`;
+      return;
+    }
+
+    const bounds = computeMetricBounds(this.state.regions, this.currentMetric);
+    host.innerHTML = filtered
+      .map((r, idx) => {
+        const gs = GRADE_STYLES[r.gradeKey];
+        const norm = getMetricNormalized(r, this.currentMetric, bounds);
+        const metricColor = colorForMetric(r, this.currentMetric, norm, GRADE_COLORS);
+        const isSel = !this.selectedComplex && !this.selectedBuilding && this.selectedRegion?.region === r.region;
+        const deltaHtml =
+          Math.abs(r.scoreDelta) >= 0.1
+            ? `<span class="r-delta ${r.scoreDelta > 0 ? 'pos' : 'neg'}">${r.scoreDelta > 0 ? '+' : ''}${r.scoreDelta.toFixed(1)}</span>`
+            : '';
+
+        return `
+          <button class="region-row ${isSel ? 'selected' : ''}" data-region="${esc(r.region)}">
+            <div class="r-left">
+              <span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>
+              <div class="r-names">
+                <div class="r-name">${esc(r.shortName)}</div>
+                <div class="r-sub">${esc(r.province)} · ${r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'} · 전세 ${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(0)}%` : '—'}</div>
+              </div>
+            </div>
+            <div class="r-right">
+              <span class="r-metric" style="color:${metricColor}">${formatMetricValue(r, this.currentMetric)}</span>
+              <div style="display:flex;align-items:center;gap:4px;">
+                ${deltaHtml}
+                <span class="r-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.short}</span>
+              </div>
+            </div>
+          </button>`;
+      })
+      .join('');
+
+    host.querySelectorAll<HTMLButtonElement>('.region-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedComplex = null;
+        this.selectedRealApt = null;
+        this.selectedBuilding = null;
+        this.renderComplexList();
+        this.mapApp.selectRegion(btn.dataset.region!, true);
+        if (window.innerWidth <= 820) this.setPanelOpen(false);
+      });
+    });
+  }
+
+  private renderDevList(): void {
+    const host = document.getElementById('dev-list')!;
+    const regNames = new Set(this.state.regions.map((r) => r.region));
+    const sorted = [...this.state.development].sort(
+      (a, b) => (b.impact_score || 0) - (a.impact_score || 0)
+    );
+    host.innerHTML = sorted
+      .slice(0, 60)
+      .map((d) => {
+        const canJump = regNames.has(d.region);
+        return `
+          <div class="mini-card" data-jump-region="${canJump ? esc(d.region) : ''}">
+            <div class="mc-top">
+              <div style="min-width:0">
+                <div class="mc-region">${esc(d.region)}</div>
+                <div class="mc-title">${esc(d.project_name)}</div>
+              </div>
+              <span class="mc-tag">${esc(DEV_TYPE_LABEL[d.project_type] || d.project_type || '기타')}</span>
+            </div>
+            <div class="mc-meta">
+              <span>${esc(DEV_STATUS_LABEL[d.status] || d.status || '—')} · ${esc(d.expected_completion || '미정')}</span>
+              <span style="color:#f59e0b;font-weight:700">영향도 ${d.impact_score}/5</span>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    host.querySelectorAll<HTMLElement>('.mini-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        const target = el.dataset.jumpRegion;
+        if (target) {
+          this.mapApp.selectRegion(target, true);
+          if (window.innerWidth <= 820) this.setPanelOpen(false);
+        }
+      });
+    });
+  }
+
+  private renderCheongyakList(): void {
+    const host = document.getElementById('cyk-list')!;
+    const regNames = new Set(this.state.regions.map((r) => r.region));
+    host.innerHTML = this.state.cheongyak
+      .slice(0, 50)
+      .map((c) => {
+        const canJump = regNames.has(c.region);
+        const comp = c.total_competition ? `${Number(c.total_competition).toFixed(1)}:1` : '접수/집계중';
+        return `
+          <div class="mini-card" data-jump-region="${canJump ? esc(c.region) : ''}">
+            <div class="mc-top">
+              <div style="min-width:0">
+                <div class="mc-region">${esc(c.region)}</div>
+                <div class="mc-title">${esc(c.pblanc_name)}</div>
+              </div>
+              <span class="mc-tag">${Number(c.total_supply || 0).toLocaleString('ko-KR')}세대</span>
+            </div>
+            <div class="mc-meta">
+              <span>${esc(c.pblanc_start || '—')} ~ ${esc((c.pblanc_end || '').slice(5))}</span>
+              <span>경쟁률 ${esc(comp)}</span>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    host.querySelectorAll<HTMLElement>('.mini-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        const target = el.dataset.jumpRegion;
+        if (target) {
+          this.mapApp.selectRegion(target, true);
+          if (window.innerWidth <= 820) this.setPanelOpen(false);
+        }
+      });
+    });
+  }
+
+  private renderSimulator(): void {
+    const host = document.getElementById('sim-sliders')!;
+    host.innerHTML = SIMULATOR_FACTORS.map((f) => {
+      const val = this.multipliers[f.key] ?? 1;
+      return `
+        <div class="sim-row">
+          <div class="sim-row-head">
+            <span class="sim-name">${f.label}</span>
+            <span class="sim-val" id="sim-val-${f.key}">${val.toFixed(1)}×</span>
+          </div>
+          <div class="sim-sub">${f.desc}</div>
+          <input class="sim-range" type="range" min="0" max="2.8" step="0.1" value="${val}" data-sim-key="${f.key}" />
+        </div>`;
+    }).join('');
+
+    host.querySelectorAll<HTMLInputElement>('.sim-range').forEach((input) => {
+      input.addEventListener('input', () => {
+        const key = input.dataset.simKey!;
+        const v = Number(input.value);
+        this.multipliers[key] = v;
+        const lbl = document.getElementById(`sim-val-${key}`);
+        if (lbl) lbl.textContent = `${v.toFixed(1)}×`;
+        this.applySimAndRefresh();
+      });
+    });
+  }
+
+  private applySimPreset(preset: Record<string, number>): void {
+    for (const f of SIMULATOR_FACTORS) {
+      const v = preset[f.key] ?? 1.0;
+      this.multipliers[f.key] = v;
+      const input = document.querySelector<HTMLInputElement>(`.sim-range[data-sim-key="${f.key}"]`);
+      if (input) input.value = String(v);
+      const lbl = document.getElementById(`sim-val-${f.key}`);
+      if (lbl) lbl.textContent = `${v.toFixed(1)}×`;
+    }
+    this.applySimAndRefresh();
+  }
+
+  private applySimAndRefresh(): void {
+    applyWeightSimulation(this.state.regions, this.multipliers);
+    this.renderKPIs();
+    this.renderRegionList();
+    this.mapApp.updateData(this.state.regions, this.currentMetric);
+    if (this.selectedRegion) {
+      const refreshed = this.state.regions.find((r) => r.region === this.selectedRegion!.region);
+      if (refreshed) {
+        this.selectedRegion = refreshed;
+        this.renderCurrentDrawer(false);
+      }
+    }
+  }
+
+  private renderLegend(): void {
+    const titleEl = document.getElementById('legend-title')!;
+    const bodyEl = document.getElementById('legend-body')!;
+    const gtxEl = document.getElementById('legend-gtx')!;
+
+    if (this.isComplexView) {
+      if (this.buildingColorMode === 'heatmap') {
+        titleEl.textContent = '실제 건물 높이 (m)';
+        bodyEl.innerHTML = `
+          <div class="legend-grad" style="background:linear-gradient(90deg,#38bdf8,#10e8a5,#facc15,#ff4d6d)"></div>
+          <div class="legend-minmax"><span>저층</span><span>60m</span><span>110m+</span></div>`;
+      } else {
+        titleEl.textContent = `전체 입지 레이어 (${LIGHTING_MOODS[this.mood].label})`;
+        bodyEl.innerHTML = `
+          <div class="legend-grades">
+            <span><i style="background:#10b981;border-radius:50%"></i>학교</span>
+            <span><i style="background:#6366f1;border-radius:50%"></i>지하철</span>
+            <span><i style="background:#22c55e;border-radius:50%"></i>공원</span>
+            <span><i style="background:#f97316;border-radius:50%"></i>상권</span>
+            <span><i style="background:#f43f5e;border-radius:50%"></i>병원</span>
+            <span><i style="background:#14b8a6;border-radius:50%"></i>문화</span>
+            <span><i style="background:#eab308;border-radius:50%"></i>업무</span>
+          </div>`;
+      }
+      gtxEl.style.display = 'none';
+      return;
+    }
+
+    const meta = METRIC_META[this.currentMetric];
+    titleEl.textContent = `${meta.label} (${this.currentMetric === 'score' ? '등급 컬러' : meta.unit})`;
+    if (this.currentMetric === 'score') {
+      const order: GradeKey[] = ['strong_buy', 'buy', 'watch', 'sell'];
+      bodyEl.innerHTML = `<div class="legend-grades">${order
+        .map((g) => `<span><i style="background:${GRADE_STYLES[g].color}"></i>${GRADE_STYLES[g].label}</span>`)
+        .join('')}</div>`;
+    } else {
+      const bounds = computeMetricBounds(this.state.regions, this.currentMetric);
+      const [c0, c1, c2] = meta.palette;
+      bodyEl.innerHTML = `
+        <div class="legend-grad" style="background:linear-gradient(90deg,${c0},${c1},${c2})"></div>
+        <div class="legend-minmax"><span>${bounds.min.toFixed(1)}${meta.unit}</span><span>${bounds.max.toFixed(1)}${meta.unit}</span></div>`;
+    }
+    gtxEl.style.display = this.toggles.gtxArcs ? 'flex' : 'none';
+  }
+
+  public showHoverTooltip(r: EnrichedRegion | null, x: number, y: number): void {
+    if (!r) {
+      this.tooltipEl.classList.remove('show');
+      return;
+    }
+    const gs = GRADE_STYLES[r.gradeKey];
+    const momSign = r.momentumPct > 0 ? '+' : '';
+    this.tooltipEl.innerHTML = `
+      <div class="tt-name">${esc(r.region)}</div>
+      <div class="tt-sub" style="color:${gs.color}">#${r.rank} · ${gs.emoji} ${gs.label} (${r.score.toFixed(1)}점)</div>
+      <div class="tt-grid">
+        <span class="tt-k">평균 매매가</span><span class="tt-v">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(2)}억` : '—'}</span>
+        <span class="tt-k">전세가율</span><span class="tt-v">${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—'}</span>
+        <span class="tt-k">가격모멘텀</span><span class="tt-v">${momSign}${r.momentumPct.toFixed(1)}%</span>
+        <span class="tt-k">월 거래량</span><span class="tt-v">${Math.round(r.tradeCount).toLocaleString('ko-KR')}건</span>
+      </div>`;
+    this.positionTooltip(x, y);
+  }
+
+  public showBuildingTooltip(info: BuildingHoverInfo | null, x: number, y: number): void {
+    if (!info) {
+      this.tooltipEl.classList.remove('show');
+      return;
+    }
+    const r = info.region;
+    this.tooltipEl.innerHTML = `
+      <div class="tt-name">실제 3D 건축물 (클릭해 분석)</div>
+      <div class="tt-sub" style="color:var(--accent)">${r ? esc(r.region) : '대한민국 건축물'}</div>
+      <div class="tt-grid">
+        <span class="tt-k">건물 높이</span><span class="tt-v">${info.heightMeters}m</span>
+        <span class="tt-k">추정 층수</span><span class="tt-v">약 ${info.estFloors}층</span>
+        ${r ? `<span class="tt-k">구 평균 매매</span><span class="tt-v">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</span>` : ''}
+        ${r ? `<span class="tt-k">주변 학교</span><span class="tt-v">클릭해 확인</span>` : ''}
+      </div>`;
+    this.positionTooltip(x, y);
+  }
+
+  public showRealAptTooltip(apt: RealAptComplex | null, x: number, y: number): void {
+    if (!apt) {
+      this.tooltipEl.classList.remove('show');
+      return;
+    }
+    const shortReg = apt.region.replace(/^(서울특별시|경기도|인천광역시)\s*/, '');
+    this.tooltipEl.innerHTML = `
+      <div class="tt-name">${esc(apt.name)}</div>
+      <div class="tt-sub" style="color:var(--accent)">${esc(shortReg)} ${esc(apt.dong)}${apt.buildYear > 1950 ? ` · ${apt.buildYear}년` : ''}</div>
+      <div class="tt-grid">
+        <span class="tt-k">최근 실거래</span><span class="tt-v">${apt.latestPrice > 0 ? `${apt.latestPrice.toFixed(2)}억 (${apt.latestArea.toFixed(0)}㎡)` : '—'}</span>
+        <span class="tt-k">평균(2024+)</span><span class="tt-v">${apt.avgPrice > 0 ? `${apt.avgPrice.toFixed(2)}억` : '—'}</span>
+        <span class="tt-k">전세가율</span><span class="tt-v">${apt.jeonseRate > 0 ? `${apt.jeonseRate.toFixed(1)}%` : '—'}</span>
+        <span class="tt-k">누적 거래량</span><span class="tt-v">${apt.tradeCount.toLocaleString('ko-KR')}건</span>
+      </div>`;
+    this.positionTooltip(x, y);
+  }
+
+  private positionTooltip(x: number, y: number): void {
+    const pad = 16;
+    const tx = Math.min(window.innerWidth - 215, Math.max(12, x + pad));
+    const ty = Math.min(window.innerHeight - 150, Math.max(12, y - 12));
+    this.tooltipEl.style.left = `${tx}px`;
+    this.tooltipEl.style.top = `${ty}px`;
+    this.tooltipEl.classList.add('show');
+  }
+
+  public updateNearbyAnalysis(analysis: NearbyAnalysis): void {
+    this.activeAnalysis = analysis;
+    const host = document.getElementById('nearby-analysis-host');
+    if (host) {
+      host.innerHTML = this.renderNearbyHtml(analysis);
+      this.bindAmenityClicks(host);
+    }
+    const valHost = document.getElementById('valuation-host');
+    if (valHost && (this.selectedComplex || this.selectedRealApt || this.selectedBuilding)) {
+      valHost.innerHTML = this.renderValuationHtml(analysis);
+      this.bindValuationEvents(valHost);
+    }
+    const benchHost = document.getElementById('complex-benchmark-host');
+    if (benchHost && this.selectedRealApt) {
+      benchHost.innerHTML = this.renderComplexBenchmarkHtml(this.selectedRealApt, analysis);
+      this.bindPeerClicks(benchHost);
+    }
+  }
+
+  public openComplexDrawer(c: FlagshipComplex | null, analysis: NearbyAnalysis | null): void {
+    this.selectedComplex = c;
+    this.selectedRealApt = c ? this.findMatchingRealApt(c) : null;
+    this.selectedBuilding = null;
+    this.selectedBuildingMeta = null;
+    this.activeAnalysis = analysis;
+    this.fvAskingEok = null;
+    this.fvAreaSqm = null;
+    this.renderComplexList();
+    if (!c) {
+      this.openDetailDrawer(null);
+      return;
+    }
+    const r = this.state.regions.find((x) => x.region === c.region) || null;
+    this.selectedRegion = r;
+    document.body.classList.add('drawer-open');
+    this.drawerEl.classList.add('open');
+    this.drawerEl.setAttribute('aria-hidden', 'false');
+    this.renderCurrentDrawer(true);
+  }
+
+  public openRealAptDrawer(apt: RealAptComplex | null, analysis: NearbyAnalysis | null): void {
+    this.selectedRealApt = apt;
+    this.selectedComplex = null;
+    this.selectedBuilding = null;
+    this.selectedBuildingMeta = null;
+    this.activeAnalysis = analysis;
+    this.fvAskingEok = null;
+    this.fvAreaSqm = null;
+    this.renderComplexList();
+    if (!apt) {
+      this.openDetailDrawer(null);
+      return;
+    }
+    const r = this.state.regions.find((x) => x.region === apt.region) || null;
+    this.selectedRegion = r;
+    document.body.classList.add('drawer-open');
+    this.drawerEl.classList.add('open');
+    this.drawerEl.setAttribute('aria-hidden', 'false');
+    this.renderCurrentDrawer(true);
+  }
+
+  public openBuildingDrawer(ctx: PickedBuildingContext): void {
+    this.selectedBuilding = ctx;
+    this.selectedComplex = null;
+    this.selectedRealApt = null;
+    this.selectedBuildingMeta = null;
+    this.selectedRegion = ctx.region;
+    this.activeAnalysis = ctx.analysis;
+    this.fvAskingEok = null;
+    this.fvAreaSqm = null;
+    this.renderComplexList();
+    this.renderRegionList();
+    document.body.classList.add('drawer-open');
+    this.drawerEl.classList.add('open');
+    this.drawerEl.setAttribute('aria-hidden', 'false');
+    this.renderCurrentDrawer(true);
+
+    // Fetch live real Korean building/complex name via OSM Nominatim reverse-geocode
+    reverseGeocodeBuilding(ctx.lat, ctx.lng).then((meta) => {
+      if (!meta || this.selectedBuilding?.lat !== ctx.lat || this.selectedBuilding?.lng !== ctx.lng) return;
+      this.selectedBuildingMeta = meta;
+      const titleEl = document.getElementById('d-title');
+      const eyeEl = document.getElementById('d-eyebrow');
+      if (titleEl) titleEl.textContent = meta.name;
+      if (eyeEl) {
+        eyeEl.textContent = [ctx.region?.region || '', meta.dong || '', meta.road || ''].filter(Boolean).join(' · ') || '선택 건축물 상세';
+      }
+      const addrEl = document.getElementById('picked-addr-val');
+      if (addrEl) addrEl.textContent = meta.road || meta.dong || meta.displayName.split(',')[0] || '—';
+      // Recompute valuation anchored to exact resolved dong average price if available!
+      const valHost = document.getElementById('valuation-host');
+      if (valHost && this.activeAnalysis) {
+        valHost.innerHTML = this.renderValuationHtml(this.activeAnalysis);
+        this.bindValuationEvents(valHost);
+      }
+    });
+  }
+
+  public openDetailDrawer(r: EnrichedRegion | null): void {
+    this.selectedRegion = r;
+    if (!r) {
+      this.selectedComplex = null;
+      this.selectedRealApt = null;
+      this.selectedBuilding = null;
+      this.selectedBuildingMeta = null;
+      this.activeAnalysis = null;
+      this.renderComplexList();
+      this.renderRegionList();
+      document.body.classList.remove('drawer-open');
+      this.drawerEl.classList.remove('open');
+      this.drawerEl.setAttribute('aria-hidden', 'true');
+      return;
+    }
+    this.renderRegionList();
+    document.body.classList.add('drawer-open');
+    this.drawerEl.classList.add('open');
+    this.drawerEl.setAttribute('aria-hidden', 'false');
+    this.renderCurrentDrawer(true);
+
+    if (this.state.sourceMode !== 'snapshot') {
+      fetchLiveRegionDetail(r.region).then((live) => {
+        if (!live || this.selectedRegion?.region !== r.region) return;
+        if (live.monthly.length) r.monthlyHistory = live.monthly;
+        if (live.development.length) r.devProjects = live.development;
+        if (live.cheongyak.length) r.cheongyakItems = live.cheongyak;
+        const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
+        if (canvas && live.monthly.length) {
+          renderPriceTrendChart(canvas, live.monthly, GRADE_STYLES[r.gradeKey].color, this.mood === 'night');
+        }
+      });
+    }
+  }
+
+  private renderNearbyHtml(analysis: NearbyAnalysis): string {
+    const s = analysis.scores;
+    const scoreItems = [
+      { label: '교통·역세권', val: s.transit, col: '#6366f1' },
+      { label: '학군·학교', val: s.school, col: '#10b981' },
+      { label: '직주근접', val: s.job, col: '#eab308' },
+      { label: '상권·생활', val: s.retail, col: '#f97316' },
+      { label: '공원·녹지', val: s.park, col: '#22c55e' },
+      { label: '병원·의료', val: s.hospital, col: '#f43f5e' },
+    ];
+
+    const badgesHtml = analysis.badges.length
+      ? analysis.badges.map((b) => `<span class="nb-badge ${b.cls}">${b.icon} ${esc(b.label)}</span>`).join('')
+      : `<span class="nb-badge neutral">반경 1.2km 입지 분석</span>`;
+
+    const jobsHtml = analysis.nearestJobs.length
+      ? `<div class="job-row-list">${analysis.nearestJobs
+          .map(
+            (j) => `
+            <button class="job-chip" data-lng="${j.hub.lng}" data-lat="${j.hub.lat}" title="${esc(j.hub.note)}">
+              <strong>💼 ${esc(j.hub.short)}</strong>
+              <span>직선 ${j.distanceKm.toFixed(1)}km</span>
+            </button>`
+          )
+          .join('')}</div>`
+      : '';
+
+    const filters: { key: AmenityCategory | 'all'; label: string; count: number }[] = [
+      {
+        key: 'all',
+        label: '전체',
+        count:
+          analysis.stations.length +
+          analysis.schools.length +
+          analysis.parks.length +
+          analysis.retail.length +
+          analysis.hospitals.length +
+          analysis.culture.length,
+      },
+      { key: 'rail', label: '지하철', count: analysis.stations.length },
+      { key: 'school', label: '학교', count: analysis.schools.length },
+      { key: 'park', label: '공원', count: analysis.parks.length },
+      { key: 'retail', label: '상권', count: analysis.retail.length },
+      { key: 'hospital', label: '병원', count: analysis.hospitals.length },
+      { key: 'culture', label: '문화', count: analysis.culture.length },
+    ];
+
+    const filterRowHtml = `<div class="am-filter-row">${filters
+      .map(
+        (fl) =>
+          `<button class="am-fchip ${this.amenityFilter === fl.key ? 'active' : ''}" data-am-filter="${fl.key}">${fl.label} ${fl.count}</button>`
+      )
+      .join('')}</div>`;
+
+    let rows: NearbyAmenity[] = [];
+    if (this.amenityFilter === 'all') {
+      rows = [
+        ...analysis.stations.slice(0, 3),
+        ...analysis.schools.slice(0, 5),
+        ...analysis.hospitals.slice(0, 3),
+        ...analysis.parks.slice(0, 3),
+        ...analysis.retail.slice(0, 3),
+        ...analysis.culture.slice(0, 2),
+      ].sort((a, b) => a.distanceM - b.distanceM);
+    } else if (this.amenityFilter === 'rail') rows = analysis.stations;
+    else if (this.amenityFilter === 'school') rows = analysis.schools;
+    else if (this.amenityFilter === 'park') rows = analysis.parks;
+    else if (this.amenityFilter === 'retail') rows = analysis.retail;
+    else if (this.amenityFilter === 'hospital') rows = analysis.hospitals;
+    else rows = analysis.culture;
+
+    const listHtml = rows.length
+      ? rows
+          .map(
+            (item) => `
+            <button class="amenity-row" data-lng="${item.lng}" data-lat="${item.lat}">
+              <span class="am-dot" style="background:${item.color}"></span>
+              <span class="am-name">${esc(item.name)}</span>
+              <span class="am-lvl" style="color:${item.color}">${esc(item.levelLabel)}</span>
+              <span class="am-dist">${item.distanceM}m · ${item.walkMin}분</span>
+            </button>`
+          )
+          .join('')
+      : `<div class="am-empty">반경 1.2km 내 해당 시설 데이터가 없거나 타일을 불러오는 중입니다.</div>`;
+
+    return `
+      <div class="section-title">
+        <span>입지 종합 인텔리전스 (반경 1km)</span>
+        <span>${s.total}점 / 100</span>
+      </div>
+      <div class="loc-score-card">
+        <div class="lsc-head">
+          <span class="lsc-title">6대 입지 밸런스</span>
+          <span class="lsc-total">${s.total}<small>점</small></span>
+        </div>
+        <div class="lsc-grid">
+          ${scoreItems
+            .map(
+              (it) => `
+              <div class="lsc-item">
+                <div class="lsc-top"><span>${it.label}</span><strong>${it.val}</strong></div>
+                <div class="lsc-bar"><i style="width:${it.val}%;background:${it.col}"></i></div>
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+      <div class="nb-badges">${badgesHtml}</div>
+      ${jobsHtml}
+      ${filterRowHtml}
+      <div class="amenity-list">${listHtml}</div>
+    `;
+  }
+
+  private bindAmenityClicks(container: HTMLElement): void {
+    container.querySelectorAll<HTMLButtonElement>('.amenity-row, .job-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const lng = Number(btn.dataset.lng);
+        const lat = Number(btn.dataset.lat);
+        if (Number.isFinite(lng) && Number.isFinite(lat)) {
+          this.mapApp.focusAmenity(lng, lat);
+        }
+      });
+    });
+    container.querySelectorAll<HTMLButtonElement>('.am-fchip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.amenityFilter = btn.dataset.amFilter as AmenityCategory | 'all';
+        this.mapApp.setAnalysisFilter(this.amenityFilter);
+        if (this.activeAnalysis) {
+          container.innerHTML = this.renderNearbyHtml(this.activeAnalysis);
+          this.bindAmenityClicks(container);
+        }
+      });
+    });
+  }
+
+  private renderValuationHtml(analysis: NearbyAnalysis): string {
+    const r = this.selectedRegion;
+    const complex = this.selectedComplex;
+    const realApt = this.selectedRealApt;
+    const building = this.selectedBuilding;
+    const rep = r ? this.state.districtReports[r.region] : undefined;
+
+    const val = evaluateComplex(
+      {
+        region: r,
+        districtReport: rep,
+        complex,
+        realApt,
+        analysis,
+        buildingHeightM: building?.heightMeters,
+        estFloors: building?.estFloors,
+        dongName: realApt?.dong || this.selectedBuildingMeta?.dong,
+      },
+      {
+        targetAreaSqm: this.fvAreaSqm,
+        interestRatePct: this.fvRatePct,
+        askingPriceEok: this.fvAskingEok,
+      }
+    );
+
+    const fv = val.fairValue;
+    const confCls = fv.confidence === 'high' ? 'high' : fv.confidence === 'medium' ? 'mid' : 'low';
+    const verdictHtml = fv.verdict
+      ? `<div class="fv-verdict ${fv.verdict.status}">
+           <span>${esc(fv.verdict.compareLabel)} ${fv.verdict.comparePriceEok.toFixed(1)}억 대비</span>
+           <strong>${fv.verdict.gapPct >= 0 ? '+' : ''}${fv.verdict.gapPct.toFixed(1)}% · ${fv.verdict.label}</strong>
+         </div>`
+      : '';
+
+    const areaBtns = [
+      { label: `기본(${fv.refAreaSqm}㎡)`, val: '' },
+      { label: '59㎡', val: '59' },
+      { label: '84㎡', val: '84' },
+      { label: '114㎡', val: '114' },
+    ];
+
+    const fairCardHtml = fv.hasData
+      ? `
+      <div class="val-card">
+        <div class="val-head">
+          <div>
+            <div class="val-kicker">
+              3-방식 앙상블 적정가
+              <span class="est-pill">참고치 · 실거래 아님</span>
+            </div>
+            <div class="val-price">${fv.fairPriceEok.toFixed(1)}<small>억</small>
+              <span class="val-prem ${fv.premiumVsBasePct >= 0 ? 'pos' : 'neg'}">${fv.premiumVsBasePct >= 0 ? '+' : ''}${fv.premiumVsBasePct.toFixed(1)}%</span>
+            </div>
+            <div class="val-range">
+              신뢰구간 ${fv.fairLowEok.toFixed(1)}억 ~ ${fv.fairHighEok.toFixed(1)}억 ·
+              <span class="conf-dot ${confCls}">신뢰도 ${fv.confidenceLabel}</span>
+            </div>
+          </div>
+        </div>
+
+        ${verdictHtml}
+
+        <!-- 3-Method Comparison -->
+        <div class="fv-methods">
+          ${fv.methods
+            .map(
+              (m) => `
+              <div class="fvm-row">
+                <div class="fvm-top">
+                  <span><strong>${esc(m.label)}</strong> <small>${m.weightPct}%</small></span>
+                  <span class="fvm-price">${m.priceEok.toFixed(1)}억 <em>(${m.diffFromBasePct >= 0 ? '+' : ''}${m.diffFromBasePct.toFixed(1)}%)</em></span>
+                </div>
+                <div class="fvm-sub">${esc(m.summary)}</div>
+              </div>`
+            )
+            .join('')}
+        </div>
+
+        <!-- Interactive Fair Value Simulator -->
+        <div class="fv-sim">
+          <div class="fv-area-row">
+            ${areaBtns
+              .map((b) => {
+                const isAct = (b.val === '' && this.fvAreaSqm == null) || (b.val !== '' && this.fvAreaSqm === Number(b.val));
+                return `<button type="button" class="fv-abtn ${isAct ? 'active' : ''}" data-fv-area="${b.val}">${b.label}</button>`;
+              })
+              .join('')}
+          </div>
+          <div class="fv-rate-row">
+            <label for="fv-rate-slider">가정 금리 <strong>${this.fvRatePct.toFixed(1)}%</strong></label>
+            <input id="fv-rate-slider" type="range" min="2.5" max="6.0" step="0.1" value="${this.fvRatePct}" />
+          </div>
+          <div class="fv-ask-row">
+            <label for="fv-ask-input">비교 호가(억)</label>
+            <input id="fv-ask-input" type="number" step="0.5" min="0" placeholder="예: ${fv.fairPriceEok.toFixed(0)}" value="${this.fvAskingEok ?? ''}" />
+          </div>
+        </div>
+
+        <div class="val-mini-grid">
+          <div class="val-mini"><span>전용 평당가(${fv.targetAreaSqm}㎡)</span><strong>${fv.estPyeongPriceMan.toLocaleString('ko-KR')}만</strong></div>
+          <div class="val-mini"><span>추정 전세가(${fv.jeonseRatePct}%)</span><strong>${fv.estJeonseEok.toFixed(1)}억</strong></div>
+          <div class="val-mini"><span>예상 갭(매-전)</span><strong>${fv.estGapEok.toFixed(1)}억</strong></div>
+        </div>
+
+        ${
+          fv.hedonicBreakdown.length
+            ? `<div class="val-adj-list">${fv.hedonicBreakdown
+                .map(
+                  (a) => `
+                  <div class="val-adj-row">
+                    <span><strong>${esc(a.label)}</strong> · ${esc(a.reason)}</span>
+                    <em class="${a.pct >= 0 ? 'pos' : 'neg'}">${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}%</em>
+                  </div>`
+                )
+                .join('')}</div>`
+            : ''
+        }
+      </div>`
+      : `
+      <div class="val-card">
+        <div class="val-kicker">3-방식 앙상블 적정가</div>
+        <div class="val-range">해당 지역의 실거래 기준가 데이터가 없어 점수만 표시합니다.</div>
+      </div>`;
+
+    const factorRowsHtml = val.factors
+      .map((f) => {
+        const pct = Math.max(4, Math.min(100, (f.score / f.max) * 100));
+        return `
+          <div class="cf-row">
+            <div class="cf-top">
+              <span class="cf-name">${esc(f.label)}</span>
+              <span class="cf-val"><strong>${f.score.toFixed(1)}</strong> / ${f.max}</span>
+            </div>
+            <div class="cf-track"><i style="width:${pct.toFixed(1)}%;background:${f.color}"></i></div>
+            <div class="cf-detail">${esc(f.detail)}</div>
+          </div>`;
+      })
+      .join('');
+
+    return `
+      <div class="section-title">
+        <span>단지 종합 점수 · 적정가 엔진</span>
+        <span style="color:${val.gradeColor};font-weight:800">${val.grade}등급 · ${val.gradeLabel}</span>
+      </div>
+      <div class="cscore-hero" style="border-color:${val.gradeColor}55">
+        <div class="cs-grade" style="color:${val.gradeColor};background:${val.gradeBg};border-color:${val.gradeColor}66">${val.grade}</div>
+        <div>
+          <div class="cs-num" style="color:${val.gradeColor}">${val.totalScore}<small>/ 100</small></div>
+          <div class="cs-sub">8대 팩터(입지·상품성·모멘텀) 통합 점수</div>
+        </div>
+      </div>
+      ${fairCardHtml}
+      <div class="cf-list">${factorRowsHtml}</div>
+    `;
+  }
+
+  private bindValuationEvents(container: HTMLElement): void {
+    const rerender = () => {
+      if (!this.activeAnalysis) return;
+      container.innerHTML = this.renderValuationHtml(this.activeAnalysis);
+      this.bindValuationEvents(container);
+    };
+    container.querySelectorAll<HTMLButtonElement>('.fv-abtn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = btn.dataset.fvArea;
+        this.fvAreaSqm = raw ? Number(raw) : null;
+        rerender();
+      });
+    });
+    const rateEl = container.querySelector<HTMLInputElement>('#fv-rate-slider');
+    if (rateEl) {
+      rateEl.addEventListener('change', () => {
+        this.fvRatePct = Number(rateEl.value);
+        rerender();
+      });
+    }
+    const askEl = container.querySelector<HTMLInputElement>('#fv-ask-input');
+    if (askEl) {
+      askEl.addEventListener('change', () => {
+        const num = parseFloat(askEl.value);
+        this.fvAskingEok = Number.isFinite(num) && num > 0 ? num : null;
+        rerender();
+      });
+    }
+  }
+
+  private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
+    const r = this.selectedRegion;
+    const rep = r ? this.state.districtReports[r.region] : undefined;
+    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, r, rep, analysis);
+
+    const fmtDiff = (pct: number | null) => {
+      if (pct === null) return '<em class="neu">—</em>';
+      const cls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
+      return `<em class="${cls}">${pct > 0 ? '+' : ''}${pct.toFixed(1)}%</em>`;
+    };
+
+    const peerRowsHtml = b.peers.length
+      ? b.peers
+          .map((p) => {
+            const diffStr =
+              p.priceDiffPct === null
+                ? '—'
+                : `${p.priceDiffPct > 0 ? '+' : ''}${p.priceDiffPct.toFixed(1)}%`;
+            const diffCls = p.priceDiffPct !== null && p.priceDiffPct < 0 ? 'neg' : p.priceDiffPct !== null && p.priceDiffPct > 0 ? 'pos' : '';
+            const yr = p.apt.buildYear > 1950 ? `${String(p.apt.buildYear).slice(2)}년` : '—';
+            return `
+              <button type="button" class="peer-row" data-peer-id="${esc(p.apt.id)}">
+                <div class="peer-main">
+                  <span class="peer-name">${esc(p.apt.name)}</span>
+                  <span class="peer-meta">${esc(p.apt.dong)} · ${yr} · ${p.apt.latestArea.toFixed(0)}㎡ · ${p.apt.tradeCount}건</span>
+                </div>
+                <div class="peer-nums">
+                  <strong>${p.refPrice.toFixed(1)}억</strong>
+                  <span class="${diffCls}">${diffStr}${p.apt.jeonseRate > 0 ? ` · 전세 ${p.apt.jeonseRate.toFixed(0)}%` : ''}</span>
+                </div>
+              </button>`;
+          })
+          .join('')
+      : `<div class="am-empty">같은 권역 내 비교 가능한 단지가 부족합니다.</div>`;
+
+    const cpHtml = b.checkpoints.length
+      ? `<div class="cp-list">${b.checkpoints
+          .map((c) => `<div class="cp-item ${c.kind}">${c.kind === 'pro' ? '✓' : '!'} ${esc(c.label)}</div>`)
+          .join('')}</div>`
+      : '';
+
+    return `
+      <div class="section-title">
+        <span>단지 심층 비교 · 포지셔닝</span>
+        <span>${esc(apt.dong)} ${b.dongCount}개 · 구 ${b.regionCount}개 중</span>
+      </div>
+      <div class="bench-card">
+        <div class="bench-grid">
+          <div class="bench-box">
+            <span>동 평균 대비</span>
+            <strong>${b.dongAvgPrice > 0 ? `${b.dongAvgPrice.toFixed(1)}억` : '—'} ${fmtDiff(b.priceDiffVsDongPct)}</strong>
+          </div>
+          <div class="bench-box">
+            <span>구 평균 대비</span>
+            <strong>${b.regionAvgPrice > 0 ? `${b.regionAvgPrice.toFixed(1)}억` : '—'} ${fmtDiff(b.priceDiffVsRegionPct)}</strong>
+          </div>
+          <div class="bench-box">
+            <span>구 내 시세 순위</span>
+            <strong>#${b.priceRankInRegion} <small>상위 ${b.priceTopPctInRegion}%</small></strong>
+          </div>
+          <div class="bench-box">
+            <span>거래 유동성</span>
+            <strong class="liq-${b.liquidityTier}">${esc(b.liquidityLabel)}</strong>
+          </div>
+          <div class="bench-box">
+            <span>실제 갭 (매-전)</span>
+            <strong>${b.realGapEok !== null ? `${b.realGapEok.toFixed(1)}억` : '—'}</strong>
+          </div>
+          <div class="bench-box">
+            <span>전세 하방 안전도</span>
+            <strong>${esc(b.jeonseSafetyLabel)}</strong>
+          </div>
+        </div>
+
+        <div class="dong-pos">
+          <div class="dp-labels">
+            <span>${esc(apt.dong)} 최저 ${b.dongPriceMin.toFixed(1)}억</span>
+            <strong>동 내 #${b.priceRankInDong}/${Math.max(1, b.dongCount)}</strong>
+            <span>최고 ${b.dongPriceMax.toFixed(1)}억</span>
+          </div>
+          <div class="dp-track">
+            <div class="dp-fill" style="width:${b.positionInDongPct}%"></div>
+            <div class="dp-dot" style="left:${b.positionInDongPct}%"></div>
+          </div>
+        </div>
+
+        ${cpHtml}
+      </div>
+
+      <div class="section-title" style="margin-top:8px">
+        <span>유사 비교 단지 TOP ${b.peers.length}</span>
+        <span style="font-weight:500;color:var(--text-muted)">클릭해 즉시 비교</span>
+      </div>
+      <div class="peer-list">${peerRowsHtml}</div>
+    `;
+  }
+
+  private bindPeerClicks(container: HTMLElement): void {
+    container.querySelectorAll<HTMLButtonElement>('.peer-row').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.peerId;
+        if (!pid) return;
+        const peer = this.state.sudogwonApts.find((x) => x.id === pid);
+        if (!peer) return;
+        this.mapApp.selectRealApt(peer, true);
+        forwardGeocodeComplex(peer.region, peer.dong, peer.name, peer.lat, peer.lng).then((hit) => {
+          if (!hit || this.selectedRealApt?.id !== peer.id) return;
+          const analysis = this.mapApp.recenterAnalysis(hit.lng, hit.lat, true);
+          this.updateNearbyAnalysis(analysis);
+        });
+      });
+    });
+  }
+
+  private renderCurrentDrawer(animateChart: boolean): void {
+    const r = this.selectedRegion;
+    const complex = this.selectedComplex;
+    const realApt = this.selectedRealApt;
+    const building = this.selectedBuilding;
+    const isDark = this.mood === 'night';
+    const content = document.getElementById('drawer-content')!;
+
+    if (building) {
+      document.getElementById('d-eyebrow')!.textContent =
+        [r?.region || '', this.selectedBuildingMeta?.dong || '', this.selectedBuildingMeta?.road || ''].filter(Boolean).join(' · ') || '선택한 실제 3D 건축물';
+      document.getElementById('d-title')!.textContent = this.selectedBuildingMeta?.name || '건물명 조회 중…';
+    } else if (complex && r) {
+      document.getElementById('d-eyebrow')!.textContent = `${r.region} ${complex.dong} · ${complex.tag}`;
+      document.getElementById('d-title')!.textContent = complex.name;
+    } else if (realApt) {
+      document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건`;
+      document.getElementById('d-title')!.textContent = realApt.name;
+    } else if (r) {
+      document.getElementById('d-eyebrow')!.textContent = `RANK #${r.rank} · ${r.province} · ${r.version}`;
+      document.getElementById('d-title')!.textContent = r.region;
+    }
+
+    const rep = r ? this.state.districtReports[r.region] : undefined;
+    const dongMatch = (complex || realApt) && rep
+      ? rep.dongs.find((d) => d.dong === (realApt?.dong || complex?.dong))
+      : undefined;
+
+    const buildingHeroHtml = building
+      ? `
+      <div class="complex-hero">
+        <div class="ch-grid">
+          <div class="kpi-box"><div class="kb-label">실제 건물 높이</div><div class="kb-val">${building.heightMeters}m</div></div>
+          <div class="kpi-box"><div class="kb-label">추정 층수</div><div class="kb-val">약 ${building.estFloors}층</div></div>
+          <div class="kpi-box"><div class="kb-label">도로명 / 동</div><div class="kb-val" id="picked-addr-val" style="font-size:12px">${esc(this.selectedBuildingMeta?.road || this.selectedBuildingMeta?.dong || '조회 중…')}</div></div>
+          <div class="kpi-box"><div class="kb-label">소속 구 평균가</div><div class="kb-val" style="color:var(--accent)">${r && r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</div></div>
+        </div>
+      </div>`
+      : '';
+
+    const realAptHeroHtml = realApt
+      ? `
+      <div class="complex-hero">
+        <div class="ch-grid">
+          <div class="kpi-box">
+            <div class="kb-label">최근 실거래 (${esc(realApt.latestDate || '최신')})</div>
+            <div class="kb-val" style="color:var(--accent)">${realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${realApt.latestArea.toFixed(0)}㎡</small></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kb-label">단지 평균(2024+)</div>
+            <div class="kb-val">${realApt.avgPrice > 0 ? `${realApt.avgPrice.toFixed(2)}억` : '—'}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kb-label">전세 평균 / 전세가율</div>
+            <div class="kb-val">${realApt.jeonse > 0 ? `${realApt.jeonse.toFixed(1)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate > 0 ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
+          </div>
+          <div class="kpi-box">
+            <div class="kb-label">준공 / 거래량</div>
+            <div class="kb-val">${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · ${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
+          </div>
+        </div>
+        <div class="real-apt-note">국토부 2024+ 실거래 DB 집계 · 적정가는 모델 참고치이며 실거래가와 다를 수 있습니다. 좌표는 동 중심(또는 호갱노노 실좌표) 기준이며 클릭 시 OSM 건물로 보정합니다.</div>
+      </div>`
+      : '';
+
+    const complexHeroHtml = complex && r
+      ? `
+      <div class="complex-hero">
+        <div class="ch-summary">${esc(complex.summary)}</div>
+        <div class="ch-grid">
+          <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '랜드마크'}</div></div>
+          <div class="kpi-box"><div class="kb-label">최고 층수</div><div class="kb-val">${complex.maxFloors}층</div></div>
+          <div class="kpi-box"><div class="kb-label">준공</div><div class="kb-val">${complex.builtYear}년</div></div>
+          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${realApt.latestArea.toFixed(0)}㎡)` : `${esc(complex.dong)} 참고 평균`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</div></div>
+        </div>
+      </div>`
+      : '';
+
+    const valuationHtml =
+      this.activeAnalysis && (complex || realApt || building)
+        ? `<div id="valuation-host">${this.renderValuationHtml(this.activeAnalysis)}</div>`
+        : '';
+
+    const nearbyHtml = this.activeAnalysis
+      ? `<div id="nearby-analysis-host">${this.renderNearbyHtml(this.activeAnalysis)}</div>`
+      : '';
+
+    const benchmarkHtml = realApt
+      ? `<div id="complex-benchmark-host">${this.renderComplexBenchmarkHtml(realApt, this.activeAnalysis)}</div>`
+      : '';
+
+    if (!r) {
+      content.innerHTML = `${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
+      const vh = document.getElementById('valuation-host');
+      if (vh) this.bindValuationEvents(vh);
+      const bh = document.getElementById('complex-benchmark-host');
+      if (bh) this.bindPeerClicks(bh);
+      const nbHost = document.getElementById('nearby-analysis-host');
+      if (nbHost) this.bindAmenityClicks(nbHost);
+      return;
+    }
+
+    const gs = GRADE_STYLES[r.gradeKey];
+    const deltaTag =
+      Math.abs(r.scoreDelta) >= 0.1
+        ? `<span style="margin-left:6px;font-size:12px;font-weight:700;color:${r.scoreDelta > 0 ? '#10e8a5' : '#fb7185'}">${r.scoreDelta > 0 ? '+' : ''}${r.scoreDelta.toFixed(1)}</span>`
+        : '';
+
+    const dongsTableHtml = rep?.dongs.length
+      ? `
+      <div>
+        <div class="section-title"><span>동별 실거래 평균가 (${esc(r.shortName)})</span><span>${esc(rep.reportDate)}</span></div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>동</th><th>평균가</th><th>거래</th><th>면적</th></tr></thead>
+            <tbody>
+              ${rep.dongs
+                .slice(0, 8)
+                .map(
+                  (d) => `
+                  <tr class="${(realApt?.dong || complex?.dong) === d.dong ? 'hi' : ''}">
+                    <td>${esc(d.dong)}</td>
+                    <td class="num"><strong>${esc(d.avgPrice)}</strong></td>
+                    <td class="num">${esc(d.trades)}</td>
+                    <td class="num">${esc(d.avgArea)}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`
+      : '';
+
+    const topJeonseHtml = rep?.topJeonseApts.length
+      ? `
+      <div>
+        <div class="section-title"><span>전세가율 TOP 단지 (2024+ 실거래)</span></div>
+        <div class="card-list">
+          ${rep.topJeonseApts
+            .slice(0, 5)
+            .map(
+              (a) => `
+              <div class="mini-card" style="cursor:default;padding:7px 10px">
+                <div class="mc-top">
+                  <div class="mc-title" style="margin:0">${esc(a.apt)}</div>
+                  <span class="mc-tag" style="color:#ff4d6d;background:rgba(255,77,109,0.12)">${esc(a.jeonseRate)}</span>
+                </div>
+                <div class="mc-meta" style="margin-top:3px"><span>매매 ${esc(a.price)}</span><span>전세 ${esc(a.deposit)}</span></div>
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>`
+      : '';
+
+    const momSign = r.momentumPct > 0 ? '+' : '';
+    const factorsHtml = Object.entries(r.factors)
+      .map(([name, obj]) => {
+        const sc = Number(obj?.score) || 0;
+        const max = FACTOR_MAX[name] || 10;
+        const pct = Math.max(0, Math.min(100, (sc / max) * 100));
+        const barCol = pct >= 75 ? '#10e8a5' : pct >= 45 ? '#38bdf8' : '#a78bfa';
+        return `
+          <div class="f-row">
+            <div class="f-top"><span class="f-name">${esc(name)}</span><span class="f-val">${esc(obj?.value ?? '')} · <strong>${sc.toFixed(1)}</strong>/${max}</span></div>
+            <div class="f-track"><div class="f-fill" style="width:${pct.toFixed(1)}%;background:${barCol}"></div></div>
+          </div>`;
+      })
+      .join('');
+
+    const macroSectionInner = `
+      <div class="hero-score" style="border-color:${gs.border}">
+        <div>
+          <div class="hs-num" style="color:${gs.color}">${r.score.toFixed(1)}${deltaTag}</div>
+          <div class="hs-label">${esc(r.shortName)} ScorerV3 (${esc(r.scoredAt.slice(0, 10) || '최신')})</div>
+        </div>
+        <span class="hs-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.emoji} ${gs.label}</span>
+      </div>
+
+      ${dongsTableHtml}
+
+      <div class="kpi-grid-4">
+        <div class="kpi-box"><div class="kb-label">구 평균 매매</div><div class="kb-val">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(2)}억` : '—'}</div></div>
+        <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—'}</div></div>
+        <div class="kpi-box"><div class="kb-label">가격 모멘텀</div><div class="kb-val" style="color:${r.momentumPct >= 0 ? '#10e8a5' : '#fb7185'}">${momSign}${r.momentumPct.toFixed(1)}%</div></div>
+        <div class="kpi-box"><div class="kb-label">월 거래량</div><div class="kb-val">${Math.round(r.tradeCount).toLocaleString('ko-KR')}건</div></div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>12개월 매매가 · 거래량 추이</span><span style="color:var(--text-muted);font-weight:500">억 / 건</span></div>
+        <div class="chart-wrap"><canvas id="detail-price-chart"></canvas></div>
+      </div>
+
+      ${topJeonseHtml}
+
+      <div>
+        <div class="section-title"><span>7대 핵심 팩터 밸런스</span></div>
+        <div class="radar-wrap">${renderFactorRadarSvg(r.factors, gs.color, isDark)}</div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>13개 팩터 세부 점수</span></div>
+        <div class="factor-list">${factorsHtml}</div>
+      </div>
+    `;
+
+    const isComplexFocused = !!(complex || realApt || building);
+    const macroWrapped = isComplexFocused
+      ? `<details class="macro-details">
+           <summary>
+             <span>권역(${esc(r.shortName)}) 배경 지표 보기</span>
+             <strong style="color:${gs.color}">ScorerV3 ${r.score.toFixed(1)} · ${gs.label}</strong>
+           </summary>
+           <div class="macro-details-body">${macroSectionInner}</div>
+         </details>`
+      : macroSectionInner;
+
+    content.innerHTML = `
+      ${buildingHeroHtml}
+      ${complexHeroHtml}
+      ${!complex && realApt ? realAptHeroHtml : ''}
+      ${valuationHtml}
+      ${benchmarkHtml}
+      ${nearbyHtml}
+      ${macroWrapped}
+    `;
+
+    const valHost = document.getElementById('valuation-host');
+    if (valHost) this.bindValuationEvents(valHost);
+
+    const benchHost = document.getElementById('complex-benchmark-host');
+    if (benchHost) this.bindPeerClicks(benchHost);
+
+    const nbHost = document.getElementById('nearby-analysis-host');
+    if (nbHost) this.bindAmenityClicks(nbHost);
+
+    const renderChartSafe = () => {
+      const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
+      if (canvas && r.monthlyHistory.length) {
+        if (animateChart) {
+          requestAnimationFrame(() => renderPriceTrendChart(canvas, r.monthlyHistory, gs.color, isDark));
+        } else {
+          renderPriceTrendChart(canvas, r.monthlyHistory, gs.color, isDark);
+        }
+      }
+    };
+    const macroEl = content.querySelector<HTMLDetailsElement>('.macro-details');
+    if (macroEl) {
+      macroEl.addEventListener('toggle', () => {
+        if (macroEl.open) renderChartSafe();
+      });
+    } else {
+      renderChartSafe();
+    }
+  }
+
+  private bindEvents(): void {
+    // Explicit 1-click Dark / Light toggle
+    this.darkLightBtn.addEventListener('click', () => {
+      this.applyMood(this.mood === 'night' ? 'day' : 'night');
+    });
+
+    // Camera presets
+    document.querySelectorAll<HTMLButtonElement>('#preset-group .pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#preset-group .pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.mapApp.flyToPreset(btn.dataset.preset!);
+      });
+    });
+
+    // Time-of-day solar moods
+    document.querySelectorAll<HTMLButtonElement>('#mood-group .pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.applyMood(btn.dataset.mood as TimeOfDay);
+      });
+    });
+
+    // Sun azimuth slider
+    const sunSlider = document.getElementById('sun-slider') as HTMLInputElement;
+    sunSlider.addEventListener('input', () => {
+      const az = Number(sunSlider.value);
+      document.getElementById('sun-val')!.textContent = `${az}°`;
+      this.mapApp.setSunAzimuth(az);
+    });
+
+    // Building color mode
+    document.querySelectorAll<HTMLButtonElement>('#color-mode-row .layer-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.bcolor as BuildingColorMode;
+        this.buildingColorMode = mode;
+        document.querySelectorAll('#color-mode-row .layer-chip').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.mapApp.setBuildingColorMode(mode);
+        this.renderLegend();
+      });
+    });
+
+    // Orbit toggle
+    const orbitBtn = document.getElementById('btn-orbit')!;
+    orbitBtn.addEventListener('click', () => {
+      this.toggles.orbit = !this.toggles.orbit;
+      orbitBtn.setAttribute('aria-pressed', String(this.toggles.orbit));
+      this.mapApp.setOrbit(this.toggles.orbit);
+    });
+    window.addEventListener('kre:orbit-stopped', () => {
+      this.toggles.orbit = false;
+      orbitBtn.setAttribute('aria-pressed', 'false');
+    });
+
+    // Panel open/close
+    document.getElementById('btn-panel-close')!.addEventListener('click', () => this.setPanelOpen(false));
+    this.panelToggleBtn.addEventListener('click', () => this.setPanelOpen(true));
+
+    // Left tabs
+    const rankingControls = document.getElementById('ranking-controls')!;
+    document.querySelectorAll<HTMLButtonElement>('#panel-tabs .tab-item').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const key = tab.dataset.tab!;
+        document.querySelectorAll<HTMLButtonElement>('#panel-tabs .tab-item').forEach((t) => {
+          const active = t.dataset.tab === key;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('.pane').forEach((p) => p.classList.add('hidden'));
+        document.getElementById(`pane-${key}`)!.classList.remove('hidden');
+        rankingControls.classList.toggle('hidden', key !== 'ranking');
+      });
+    });
+
+    // Metric mini pills
+    document.querySelectorAll<HTMLButtonElement>('#metric-bar .chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#metric-bar .chip').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.currentMetric = btn.dataset.metric as MetricKey;
+        this.mapApp.setMetric(this.currentMetric);
+        this.renderRegionList();
+        this.renderLegend();
+      });
+    });
+
+    // 수도권 apartment search, province filter & sort
+    const aptSearchInput = document.getElementById('apt-search') as HTMLInputElement | null;
+    if (aptSearchInput) {
+      let debounceTimer: number | null = null;
+      aptSearchInput.addEventListener('input', () => {
+        if (debounceTimer) window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          this.aptSearchQuery = aptSearchInput.value;
+          this.renderComplexList();
+        }, 90);
+      });
+    }
+    document.querySelectorAll<HTMLButtonElement>('#apt-prov-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#apt-prov-chips .chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        this.aptProvFilter = chip.dataset.prov || 'all';
+        this.renderComplexList();
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('#apt-sort-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#apt-sort-chips .chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        this.aptSort = (chip.dataset.sort as 'trades' | 'price' | 'jeonse' | 'year') || 'trades';
+        this.renderComplexList();
+      });
+    });
+
+    // Search & grade filter
+    const searchInput = document.getElementById('region-search') as HTMLInputElement;
+    searchInput.addEventListener('input', () => {
+      this.searchQuery = searchInput.value;
+      this.renderRegionList();
+    });
+    document.querySelectorAll<HTMLButtonElement>('#grade-chips .chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('#grade-chips .chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        this.gradeFilter = chip.dataset.grade!;
+        this.mapApp.setGradeFilter(this.gradeFilter);
+        this.renderRegionList();
+      });
+    });
+
+    // Layer toggles
+    document.querySelectorAll<HTMLButtonElement>('.layer-footer .layer-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.layer as keyof LayerToggles;
+        this.toggles[key] = !this.toggles[key];
+        btn.classList.toggle('active', this.toggles[key]);
+        btn.setAttribute('aria-pressed', String(this.toggles[key]));
+        this.mapApp.setToggles({ [key]: this.toggles[key] });
+        this.renderLegend();
+      });
+    });
+
+    // Simulator presets
+    document.getElementById('sim-default')!.addEventListener('click', () => this.applySimPreset({}));
+    document.getElementById('sim-ml')!.addEventListener('click', () => {
+      const mlPreset: Record<string, number> = {};
+      for (const f of SIMULATOR_FACTORS) {
+        const row = this.state.weights.find((w) => w.factor_name === f.key);
+        if (row && row.default_weight > 0) {
+          mlPreset[f.key] = Math.round(Math.min(2.8, Math.max(0.2, row.optimized_weight / row.default_weight)) * 10) / 10;
+        }
+      }
+      this.applySimPreset(mlPreset);
+    });
+    document.getElementById('sim-gap')!.addEventListener('click', () => {
+      this.applySimPreset({ 전세가율: 2.5, 개발호재: 1.4, 가격모멘텀: 0.7, KB수급지수: 1.1, 학군: 0.8, 지역계층: 0.7 });
+    });
+    document.getElementById('sim-dev')!.addEventListener('click', () => {
+      this.applySimPreset({ 개발호재: 2.6, KB수급지수: 1.5, 지역계층: 1.5, 가격모멘텀: 1.1, 전세가율: 0.6, 학군: 0.9 });
+    });
+
+    // Drawer close + Escape
+    document.getElementById('btn-drawer-close')!.addEventListener('click', () => {
+      this.mapApp.selectRegion(null, false);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && (this.selectedRegion || this.selectedBuilding)) {
+        this.mapApp.selectRegion(null, false);
+      }
+    });
+  }
+}

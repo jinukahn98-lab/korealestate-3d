@@ -1,0 +1,203 @@
+export interface RawFactor {
+  score: number;
+  value: string | number;
+}
+
+export interface RawRegion {
+  region: string;
+  total_score: number;
+  grade: string;
+  factors: string | Record<string, RawFactor>;
+  version: string;
+  scored_at: string;
+  overrides?: Record<string, string>;
+}
+
+export interface MonthlyStat {
+  year_month: string;
+  avg_price: number | null;
+  trade_count: number | null;
+  avg_jeonse_deposit: number | null;
+  jeonse_rate: number | null;
+}
+
+export interface RegionMonthlyBundle {
+  latest: MonthlyStat;
+  history: MonthlyStat[];
+}
+
+export interface DevelopmentProject {
+  id: number;
+  region: string;
+  project_name: string;
+  project_type: string;
+  status: string;
+  expected_completion: string;
+  impact_score: number;
+}
+
+export interface CheongyakItem {
+  id: number;
+  region: string;
+  pblanc_name: string;
+  total_supply: number;
+  total_competition: number;
+  score_cutoff: number;
+  supply_price: number | null;
+  market_price: number | null;
+  pblanc_start: string;
+  pblanc_end: string;
+  total_score: number | null;
+  grade: string | null;
+}
+
+export interface WeightRow {
+  factor_name: string;
+  default_weight: number;
+  optimized_weight: number;
+  updated_at: string;
+}
+
+export interface DongReportRow {
+  dong: string;
+  avgPrice: string;
+  trades: string;
+  avgArea: string;
+}
+
+export interface TopJeonseAptRow {
+  apt: string;
+  jeonseRate: string;
+  price: string;
+  deposit: string;
+}
+
+export interface DistrictReport {
+  dongs: DongReportRow[];
+  topJeonseApts: TopJeonseAptRow[];
+  reportDate: string;
+}
+
+export interface FlagshipComplex {
+  id: string;
+  name: string;
+  region: string;
+  dong: string;
+  lng: number;
+  lat: number;
+  households: number | null;
+  maxFloors: number;
+  builtYear: number;
+  category: 'landmark' | 'reconstruct' | 'mega' | 'luxury' | 'sky';
+  tag: string;
+  summary: string;
+  radiusMeters: number;
+  cameraBearing: number;
+  cameraZoom: number;
+}
+
+export interface SnapshotPayload {
+  fetchedAt: string;
+  source: string;
+  regions: RawRegion[];
+  monthly: Record<string, RegionMonthlyBundle>;
+  development: DevelopmentProject[];
+  cheongyak: CheongyakItem[];
+  weights: WeightRow[];
+}
+
+export type GradeKey = 'strong_buy' | 'buy' | 'watch' | 'sell';
+
+export type MetricKey =
+  | 'score'
+  | 'price'
+  | 'jeonse'
+  | 'momentum'
+  | 'volume'
+  | 'development';
+
+export type BuildingColorMode = 'architectural' | 'heatmap';
+export type TimeOfDay = 'day' | 'sunset' | 'night';
+
+export interface EnrichedRegion {
+  region: string;
+  shortName: string;
+  province: string;
+  code: string;
+  lng: number;
+  lat: number;
+  baseScore: number;
+  score: number;
+  scoreDelta: number;
+  rank: number;
+  gradeRaw: string;
+  gradeKey: GradeKey;
+  gradeLabel: string;
+  factors: Record<string, RawFactor>;
+  version: string;
+  scoredAt: string;
+  monthlyLatest: MonthlyStat | null;
+  monthlyHistory: MonthlyStat[];
+  priceChange6m: number | null;
+  devProjects: DevelopmentProject[];
+  devCount: number;
+  devImpactSum: number;
+  cheongyakItems: CheongyakItem[];
+  avgPrice: number;
+  jeonseRate: number;
+  tradeCount: number;
+  momentumPct: number;
+  momentumScore: number;
+}
+
+export interface CameraPreset {
+  id: string;
+  label: string;
+  center: [number, number];
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
+export interface CorridorDef {
+  id: string;
+  name: string;
+  color: string;
+  status: string;
+  stops: { name: string; lng: number; lat: number }[];
+}
+
+export interface RealAptComplex {
+  id: string;
+  name: string;
+  region: string;
+  dong: string;
+  lng: number;
+  lat: number;
+  buildYear: number;
+  latestPrice: number;
+  latestArea: number;
+  latestDate: string;
+  avgPrice: number;
+  tradeCount: number;
+  jeonse: number;
+  jeonseRate: number;
+  households: number;
+}
+
+export interface LayerToggles {
+  buildings3d: boolean;
+  allApts: boolean;
+  towers: boolean;
+  boundaries: boolean;
+  gtxArcs: boolean;
+  complexPins: boolean;
+  schools: boolean;
+  transit: boolean;
+  parks: boolean;
+  retail: boolean;
+  hospitals: boolean;
+  culture: boolean;
+  jobHubs: boolean;
+  orbit: boolean;
+}
