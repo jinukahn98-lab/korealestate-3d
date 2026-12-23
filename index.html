@@ -58,6 +58,12 @@
       </div>
     </div>
 
+    <button id="global-search-trigger" class="gs-trigger glass" type="button" aria-label="통합 검색 열기 (Ctrl+K 또는 /)">
+      <span class="gs-t-ico" aria-hidden="true">⌕</span>
+      <span class="gs-t-text">단지·지역·동 검색…</span>
+      <kbd class="gs-t-kbd">/</kbd>
+    </button>
+
     <div class="mood-bar glass" aria-label="테마 및 시간대 조명 제어">
       <button id="btn-darklight" class="pill theme-pill" title="라이트/다크 모드 전환" aria-label="라이트/다크 모드 전환">☾ 다크</button>
       <div class="icon-divider"></div>
@@ -71,10 +77,16 @@
     </div>
   </header>
 
-  <!-- ============== LEFT PANEL TOGGLE ============== -->
-  <button id="btn-panel-toggle" class="panel-toggle glass" aria-expanded="true" aria-controls="left-panel">
-    ☰ 탐색
-  </button>
+  <!-- ============== LEFT PANEL TOGGLE + MOBILE SEARCH BAR ============== -->
+  <div class="mobile-action-bar" id="mobile-action-bar">
+    <button id="btn-panel-toggle" class="panel-toggle glass" aria-expanded="true" aria-controls="left-panel">
+      ☰ 탐색
+    </button>
+    <button id="mobile-search-trigger" class="mobile-search-pill glass" type="button" aria-label="통합 검색 열기">
+      <span aria-hidden="true">⌕</span>
+      <span>단지·지역·동 검색 (초성 가능)</span>
+    </button>
+  </div>
 
   <!-- ============== LEFT FLOATING RAIL ============== -->
   <aside id="left-panel" class="left-panel glass" aria-label="단지 및 지역 탐색">
@@ -217,6 +229,43 @@
       <span><i style="background:#22d3ee"></i>GTX-A</span>
       <span><i style="background:#34d399"></i>GTX-B</span>
       <span><i style="background:#e879f9"></i>GTX-C</span>
+    </div>
+  </div>
+
+  <!-- ============== GLOBAL UNIFIED SEARCH OVERLAY ============== -->
+  <div id="global-search-overlay" class="gs-overlay hidden" role="dialog" aria-modal="true" aria-label="통합 검색" aria-hidden="true">
+    <div class="gs-backdrop" id="gs-backdrop"></div>
+    <div class="gs-modal glass" role="document">
+      <div class="gs-input-row">
+        <span class="gs-ico" aria-hidden="true">⌕</span>
+        <input
+          id="gs-input"
+          type="search"
+          placeholder="단지·동·지역·호재·청약 검색 (예: 강남 래미안, ㅇㅁ)"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="search"
+        />
+        <button id="gs-clear" class="gs-clear hidden" type="button" aria-label="검색어 지우기">×</button>
+        <button id="gs-close" class="gs-close" type="button" aria-label="검색 닫기">취소</button>
+      </div>
+      <div class="gs-cat-tabs" id="gs-cat-tabs" role="tablist">
+        <button type="button" class="gs-cat active" data-cat="all" role="tab" aria-selected="true">전체</button>
+        <button type="button" class="gs-cat" data-cat="apt" role="tab" aria-selected="false">단지</button>
+        <button type="button" class="gs-cat" data-cat="region" role="tab" aria-selected="false">지역</button>
+        <button type="button" class="gs-cat" data-cat="dong" role="tab" aria-selected="false">동</button>
+        <button type="button" class="gs-cat" data-cat="dev" role="tab" aria-selected="false">호재</button>
+        <button type="button" class="gs-cat" data-cat="cyk" role="tab" aria-selected="false">청약</button>
+      </div>
+      <div id="gs-body" class="gs-body" role="listbox" aria-label="검색 결과"></div>
+      <div class="gs-foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 이동</span>
+        <span><kbd>Enter</kbd> 바로 이동</span>
+        <span><kbd>ESC</kbd> 닫기</span>
+        <span class="gs-foot-tip">초성 지원: ㄱㄴ · ㅇㅁ · ㅎㄹㅇ</span>
+      </div>
     </div>
   </div>
 

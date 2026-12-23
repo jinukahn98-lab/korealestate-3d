@@ -24,6 +24,11 @@ import {
   type ReverseGeocodeResult,
 } from './geoAnalysis';
 import { evaluateComplex } from './valuation';
+import {
+  UnifiedSearchEngine,
+  type SearchCategory,
+  type UnifiedSearchItem,
+} from './searchEngine';
 import type { BuildingHoverInfo, MapApp, PickedBuildingContext } from './mapApp';
 import type {
   BuildingColorMode,
@@ -129,11 +134,23 @@ export class MapUI {
     orbit: false,
   };
 
+  private searchEngine: UnifiedSearchEngine;
+  private gsOpen = false;
+  private gsQuery = '';
+  private gsCategory: SearchCategory = 'all';
+  private gsActiveIdx = 0;
+  private gsResults: UnifiedSearchItem[] = [];
+  private gsRecent: string[] = [];
   private tooltipEl = document.getElementById('map-tooltip')!;
   private drawerEl = document.getElementById('detail-drawer')!;
   private panelEl = document.getElementById('left-panel')!;
   private panelToggleBtn = document.getElementById('btn-panel-toggle')!;
+  private mobileActionBar = document.getElementById('mobile-action-bar');
   private darkLightBtn = document.getElementById('btn-darklight')!;
+  private gsOverlayEl = document.getElementById('global-search-overlay')!;
+  private gsInputEl = document.getElementById('gs-input') as HTMLInputElement;
+  private gsBodyEl = document.getElementById('gs-body')!;
+  private gsClearBtn = document.getElementById('gs-clear')!;
 
   constructor(mapApp: MapApp, state: UIState) {
     this.mapApp = mapApp;
@@ -142,6 +159,14 @@ export class MapUI {
     for (const a of state.sudogwonApts) {
       this.aptCountByRegion.set(a.region, (this.aptCountByRegion.get(a.region) || 0) + 1);
     }
+    this.searchEngine = new UnifiedSearchEngine({
+      regions: state.regions,
+      complexes: state.complexes,
+      sudogwonApts: state.sudogwonApts,
+      development: state.development,
+      cheongyak: state.cheongyak,
+    });
+    this.gsRecent = this.loadRecentSearches();
 
     this.renderSourcePill();
     this.renderKPIs();
@@ -231,6 +256,225 @@ export class MapUI {
     this.panelEl.classList.toggle('collapsed', !open);
     this.panelToggleBtn.style.display = open ? 'none' : 'inline-flex';
     this.panelToggleBtn.setAttribute('aria-expanded', String(open));
+    if (this.mobileActionBar) {
+      this.mobileActionBar.classList.toggle('panel-open', open);
+    }
+  }
+
+  private loadRecentSearches(): string[] {
+    try {
+      const raw = localStorage.getItem('kre:recent-searches');
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveRecentSearch(q: string): void {
+    const clean = q.trim();
+    if (!clean) return;
+    this.gsRecent = [clean, ...this.gsRecent.filter((x) => x !== clean)].slice(0, 6);
+    try {
+      localStorage.setItem('kre:recent-searches', JSON.stringify(this.gsRecent));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  private clearRecentSearches(): void {
+    this.gsRecent = [];
+    try {
+      localStorage.removeItem('kre:recent-searches');
+    } catch {
+      // ignore
+    }
+    this.renderGlobalSearch();
+  }
+
+  private openGlobalSearch(prefill?: string): void {
+    this.gsOpen = true;
+    this.gsOverlayEl.classList.remove('hidden');
+    this.gsOverlayEl.setAttribute('aria-hidden', 'false');
+    if (typeof prefill === 'string') {
+      this.gsQuery = prefill;
+      this.gsInputEl.value = prefill;
+    }
+    this.gsActiveIdx = 0;
+    this.renderGlobalSearch();
+    requestAnimationFrame(() => {
+      this.gsInputEl.focus();
+      if (this.gsInputEl.value) {
+        this.gsInputEl.setSelectionRange(this.gsInputEl.value.length, this.gsInputEl.value.length);
+      }
+    });
+  }
+
+  private closeGlobalSearch(): void {
+    this.gsOpen = false;
+    this.gsOverlayEl.classList.add('hidden');
+    this.gsOverlayEl.setAttribute('aria-hidden', 'true');
+    this.gsInputEl.blur();
+  }
+
+  private renderGlobalSearch(): void {
+    const q = this.gsQuery.trim();
+    this.gsClearBtn.classList.toggle('hidden', q.length === 0);
+
+    const out = this.searchEngine.search(q, this.gsCategory, 36);
+    this.gsResults = out.items;
+    if (this.gsActiveIdx >= this.gsResults.length) this.gsActiveIdx = 0;
+
+    // Update category tab counts
+    const labels: Record<SearchCategory, string> = {
+      all: '전체',
+      apt: '단지',
+      region: '지역',
+      dong: '동',
+      dev: '호재',
+      cyk: '청약',
+    };
+    document.querySelectorAll<HTMLButtonElement>('#gs-cat-tabs .gs-cat').forEach((btn) => {
+      const cat = btn.dataset.cat as SearchCategory;
+      const active = cat === this.gsCategory;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+      const cnt = q ? out.counts[cat] : 0;
+      btn.innerHTML = q && cnt > 0 ? `${labels[cat]} <em>${cnt > 999 ? '999+' : cnt}</em>` : labels[cat];
+    });
+
+    // Empty state: recent searches + popular quick chips
+    if (!q) {
+      const recentHtml = this.gsRecent.length
+        ? `<div class="gs-section">
+             <div class="gs-sec-head">
+               <span>최근 검색</span>
+               <button type="button" class="gs-sec-clear" id="gs-clear-recent">전체 삭제</button>
+             </div>
+             <div class="gs-chip-row">
+               ${this.gsRecent.map((term) => `<button type="button" class="gs-suggest-chip recent" data-gs-suggest="${esc(term)}">${esc(term)}</button>`).join('')}
+             </div>
+           </div>`
+        : '';
+
+      const suggestions = ['강남구', '반포동', '은마', '헬리오시티', '래미안', '판교', '송도', 'GTX', 'ㄱㄴ', 'ㅇㅁ'];
+      this.gsBodyEl.innerHTML = `
+        ${recentHtml}
+        <div class="gs-section">
+          <div class="gs-sec-head"><span>추천 검색어 (초성 가능)</span></div>
+          <div class="gs-chip-row">
+            ${suggestions.map((term) => `<button type="button" class="gs-suggest-chip" data-gs-suggest="${esc(term)}">${esc(term)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="gs-empty-hint">
+          수도권 <strong>${this.state.sudogwonApts.length.toLocaleString('ko-KR')}</strong>개 아파트 단지, <strong>${this.state.regions.length}</strong>개 지역, 동, 호재, 청약을 한 번에 검색하세요.
+        </div>`;
+
+      this.gsBodyEl.querySelector('#gs-clear-recent')?.addEventListener('click', () => this.clearRecentSearches());
+      this.gsBodyEl.querySelectorAll<HTMLButtonElement>('[data-gs-suggest]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.gsQuery = btn.dataset.gsSuggest || '';
+          this.gsInputEl.value = this.gsQuery;
+          this.gsCategory = 'all';
+          this.gsActiveIdx = 0;
+          this.renderGlobalSearch();
+          this.gsInputEl.focus();
+        });
+      });
+      return;
+    }
+
+    if (!this.gsResults.length) {
+      this.gsBodyEl.innerHTML = `
+        <div class="gs-empty-state">
+          <div class="gs-empty-title">“${esc(q)}” 검색 결과가 없습니다</div>
+          <div class="gs-empty-sub">다른 탭(전체)으로 보거나 초성(예: ㄱㄴ, ㅇㅁ)·띄어쓰기(예: 강남 래미안)로 검색해 보세요.</div>
+          ${this.gsCategory !== 'all' ? `<button type="button" class="mini-btn" id="gs-reset-cat" style="margin-top:10px">전체 카테고리에서 검색</button>` : ''}
+        </div>`;
+      this.gsBodyEl.querySelector('#gs-reset-cat')?.addEventListener('click', () => {
+        this.gsCategory = 'all';
+        this.renderGlobalSearch();
+      });
+      return;
+    }
+
+    this.gsBodyEl.innerHTML = this.gsResults
+      .map((item, idx) => `
+        <button type="button" class="gs-row ${idx === this.gsActiveIdx ? 'active' : ''}" data-gs-idx="${idx}" role="option" aria-selected="${idx === this.gsActiveIdx}">
+          <span class="gs-badge kind-${item.kind}">${esc(item.badge)}</span>
+          <span class="gs-row-main">
+            <span class="gs-row-title">${esc(item.title)}</span>
+            <span class="gs-row-sub">${esc(item.subtitle)}</span>
+          </span>
+          <span class="gs-row-meta">${esc(item.meta)}</span>
+        </button>`)
+      .join('');
+
+    this.gsBodyEl.querySelectorAll<HTMLButtonElement>('.gs-row').forEach((row) => {
+      row.addEventListener('mouseenter', () => {
+        const idx = Number(row.dataset.gsIdx);
+        if (Number.isFinite(idx)) {
+          this.gsActiveIdx = idx;
+          this.syncGsActiveClass();
+        }
+      });
+      row.addEventListener('click', () => {
+        const idx = Number(row.dataset.gsIdx);
+        const item = this.gsResults[idx];
+        if (item) this.selectGlobalSearchItem(item);
+      });
+    });
+  }
+
+  private syncGsActiveClass(): void {
+    const rows = this.gsBodyEl.querySelectorAll<HTMLButtonElement>('.gs-row');
+    rows.forEach((row, idx) => {
+      const act = idx === this.gsActiveIdx;
+      row.classList.toggle('active', act);
+      row.setAttribute('aria-selected', String(act));
+      if (act) row.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  private selectGlobalSearchItem(item: UnifiedSearchItem): void {
+    if (this.gsQuery.trim()) this.saveRecentSearch(this.gsQuery);
+    this.closeGlobalSearch();
+
+    if (item.kind === 'region') {
+      this.mapApp.selectRegion(item.regionName, true);
+      if (window.innerWidth <= 820) this.setPanelOpen(false);
+    } else if (item.kind === 'dong') {
+      const r = this.state.regions.find((x) => x.region === item.regionName) || null;
+      this.selectedRegion = r;
+      this.selectedComplex = null;
+      this.selectedRealApt = null;
+      this.selectedBuilding = null;
+      this.unscoredRegionName = r ? null : item.regionName;
+      this.applyRegionFilter(item.regionName, item.dongName, window.innerWidth > 820);
+      const dongApts = this.getRegionApts(item.regionName, item.dongName);
+      if (dongApts.length) this.mapApp.flyToPoints(dongApts.map((a) => [a.lng, a.lat]), 14.3);
+      else this.mapApp.selectRegion(item.regionName, true);
+      this.renderRegionList();
+      document.body.classList.add('drawer-open');
+      this.drawerEl.classList.add('open');
+      this.drawerEl.setAttribute('aria-hidden', 'false');
+      this.renderCurrentDrawer(true);
+      if (window.innerWidth <= 820) this.setPanelOpen(false);
+    } else if (item.kind === 'flagship') {
+      this.mapApp.selectComplex(item.complex.id, true);
+      if (window.innerWidth <= 820) this.setPanelOpen(false);
+    } else if (item.kind === 'apt') {
+      this.selectRealAptWithSnap(item.apt);
+    } else if (item.kind === 'dev' || item.kind === 'cyk') {
+      if (item.targetRegion) {
+        this.mapApp.selectRegion(item.targetRegion, true);
+        if (window.innerWidth <= 820) this.setPanelOpen(false);
+      } else {
+        this.setPanelOpen(true);
+        this.setTab(item.kind === 'dev' ? 'dev' : 'cyk');
+      }
+    }
   }
 
   private shortRegionLabel(regionName: string): string {
@@ -1922,6 +2166,19 @@ export class MapUI {
           this.renderComplexList();
         }, 90);
       });
+      aptSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const val = aptSearchInput.value.trim();
+          if (!val) {
+            this.openGlobalSearch('');
+            return;
+          }
+          const top = this.searchEngine.search(val, 'apt', 1).items[0];
+          if (top) this.selectGlobalSearchItem(top);
+          else this.openGlobalSearch(val);
+        }
+      });
     }
     document.querySelectorAll<HTMLButtonElement>('#apt-prov-chips .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -1951,6 +2208,15 @@ export class MapUI {
       this.searchQuery = searchInput.value;
       this.renderRegionList();
     });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const val = searchInput.value.trim();
+        const top = this.searchEngine.search(val, 'region', 1).items[0];
+        if (top) this.selectGlobalSearchItem(top);
+        else this.openGlobalSearch(val);
+      }
+    });
     document.querySelectorAll<HTMLButtonElement>('#grade-chips .chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('#grade-chips .chip').forEach((c) => c.classList.remove('active'));
@@ -1958,6 +2224,54 @@ export class MapUI {
         this.gradeFilter = chip.dataset.grade!;
         this.mapApp.setGradeFilter(this.gradeFilter);
         this.renderRegionList();
+      });
+    });
+
+    // Global unified search (desktop + mobile)
+    document.getElementById('global-search-trigger')?.addEventListener('click', () => this.openGlobalSearch());
+    document.getElementById('mobile-search-trigger')?.addEventListener('click', () => this.openGlobalSearch());
+    document.getElementById('gs-backdrop')?.addEventListener('click', () => this.closeGlobalSearch());
+    document.getElementById('gs-close')?.addEventListener('click', () => this.closeGlobalSearch());
+    this.gsClearBtn.addEventListener('click', () => {
+      this.gsQuery = '';
+      this.gsInputEl.value = '';
+      this.gsActiveIdx = 0;
+      this.renderGlobalSearch();
+      this.gsInputEl.focus();
+    });
+    this.gsInputEl.addEventListener('input', () => {
+      this.gsQuery = this.gsInputEl.value;
+      this.gsActiveIdx = 0;
+      this.renderGlobalSearch();
+    });
+    this.gsInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (this.gsResults.length) {
+          this.gsActiveIdx = (this.gsActiveIdx + 1) % this.gsResults.length;
+          this.syncGsActiveClass();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (this.gsResults.length) {
+          this.gsActiveIdx = (this.gsActiveIdx - 1 + this.gsResults.length) % this.gsResults.length;
+          this.syncGsActiveClass();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const item = this.gsResults[this.gsActiveIdx] || this.gsResults[0];
+        if (item) this.selectGlobalSearchItem(item);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeGlobalSearch();
+      }
+    });
+    document.querySelectorAll<HTMLButtonElement>('#gs-cat-tabs .gs-cat').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.gsCategory = (btn.dataset.cat as SearchCategory) || 'all';
+        this.gsActiveIdx = 0;
+        this.renderGlobalSearch();
+        this.gsInputEl.focus();
       });
     });
 
@@ -1992,13 +2306,31 @@ export class MapUI {
       this.applySimPreset({ 개발호재: 2.6, KB수급지수: 1.5, 지역계층: 1.5, 가격모멘텀: 1.1, 전세가율: 0.6, 학군: 0.9 });
     });
 
-    // Drawer close + Escape
+    // Drawer close + Global keyboard shortcuts
     document.getElementById('btn-drawer-close')!.addEventListener('click', () => {
       this.mapApp.selectRegion(null, false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && (this.selectedRegion || this.selectedBuilding)) {
-        this.mapApp.selectRegion(null, false);
+      const target = e.target as HTMLElement | null;
+      const inEditable = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (this.gsOpen) this.closeGlobalSearch();
+        else this.openGlobalSearch();
+        return;
+      }
+      if (e.key === '/' && !inEditable && !this.gsOpen) {
+        e.preventDefault();
+        this.openGlobalSearch();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (this.gsOpen) {
+          this.closeGlobalSearch();
+        } else if (this.selectedRegion || this.selectedBuilding || this.unscoredRegionName) {
+          this.mapApp.selectRegion(null, false);
+        }
       }
     });
   }
