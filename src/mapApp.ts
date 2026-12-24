@@ -1,5 +1,10 @@
 import maplibregl from 'maplibre-gl';
 import {
+  getFacadePatternExpression,
+  getRoofColorExpression,
+  installBuildingFacadeImages,
+} from './buildingTextures';
+import {
   CAMERA_PRESETS,
   COMPLEX_ZOOM_THRESHOLD,
   GRADE_STYLES,
@@ -90,40 +95,52 @@ const GRADE_COLORS = {
 function architecturalBuildingColor(mood: TimeOfDay): maplibregl.ExpressionSpecification {
   if (mood === 'night') {
     return [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['get', 'render_height'], 12],
-      0, '#1e293b',
-      18, '#283852',
-      45, '#355078',
-      85, '#3b82f6',
-      140, '#60a5fa',
-      240, '#f59e0b',
+      'coalesce',
+      ['get', 'colour'],
+      [
+        'interpolate',
+        ['linear'],
+        ['coalesce', ['get', 'render_height'], 12],
+        0, '#272a33',
+        18, '#283242',
+        45, '#2b3b54',
+        85, '#30496c',
+        140, '#3c6291',
+        240, '#4f7cb0',
+      ],
     ];
   }
   if (mood === 'sunset') {
     return [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['get', 'render_height'], 12],
-      0, '#d6cfc4',
-      18, '#dfd4c6',
-      45, '#e8d7c5',
-      85, '#f2c9a0',
-      140, '#f5b07a',
-      240, '#fb923c',
+      'coalesce',
+      ['get', 'colour'],
+      [
+        'interpolate',
+        ['linear'],
+        ['coalesce', ['get', 'render_height'], 12],
+        0, '#e5d4c2',
+        18, '#ecdbc9',
+        45, '#f0e2d2',
+        85, '#edd9c6',
+        140, '#b5bfd0',
+        240, '#f3b784',
+      ],
     ];
   }
   return [
-    'interpolate',
-    ['linear'],
-    ['coalesce', ['get', 'render_height'], 12],
-    0, '#e5e7eb',
-    18, '#dde4ec',
-    45, '#cbd9e8',
-    85, '#b6cde3',
-    140, '#96bddf',
-    240, '#e2c799',
+    'coalesce',
+    ['get', 'colour'],
+    [
+      'interpolate',
+      ['linear'],
+      ['coalesce', ['get', 'render_height'], 12],
+      0, '#e6dfd4',
+      18, '#ece6dc',
+      45, '#f0ece4',
+      85, '#eef1f6',
+      140, '#a6c1db',
+      240, '#89aecf',
+    ],
   ];
 }
 
@@ -166,6 +183,7 @@ export class MapApp {
     hospitals: true,
     culture: true,
     jobHubs: true,
+    satellite: false,
     orbit: false,
   };
   private orbitRaf: number | null = null;
@@ -226,6 +244,7 @@ export class MapApp {
 
     this.map.on('style.load', () => {
       this.applyLighting();
+      this.installSatelliteLayer();
       this.installDataLayers();
       this.installLanduseAndAmenityLayers();
       this.installRealBuildings3D();
@@ -935,13 +954,106 @@ export class MapApp {
     }
   }
 
+  private findBeforeRoadOrLabelLayer(): string | undefined {
+    const layers = this.map.getStyle()?.layers;
+    if (!layers) return undefined;
+    for (const l of layers) {
+      if (l.type === 'line' && (l.id.includes('road') || l.id.includes('highway') || l.id.includes('street'))) {
+        return l.id;
+      }
+      if (l.type === 'symbol' && (l.layout as Record<string, unknown> | undefined)?.['text-field']) {
+        return l.id;
+      }
+    }
+    return undefined;
+  }
+
+  private installSatelliteLayer(): void {
+    if (!this.map.getSource('esri-satellite')) {
+      this.map.addSource('esri-satellite', {
+        type: 'raster',
+        tiles: [
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        ],
+        tileSize: 256,
+        attribution: 'Imagery © Esri',
+        maxzoom: 19,
+      });
+    }
+    if (!this.map.getLayer('satellite-imagery')) {
+      const beforeId = this.findBeforeRoadOrLabelLayer();
+      this.map.addLayer(
+        {
+          id: 'satellite-imagery',
+          type: 'raster',
+          source: 'esri-satellite',
+          layout: { visibility: this.toggles.satellite ? 'visible' : 'none' },
+          paint: {
+            'raster-opacity': 0.94,
+            'raster-saturation': -0.05,
+            'raster-contrast': 0.06,
+          },
+        },
+        beforeId
+      );
+    }
+  }
+
   private installRealBuildings3D(): void {
-    if (this.map.getLayer('building-3d')) {
-      this.map.removeLayer('building-3d');
+    for (const oldId of ['building-3d', 'real-buildings-3d', 'real-buildings-roof', 'real-buildings-outline']) {
+      if (this.map.getLayer(oldId)) this.map.removeLayer(oldId);
     }
     if (!this.map.getSource('openmaptiles')) return;
 
+    installBuildingFacadeImages(this.map, this.mood);
+
     const labelLayerId = this.findFirstLabelLayer();
+    const isDark = this.mood === 'night';
+    const isArch = this.buildingColorMode === 'architectural';
+    const vis = this.toggles.buildings3d ? 'visible' : 'none';
+
+    // 1. Subtle ground contact shadow outline around building footprints
+    this.map.addLayer(
+      {
+        id: 'real-buildings-outline',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        type: 'line',
+        minzoom: 13.0,
+        filter: ['!=', ['get', 'hide_3d'], true],
+        layout: { visibility: vis },
+        paint: {
+          'line-color': isDark ? 'rgba(2, 6, 23, 0.72)' : 'rgba(15, 23, 42, 0.22)',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 13.0, 0.8, 15.5, 2.0],
+          'line-blur': 0.6,
+        },
+      },
+      labelLayerId
+    );
+
+    // 2. Extruded building walls with procedural Korean architectural facade pattern
+    const wallPaint: maplibregl.FillExtrusionLayerSpecification['paint'] = {
+      'fill-extrusion-color': this.getBuildingColorExpression(),
+      'fill-extrusion-height': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        12.0, ['*', ['coalesce', ['get', 'render_height'], 12], 0.45],
+        13.2, ['coalesce', ['get', 'render_height'], 12],
+      ],
+      'fill-extrusion-base': [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        12.0, 0,
+        13.2, ['coalesce', ['get', 'render_min_height'], 0],
+      ],
+      'fill-extrusion-opacity': isArch ? 0.98 : LIGHTING_MOODS[this.mood].buildingOpacity,
+      'fill-extrusion-vertical-gradient': true,
+    };
+    if (isArch) {
+      wallPaint['fill-extrusion-pattern'] = getFacadePatternExpression(this.mood);
+    }
 
     this.map.addLayer(
       {
@@ -951,25 +1063,27 @@ export class MapApp {
         type: 'fill-extrusion',
         minzoom: 12,
         filter: ['!=', ['get', 'hide_3d'], true],
-        layout: { visibility: this.toggles.buildings3d ? 'visible' : 'none' },
+        layout: { visibility: vis },
+        paint: wallPaint,
+      },
+      labelLayerId
+    );
+
+    // 3. Clean concrete/slate rooftop cap (prevents facade windows appearing on roofs)
+    this.map.addLayer(
+      {
+        id: 'real-buildings-roof',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        type: 'fill-extrusion',
+        minzoom: 13.0,
+        filter: ['!=', ['get', 'hide_3d'], true],
+        layout: { visibility: isArch && this.toggles.buildings3d ? 'visible' : 'none' },
         paint: {
-          'fill-extrusion-color': this.getBuildingColorExpression(),
-          'fill-extrusion-height': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            12.0, ['*', ['coalesce', ['get', 'render_height'], 12], 0.45],
-            13.2, ['coalesce', ['get', 'render_height'], 12],
-          ],
-          'fill-extrusion-base': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            12.0, 0,
-            13.2, ['coalesce', ['get', 'render_min_height'], 0],
-          ],
-          'fill-extrusion-opacity': LIGHTING_MOODS[this.mood].buildingOpacity,
-          'fill-extrusion-vertical-gradient': true,
+          'fill-extrusion-color': getRoofColorExpression(this.mood),
+          'fill-extrusion-base': ['-', ['coalesce', ['get', 'render_height'], 12], 0.05],
+          'fill-extrusion-height': ['+', ['coalesce', ['get', 'render_height'], 12], 0.45],
+          'fill-extrusion-opacity': 0.99,
         },
       },
       labelLayerId
@@ -1674,8 +1788,24 @@ export class MapApp {
 
   public setBuildingColorMode(mode: BuildingColorMode): void {
     this.buildingColorMode = mode;
+    const isArch = mode === 'architectural';
     if (this.map.getLayer('real-buildings-3d')) {
-      this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-color', this.getBuildingColorExpression());
+      installBuildingFacadeImages(this.map, this.mood);
+      if (isArch) {
+        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-pattern', getFacadePatternExpression(this.mood));
+        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-opacity', 0.98);
+      } else {
+        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-pattern', undefined);
+        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-color', this.getBuildingColorExpression());
+        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-opacity', LIGHTING_MOODS[this.mood].buildingOpacity);
+      }
+    }
+    if (this.map.getLayer('real-buildings-roof')) {
+      this.map.setLayoutProperty(
+        'real-buildings-roof',
+        'visibility',
+        isArch && this.toggles.buildings3d ? 'visible' : 'none'
+      );
     }
     if (this.map.getLayer('sigungu-fill')) {
       this.map.setPaintProperty('sigungu-fill', 'fill-opacity', [
@@ -1717,8 +1847,18 @@ export class MapApp {
       gtxArcs: this.toggles.gtxArcs,
       complexPins: this.toggles.complexPins,
     });
+    if (this.map.getLayer('satellite-imagery')) {
+      this.map.setLayoutProperty('satellite-imagery', 'visibility', this.toggles.satellite ? 'visible' : 'none');
+    }
     if (this.map.getLayer('real-buildings-3d')) {
       this.map.setLayoutProperty('real-buildings-3d', 'visibility', this.toggles.buildings3d ? 'visible' : 'none');
+    }
+    if (this.map.getLayer('real-buildings-outline')) {
+      this.map.setLayoutProperty('real-buildings-outline', 'visibility', this.toggles.buildings3d ? 'visible' : 'none');
+    }
+    if (this.map.getLayer('real-buildings-roof')) {
+      const showRoof = this.toggles.buildings3d && this.buildingColorMode === 'architectural';
+      this.map.setLayoutProperty('real-buildings-roof', 'visibility', showRoof ? 'visible' : 'none');
     }
     if (this.map.getLayer('sigungu-fill')) {
       this.map.setLayoutProperty('sigungu-fill', 'visibility', this.toggles.boundaries ? 'visible' : 'none');

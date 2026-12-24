@@ -131,6 +131,7 @@ export class MapUI {
     hospitals: true,
     culture: true,
     jobHubs: true,
+    satellite: false,
     orbit: false,
   };
 

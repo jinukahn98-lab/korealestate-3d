@@ -199,5 +199,6 @@ export interface LayerToggles {
   hospitals: boolean;
   culture: boolean;
   jobHubs: boolean;
+  satellite: boolean;
   orbit: boolean;
 }
