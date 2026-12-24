@@ -1499,6 +1499,7 @@ export class MapUI {
     const why = this.activeAnalysis?.unresolved;
     switch (why?.reason) {
       case 'same-name':
+        if (why.mixed) return `같은 동에 같은 이름의 단지가 ${why.count}곳이고, 이 거래 집계에도 여러 단지의 거래가 섞여 있어 한 곳으로 표시하지 않습니다. 가격·거래량도 여러 단지를 합친 값입니다.`;
         return `공식 단지 자료에 같은 동, 같은 이름의 단지가 ${why.count}곳이라 어느 곳인지 정할 수 없어 표시하지 않습니다.`;
       case 'no-coordinate':
         return `공식 주소(${why.address})는 확인했지만 지도에서 그 주소를 찾지 못해 표시하지 않습니다.`;

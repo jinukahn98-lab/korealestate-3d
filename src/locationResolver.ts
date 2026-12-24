@@ -77,7 +77,7 @@ export interface ConfirmedLocation {
 
 /** 확정하지 못한 이유. 화면에 그대로 설명한다. */
 export type Unresolved = { status: 'unresolved' } & (
-  | { reason: 'same-name'; count: number }
+  | { reason: 'same-name'; count: number; mixed?: true }
   | { reason: 'no-coordinate'; address: string }
   | { reason: 'not-found' | 'ambiguous'; approvedThrough?: string }
 );
@@ -197,7 +197,7 @@ export class LocationResolver {
 
   private async fromAddress(target: LocationTarget, address: OfficialAddress, signal: AbortSignal): Promise<LocationResult> {
     const { geocoders, store } = this.official!;
-    const label = address.lot ? `${target.region} ${target.dong} ${address.lot}` : `${target.region} ${address.road}`;
+    const label = address.lot ? `${target.region} ${target.dong} ${address.parcels?.join(', ') ?? address.lot}` : `${target.region} ${address.road}`;
     const cite = (s: { name: string; date: string }) => `${s.name} ${s.date}`;
     const asOf = cite(address.source);
     const at = address.point;
@@ -244,7 +244,7 @@ export class LocationResolver {
         const book = await this.official.book();
         const found = book.lookup(target);
         // 같은 동에 같은 이름이 여러 곳이면 이름 검색으로도 가려낼 수 없으므로 여기서 멈춘다.
-        if (found.status === 'same-name') done = { status: 'unresolved', reason: 'same-name', count: found.count };
+        if (found.status === 'same-name') done = { status: 'unresolved', reason: 'same-name', count: found.count, ...(found.mixed ? { mixed: true } : {}) };
         else if (found.status === 'confirmed') done = await this.fromAddress(target, found.address, signal);
         else approvedThrough = book.approvedThrough;
       } catch (err) {

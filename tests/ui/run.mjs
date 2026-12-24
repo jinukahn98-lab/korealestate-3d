@@ -232,6 +232,12 @@ const tests = {
     await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(900);
     ok((await state(page)).detail === 0, '닫은 뒤 층선이 남음');
   },
+  '동명 단지: 거래가 섞이면 숨기고 이유를, 한 단지면 필지를 모두 표시': Object.assign(async (page) => {
+    await pick(page, '다성이즈빌', '길동', '강동구'); await settle(page, '섞여 있어');
+    const m = await expectHidden(page); ok(/6곳/.test(m.val) && /여러 단지를 합친 값/.test(m.val), '섞인 거래 안내', m.val.slice(0, 200));
+    await pick(page, '마포그랑자이', '대흥동', '마포구'); await expectResolved(page, [37.55557, 126.94451]);
+    const s = await state(page); ok(/대흥동 806, 807/.test(s.rv), '필지 표시', s.rv.slice(0, 300));
+  }, { opt: { points: true } }),
   '청약: 오래된 자료라 지난 공고라고 밝힘': async (page) => {
     const t = await page.evaluate(() => { document.querySelector('.tab-item[data-tab="cyk"]').click(); return document.getElementById('cyk-list').innerText; });
     ok(/오래된 청약 자료/.test(t) && /2026-07-30/.test(t) && !/접수\/집계중|접수 기간|\b0세대/.test(t), '청약 안내', t.slice(0, 300));
