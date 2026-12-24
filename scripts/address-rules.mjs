@@ -77,23 +77,29 @@ function find(app, { pool, own = [], traded = null, complexes = [], city = [], a
     if (places.length === 1) {
       // 이름이 같은 옆 단지가 같은 주소를 쓰면, 이력에 그 이름이 적힌 쪽이 맞다.
       const same = hits.filter((h) => h.year === year);
-      const row = same.find((h) => h.names[0] === name.trim() || was.some((f) => f.id === h.id)) ?? same[0];
-      return row ? yes(step ? 'name' : 'exact', row) : { why: 'year' };
+      const best = same.filter((h) => h.names[0] === name.trim() || was.some((f) => f.id === h.id));
+      const row = best[0] ?? same[0];
+      // 이름·연도·주소가 모두 같은 공식 행이 여럿이면 주소는 맞아도 식별번호는 정하지 못한다.
+      const twins = best.length ? best : same, ids = uniq(twins.map((h) => h.id)).length;
+      // 도로명까지 다르면 서로 다른 단지다. 어느 쪽인지 가릴 자료가 없으므로 고르지 않는다(공덕SK리더스뷰 1·2단지).
+      if (ids > 1 && uniq(twins.map((h) => h.road.replace(/\s+/g, ''))).length > 1) return { why: 'same-name', count: ids };
+      return row ? yes(step ? 'name' : 'exact', row, ids > 1 ? { idUnclear: true } : {}) : { why: 'year' };
     }
     // 여러 필지에 걸친 한 단지: 단지코드가 하나이고 동수·세대수가 후보의 합과 같다
     const ids = [...new Map(hits.map((h) => [h.id, h])).values()];
     const one = complexes.filter((c) => c.year === year && norm(c.name) === want);
     if (one.length === 1 && ids.every((h) => h.year === year) && one[0].households > 0
       && sum(ids, 'households') === one[0].households && sum(ids, 'buildings') === one[0].buildings)
-      return yes('complex', { ...ids[0], road: one[0].road }, { complex: one[0], parcels: places });
+      return yes('complex', { ...ids[0], road: one[0].road }, { complex: one[0], parcels: places, ids: ids.map((h) => h.id) });
     // 앱의 한 행은 이름·동으로 묶인 거래라, 거래가 여러 단지에 걸쳤으면 연도가 맞아도 한 곳이라고 할 수 없다.
     const here = ownLots.filter((l) => places.includes(l));
     const at = (lot) => hits.find((h) => h.lot === lot && h.year === year);
-    if (here.length === 1 && ownLots.length === 1 && at(here[0])) return yes('trades', at(here[0]));
+    const unclear = (lot) => (uniq(hits.filter((h) => h.lot === lot && h.year === year).map((h) => h.id)).length > 1 ? { idUnclear: true } : {});
+    if (here.length === 1 && ownLots.length === 1 && at(here[0])) return yes('trades', at(here[0]), unclear(here[0]));
     // 거래에는 사업 전 지번이 적힌 경우: 후보 중 거래가 있는 단지가 하나뿐일 때만
     if (ownLots.length && traded && !ownLots.some((l) => pool.some((r) => r.lot === l))) {
       const active = places.filter((l) => traded.has(l));
-      if (active.length === 1 && at(active[0])) return yes('trades', at(active[0]));
+      if (active.length === 1 && at(active[0])) return yes('trades', at(active[0]), unclear(active[0]));
     }
     return { why: 'same-name', count: places.length, mixed: here.length > 1 };
   }

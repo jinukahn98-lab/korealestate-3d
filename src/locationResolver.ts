@@ -1,4 +1,4 @@
-import type { AddressBook, OfficialAddress } from './addressBook';
+import type { AddressBook, OfficialAddress, IdentityProof } from './addressBook';
 import type { DistrictIndex } from './districts';
 import { distanceMeters } from './geoAnalysis';
 import type { LocationStore } from './locationStore';
@@ -94,9 +94,14 @@ export type Unresolved = { status: 'unresolved' } & (
 );
 
 export type LocationResult =
-  | ConfirmedLocation
-  | Unresolved
+  | (ConfirmedLocation & Proven)
+  | (Unresolved & Proven)
   | { status: 'error' };
+
+/** 어느 공식 단지에 이었는지. 없으면 한 곳으로 이어지지 않았다 */
+export interface Proven {
+  proof?: IdentityProof;
+}
 
 const BOUNDARY_TOLERANCE_M = 200;
 const SAME_PLACE_M = 400;
@@ -272,6 +277,7 @@ export class LocationResolver {
         if (found.status === 'same-name') done = { status: 'unresolved', reason: 'same-name', count: found.count, ...(found.mixed ? { mixed: true } : {}) };
         else if (found.status === 'confirmed') done = await (found.address.shared ? this.fromShared(target, found.address, signal) : this.fromAddress(target, found.address, signal));
         else approvedThrough = book.approvedThrough;
+        if (found.status === 'confirmed' && done && done.status !== 'error') done = { ...done, proof: found.address.proof };
       } catch (err) {
         console.warn('공식 주소 자료를 불러오지 못했습니다.', err);
         done = { status: 'error' };

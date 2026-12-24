@@ -14,6 +14,8 @@ export interface OfficialAddress {
   shared?: SharedAddress;
   /** 공식 단지명 */
   officialName: string;
+  /** 어느 공식 단지에 무엇으로 이었는지. ids 가 비었으면 식별번호를 모른다 */
+  proof: IdentityProof;
   /** 주소 출처와 기준일 */
   source: OfficialSourceInfo;
   /** 공식 자료에 좌표까지 있고 검증을 통과한 경우 */
@@ -24,6 +26,14 @@ export interface OfficialAddress {
 export interface SharedAddress {
   names: string[];
   campus?: { name: string; by: 'list' | 'city' | 'ledger'; source: OfficialSourceInfo };
+}
+
+export interface IdentityProof {
+  /** 한국부동산원 단지고유번호. 여러 필지에 걸쳐 여럿이면 모두 */
+  ids: string[];
+  /** 이은 방법: '이름 같음', '단지명 이력의 옛 이름' … */
+  rule: string;
+  source: OfficialSourceInfo;
 }
 
 export interface OfficialSourceInfo {
@@ -37,12 +47,14 @@ export type AddressLookup =
   | { status: 'not-listed' };
 
 /** 숫자는 같은 이름의 단지 수. 음수면 앱의 거래 한 줄에도 여러 단지가 섞인 것이 확인된 경우다. */
-type Entry = [lot: string, road: string, officialName?: string | 0, lng?: number, lat?: number, source?: number, parcels?: string[] | 0, roadOnly?: 0 | 1, shared?: number] | number;
+type Entry = [lot: string, road: string, officialName?: string | 0, lng?: number, lat?: number, source?: number, parcels?: string[] | 0, roadOnly?: 0 | 1, shared?: number, ids?: number | number[], rule?: number] | number;
 export interface AddressBookData {
   sources: OfficialSourceInfo[];
   /** 좌표 출처 번호 */
   pointSource: number;
   approvedThrough: string;
+  /** 이은 방법. 줄의 rule 은 이 목록의 순서(1부터) */
+  rules?: string[];
   /** 같은 주소를 쓰는 묶음. 줄의 shared 는 이 목록의 순서(1부터) */
   shared?: { names: string[]; campus?: string; by?: 'list' | 'city' | 'ledger'; source?: number }[];
   regions: Record<string, Record<string, Record<string, Entry>>>;
@@ -60,12 +72,13 @@ export class AddressBook {
     const entry = names && Object.hasOwn(names, t.name) ? names[t.name] : undefined;
     if (entry === undefined) return { status: 'not-listed' };
     if (typeof entry === 'number') return { status: 'same-name', count: Math.abs(entry), ...(entry < 0 ? { mixed: true as const } : {}) };
-    const [lot, road, officialName, lng, lat, source = 0, parcels, roadOnly, group] = entry;
+    const [lot, road, officialName, lng, lat, source = 0, parcels, roadOnly, group, ids, rule] = entry;
     const s = group ? this.data.shared?.[group - 1] : undefined;
     return {
       status: 'confirmed',
       address: {
         lot, road, officialName: officialName || t.name, source: this.data.sources[source],
+        proof: { ids: [ids ?? 0].flat().filter(Boolean).map(String), rule: (rule && this.data.rules?.[rule - 1]) || '미확인', source: this.data.sources[source] },
         ...(parcels ? { parcels } : {}),
         ...(s ? { shared: { names: s.names, ...(s.campus && s.by ? { campus: { name: s.campus, by: s.by, source: this.data.sources[s.source ?? 0] } } : {}) } } : {}),
         ...(roadOnly ? { roadOnly: true as const } : {}),

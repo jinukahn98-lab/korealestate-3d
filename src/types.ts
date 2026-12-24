@@ -127,6 +127,16 @@ export interface TradeCoverage {
   through: Record<string, string>;
   /** 공식 파일로 새로 계산한 지역의 출처와 받은 날 */
   official: Record<string, { name: string; url: string; date: string }>;
+  /** 위치 근거 집계. 단지 줄과 맞지 않으면 없다 */
+  locations?: LocationMetrics;
+}
+
+/** 단지 위치의 근거를 따로 센 값. 뜻은 scripts/location-metrics.mjs 에 있다. 주소 확인이 곧 한 단지의 위치 확인은 아니다 */
+export interface LocationMetrics {
+  total: number; address: number; individual: number; officialPoint: number; lookup: number;
+  shared: number; campus: number; campusPoint: number; indistinct: number;
+  unresolved: number; sameName: number; mixed: number; notListed: number;
+  sources: { name: string; url: string; date: string }[];
 }
 
 export interface SnapshotPayload {

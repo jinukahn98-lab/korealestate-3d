@@ -2606,3 +2606,19 @@ body.drawer-peek .drawer-content { display: none; }
 }
 .mixed-tag { display: inline-block; margin-top: 3px; padding: 2px 7px; border: 1px dashed currentColor; border-radius: 999px; color: #b45309; font-size: 11px; font-weight: 700; }
 :root[data-theme='dark'] .mixed-tag { color: #fbbf24; }
+
+/* 위치·거래 자료의 근거: 목록 위에 접어 두고, 펼치면 목록과 함께 넘어간다 */
+.data-basis { font-size: 11px; line-height: 1.45; color: var(--text-sub); word-break: keep-all; }
+.data-basis.hidden { display: none; }
+.data-basis summary { cursor: pointer; padding: 6px 0; font-weight: 700; color: var(--text); }
+.data-basis summary span { font-weight: 500; color: var(--text-sub); }
+.data-basis[open] { padding-bottom: 8px; border-bottom: 1px solid var(--line-soft, rgba(100, 116, 139, 0.25)); }
+.data-basis h4 { margin: 6px 0 2px; font-size: 11px; color: var(--text); }
+.data-basis dl, .data-basis p { margin: 0; }
+.data-basis p { margin-top: 8px; }
+.db-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.db-row.d1 { padding-left: 10px; }
+.db-row.d2 { padding-left: 20px; }
+.db-row dd { margin: 0; white-space: nowrap; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.db-row small { display: block; font-size: 11px; }
+@media (pointer: coarse) { .data-basis summary { padding: 13px 0; } }

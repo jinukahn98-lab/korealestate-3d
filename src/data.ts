@@ -19,6 +19,7 @@ import type {
   RegionMonthlyBundle,
   SnapshotPayload,
   WeightRow,
+  LocationMetrics,
 } from './types';
 
 /** 첫 화면에 필요한 자료(묶음 저장본). */
@@ -157,12 +158,18 @@ export async function loadReports(): Promise<Record<string, DistrictReport>> {
 const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** 수도권 전체 단지. 좌표 검증까지 끝난 것만 돌려주며, 화면이 멈추지 않게 나눠서 검사한다. */
+/** 받은 집계가 실제 단지 줄·목록과 맞고 서로 더해질 때만 쓴다. */
+export function checkedMetrics(n: LocationMetrics | undefined, total: number, unresolved: number, shared: number): LocationMetrics | undefined {
+  return n && n.total === total && n.unresolved === unresolved && n.shared === shared && n.address + n.unresolved === total && n.individual + shared === n.address
+    && n.officialPoint + n.lookup === n.individual && n.campus + n.indistinct === shared && n.sameName + n.mixed + n.notListed === unresolved ? n : undefined;
+}
+
 export async function loadApts(
   geojson: GeoJSON.FeatureCollection,
   districts: DistrictIndex,
   opts: DatasetOptions = {}
 ): Promise<{ apts: RealAptComplex[]; tradeDate: string; trades: TradeCoverage }> {
-  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official']; reasons?: string[]; sharedAddress?: string[]; identity?: Record<string, number> }>('sudogwon-apts.json', CHECKS.apts, opts);
+  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official']; reasons?: string[]; locations?: LocationMetrics; sharedAddress?: string[]; identity?: Record<string, number> }>('sudogwon-apts.json', CHECKS.apts, opts);
   await nextTask();
   const identity = payload.identity ?? {};
   const shared = new Set(payload.sharedAddress);
@@ -203,7 +210,7 @@ export async function loadApts(
   }
   // 새로 계산하지 않은 지역 가운데 가장 늦은 날을 전체 기준일로 적는다. 갱신된 지역의 날짜로 덮어쓰지 않는다.
   const old = Object.keys(through).filter((r) => !official[r]);
-  return { apts, tradeDate: latestDay((old.length ? old : Object.keys(through)).map((r) => through[r])), trades: { through, official } };
+  return { apts, tradeDate: latestDay((old.length ? old : Object.keys(through)).map((r) => through[r])), trades: { through, official, locations: checkedMetrics(payload.locations, apts.length, Object.keys(identity).length, shared.size) } };
 }
 
 function buildCore(

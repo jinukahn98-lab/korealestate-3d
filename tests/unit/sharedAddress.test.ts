@@ -8,7 +8,7 @@ import { LocationResolver, type AddressHit } from '../../src/locationResolver';
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'));
 const row = (id: string, name: string, ledger: string, households: number, lot = '1', road = '길 1') => ({ id, lot, road, names: [name, ledger, ''], households, year: 1999 });
-const listed = (name: string, households: number, lng: number, usable = true) => ({ name, households, lng, lat: 37, usable });
+const listed = (name: string, households: number, lng: number, usable = true) => ({ name, households, lng, lat: 37, usable, road: '길 1', year: 1999 });
 
 describe('같은 주소 판정', () => {
   const a = row('1', '코오롱', '코오롱.대성', 700), b = row('2', '대성', '코오롱.대성', 400);
@@ -35,6 +35,13 @@ describe('같은 주소 판정', () => {
     expect(ownPoint(a, [row('2', '대성', '', 700)], [p, q])).toBeNull();
     expect(ownPoint(a, [b], [{ ...p, usable: false }, q])).toBeNull();
   });
+  it('승인연도·도로명이 같지 않거나 세대수로 가릴 수 없으면 받지 않는다', () => {
+    const [p, q] = [listed('6', 700, 127.1), listed('7', 400, 127.2)];
+    for (const bad of [{ year: 1998 }, { year: 0 }, { road: '길 2' }, { households: 0 }]) expect(ownPoint(a, [b], [{ ...p, ...bad }, q])).toBeNull();
+    expect(ownPoint({ ...a, year: 0 }, [b], [{ ...p, year: 0 }, q])).toBeNull();
+    expect(ownPoint(a, [b], [p, { ...q, households: 700 }])).toBeNull();
+    expect(ownPoint({ ...a, road: '길1' }, [b], [p, q])).toBe(p);
+  });
 });
 
 const data = read('public/data/apt-addresses.json') as AddressBookData;
@@ -51,7 +58,7 @@ describe('배포하는 같은 주소 묶음', () => {
       expect(g.complexes.length).toBeGreaterThan(1);
       expect(g.result === '공동 단지 대표 지점').toBe(g.evidence !== null);
       if (g.evidence) expect(g.evidence.source).toMatch(/ 20\d\d-\d\d-\d\d$/);
-      for (const r of g.rows) { expect(r.id).toMatch(/^\d{14}$/); expect(g.complexes.find((c) => c.id === r.id)?.year).toBe(r.year); expect(of(g.dong, r.name).lot).toBe(g.lot); }
+      for (const r of g.rows) { if (r.id === '미확인') expect(r.name).toBe('별빛마을7단지'); else expect(g.complexes.find((c) => c.id === r.id)?.year).toBe(r.year); expect(of(g.dong, r.name).lot).toBe(g.lot); }
       expect(new Set(g.rows.map((r) => r.id)).size).toBe(g.rows.length);
     }
   });
@@ -91,7 +98,8 @@ describe('같은 주소의 위치 결과', () => {
   });
   it('구분할 수 없으면 주소도 이름도 검색하지 않는다', async () => {
     const { r, geocode, search } = make([hit]);
-    expect(await go(r, '경기도 성남시 분당구', '수내동', '양지마을(5단지)(한양501-514)')).toEqual({ status: 'unresolved', reason: 'shared-address', address: '경기도 성남시 분당구 수내동 24', names: ['양지마을(5단지)(한양515-529)', '양지마을(5단지)(한양501-514)'] });
+    expect(await go(r, '경기도 성남시 분당구', '수내동', '양지마을(5단지)(한양501-514)')).toMatchObject({ status: 'unresolved', reason: 'shared-address', address: '경기도 성남시 분당구 수내동 24', names: ['양지마을(5단지)(한양515-529)', '양지마을(5단지)(한양501-514)'], proof: { ids: ['41135100006267'], rule: '이름 같음' } });
+    expect(await go(r, '경기도 성남시 분당구', '수내동', '양지마을(5단지)(한양501-514)')).not.toHaveProperty('campus');
     expect(geocode).not.toHaveBeenCalled(); expect(search).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@
  */
 import { eachRow, readArgs, readJson, writeJson } from './csv.mjs';
 import { distinct, MOLIT_ALIASES, MOLIT_COLS, molitPlace, nameKey, refreshByParcel, refreshRow } from './data-rules.mjs';
+import { locationMetrics } from './location-metrics.mjs';
 
 const args = readArgs(), out = args.file ?? new URL('../public/data/sudogwon-apts.json', import.meta.url);
 const files = (k) => (args[k] ? args[k].split(',') : []);
@@ -83,7 +84,7 @@ const own = new Set(data.rows.map((r) => `${r[C.region]}|${r[C.dong]}|${r[C.name
 const kept = {}, touched = new Map(), detail = [];
 const asReported = [];
 let merged = 0, byParcel = 0, latestOnly = 0;
-const addresses = readJson(new URL('../public/data/apt-addresses.json', import.meta.url)).regions;
+const addressBook = readJson(new URL('../public/data/apt-addresses.json', import.meta.url)), addresses = addressBook.regions;
 /** 공식 주소가 하나로 정해진 단지의 지번. 못 정했거나 여러 단지가 섞인 곳(숫자)은 빈 목록 */
 const parcels = (region, dong, name) => {
   const e = addresses[region]?.[dong]?.[name];
@@ -160,6 +161,8 @@ for (const r of data.rows) {
   else if (e[8]) data.sharedAddress.push(`${r[C.region]}|${r[C.dong]}|${r[C.name]}`);
 }
 data.coverage = coverage;
+// 화면에 적는 위치 근거 집계. 주소록과 단지 줄에서 매번 다시 센다.
+data.locations = { ...locationMetrics(data.rows, addressBook), sources: addressBook.sources };
 data.sources = {
   ...data.sources,
   ...(files('seoulSales').length ? { seoul: { name: '서울시 부동산 실거래가·전월세가', url: 'https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do', license: '이용허락범위 제한 없음', date: args.asof } } : {}),

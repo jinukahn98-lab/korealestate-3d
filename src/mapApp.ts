@@ -1535,6 +1535,7 @@ export class MapApp {
       if (seq !== this.analysisSeq) return;
       this.showResolvedPosition(found, target);
     }
+    if (found.status !== 'error') analysis.proof = found.proof;
     this.lastAnalysis = analysis;
     this.renderAnalysisOverlay(analysis);
     this.cb.onUpdateAnalysis(analysis);

@@ -16,10 +16,14 @@ export const rentalTwin = (own, other) => /임대/.test(other.names[0]) !== /임
 export const siblings = (own, pool) => (own.lot && own.road
   ? pool.filter((r) => r.id !== own.id && r.lot === own.lot && tight(r.road) === tight(own.road) && !rentalTwin(own, r)) : []);
 
-/** 단지마다 따로 적힌 공식 좌표. 세대수가 이 단지와만 맞고, 다른 행과 좌표를 나눠 쓰지 않아야 한다. */
+/**
+ * 단지마다 따로 적힌 공식 좌표. 도로명·세대수가 이 단지와만 맞고 승인연도도 같아야 하며,
+ * 다른 행과 좌표를 나눠 쓰지 않아야 한다. 연도가 비었거나 다르면 받지 않는다(예외 없음).
+ */
 export function ownPoint(own, others, listed) {
   const hit = one(listed.filter((r) => r.households > 0 && r.households === own.households));
-  if (!hit?.usable || others.some((r) => r.households === own.households)) return null;
+  if (!hit?.usable || !own.road || tight(hit.road) !== tight(own.road) || !own.year || hit.year !== own.year) return null;
+  if (others.some((r) => r.households === own.households)) return null;
   return listed.some((r) => r !== hit && r.lng === hit.lng && r.lat === hit.lat) ? null : hit;
 }
 

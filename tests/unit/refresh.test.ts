@@ -218,7 +218,7 @@ describe('단지 저장본', () => {
     expect(of('서울특별시 강서구', '화곡동', '남광아파트')).toEqual([-2, 36]);
     expect(identity['서울특별시 동작구|흑석동|흑석리버파크자이']).toBe(0);
     expect(identity['서울특별시 마포구|아현동|더클래시']).toBeUndefined();
-    expect(Object.keys(identity)).toHaveLength(136);
+    expect(Object.keys(identity)).toHaveLength(137);
   });
   it('주소를 함께 쓰는 단지는 따로 적고, 거래는 합산으로 다루지 않는다', () => {
     const book = read('apt-addresses.json').regions;

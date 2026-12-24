@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { FLAGSHIP_COMPLEXES } from '../src/complexes.ts';
 import { decide, norm } from './address-rules.mjs';
 import { campus, ownPoint, rentalTwin, siblings } from './shared-address.mjs';
+import { locationKind, locationMetrics } from './location-metrics.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const m = a.match(/^(reb|names|seoul|trades|bupyeong|seohae|goyang|seongnam|suwon|uiwang)=(.+)@(\d{4}-\d\d-\d\d)$/);
@@ -84,7 +85,7 @@ for (const r of body) {
   if (approved > approvedThrough) approvedThrough = approved;
   const key = `${at.region}|${at.dong}`;
   if (!byDong.has(key)) byDong.set(key, []);
-  byDong.get(key).push({ ...at, id: r[col['단지고유번호']].trim(), names, buildings: Number(r[col['동수']]), households: Number(r[col['세대수']]), road: r[col['도로명주소']], year: Number(approved.slice(0, 4)) });
+  byDong.get(key).push({ ...at, id: r[col['단지고유번호']].trim(), names, buildings: Number(r[col['동수']]), households: Number(r[col['세대수']]), road: r[col['도로명주소']], approved, year: Number(approved.slice(0, 4)) });
 }
 
 /* ---------- 지자체 목록 ---------- */
@@ -128,7 +129,7 @@ if (args.seoul) {
 function seoulPoint(region, dong, address, year) {
   const hits = seoul.filter((r) => r.region === region && tight(r.road) === tight(address.road) && r.dong === dong && r.year === year);
   if (!hits.length || hits.some((r) => !r.usable || (r.lot && address.lot && r.lot !== address.lot))) return null;
-  return new Set(hits.map((r) => `${r.lng},${r.lat}`)).size === 1 ? [hits[0].lng, hits[0].lat] : null;
+  return new Set(hits.map((r) => `${r.lng},${r.lat}`)).size === 1 ? [hits[0].lng, hits[0].lat, hits.map((r) => r.code).join('+')] : null;
 }
 
 /** 한국부동산원 자료에 없는 단지를 지자체 목록에서 찾는다: 이름·동·년도가 같고 도로명이 하나뿐일 때만. */
@@ -217,8 +218,15 @@ const targets = [
 const regions = {};
 /** 같은 주소를 쓰는 단지 묶음. 화면용은 { names, campus?, by?, source? }, 대조용은 report 에 식별번호까지 */
 const shared = [], sharedAt = new Map(), report = new Map();
-const HOW = { exact: '이름 같음', name: '표기만 다름', renamed: '단지명 이력의 옛 이름', alias: '확인한 별칭', 'trade-lot': '거래 지번' };
-const counts = { total: apts.length, confirmed: 0, withPoint: 0, sameName: 0, notListed: 0, year: 0, campus: 0, sharedAddress: 0, lotOnly: 0, rules: {} };
+const HOW = {
+  exact: '이름 같음', name: '표기만 다름', renamed: '단지명 이력의 옛 이름', alias: '확인한 별칭', 'trade-lot': '같은 이름 거래의 지번', trades: '이름 같음, 거래 지번으로 한 곳',
+  complex: '이름 같음, 여러 필지의 동수·세대수 합', gloss: '로마자 병기만 다름', order: '낱말 순서만 다름', 'written-lot': '이름에 적힌 지번', 'village-no': '마을·단지 번호',
+  village: '마을 이름, 시청 자료로 확인', city: '시청 목록의 이름', new: '거래에 적힌 새 단지 지번', local: '지자체 목록의 이름',
+};
+const HOW_KEYS = Object.keys(HOW);
+/** 앱 단지 줄마다 무엇으로 이었는지. 모르는 칸은 '미확인' 으로 적는다 */
+const provenance = [];
+const counts = { lotOnly: 0, rules: {} };
 targets.forEach(([region, dong, name, year], i) => {
   const key = `${region}|${dong}`;
   const found = decide({ name, year }, {
@@ -232,18 +240,19 @@ targets.forEach(([region, dong, name, year], i) => {
   const rule = extra ? 'local' : found.rule;
   const hit = extra ?? found.row;
   if (rule === 'alias') usedAliases.add(name);
-  const point = found.complex?.usable ? [found.complex.lng, found.complex.lat] : hit ? seoulPoint(region, dong, hit, year) : null;
-  if (i < apts.length) {
-    if (hit) { counts.confirmed++; counts.rules[rule] = (counts.rules[rule] ?? 0) + 1; if (point) counts.withPoint++; }
-    else counts[{ 'same-name': 'sameName', 'not-listed': 'notListed', year: 'year' }[found.why]]++;
-  }
+  const point = found.complex?.usable ? [found.complex.lng, found.complex.lat, found.complex.code] : hit ? seoulPoint(region, dong, hit, year) : null;
+  if (i < apts.length && hit) counts.rules[rule] = (counts.rules[rule] ?? 0) + 1;
+  // 부동산원 행에 이어졌고 그 행이 하나일 때만 식별번호를 적는다. 지자체 목록·거래로만 이은 곳은 주소만 안다.
+  const ids = !hit || extra || !/^\d{14}$/.test(hit.id ?? '') || found.idUnclear ? [] : found.ids ?? [hit.id];
+  const proof = { region, dong, name, year, rule, ids, hit, unclear: found.idUnclear, codes: '' };
+  if (i < apts.length) provenance.push(proof);
   if (!hit && found.why !== 'same-name') return;
   const names = ((regions[region] ??= {})[dong] ??= {});
   // 같은 이름이 여러 곳이면 개수. 음수는 앱의 거래도 여러 단지가 섞인 것으로 확인된 경우
   if (!hit) { names[name] = found.mixed ? -found.count : found.count; return; }
-  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두, 도로명으로만 찾아야 하면 1, 같은 주소를 쓰는 묶음 번호(shared, 1부터)] — 뒤쪽 빈 칸은 뺀다
+  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두, 도로명으로만 찾아야 하면 1, 같은 주소를 쓰는 묶음 번호(shared, 1부터), 한국부동산원 단지고유번호(여럿이면 목록, 모르면 0), 이은 규칙(rules 의 순서)] — 뒤쪽 빈 칸은 뺀다
   const source = extra?.id ?? (rule === 'city' ? hit.id : rule === 'new' ? tradesId : 0);
-  const official = found.complex?.name ?? hit.name ?? (hit.names[0] || hit.names[1] || hit.names[2]);
+  const official = found.idUnclear ? name : found.complex?.name ?? hit.name ?? (hit.names[0] || hit.names[1] || hit.names[2]);
   // 한 지번을 도로명이 다른 단지와 나눠 쓰면 지번으로는 어느 단지인지 가릴 수 없다.
   const roadOnly = !extra && hit.lot && hit.road && (byDong.get(key) ?? []).some((r) => r.id !== hit.id && r.lot === hit.lot && tight(r.road) !== tight(hit.road));
   // 지번·도로명이 모두 같은 다른 단지가 있으면 주소로 찾은 점은 이 단지의 위치가 아니다.
@@ -254,7 +263,7 @@ targets.forEach(([region, dong, name, year], i) => {
   let at = point, group = 0;
   if (others.length) {
     const mine = ownPoint(own, others, listed);
-    if (mine) at = [mine.lng, mine.lat];
+    if (mine) at = [mine.lng, mine.lat, mine.code];
     else {
       const k = `${key}|${own.lot}|${own.road}`;
       if (!sharedAt.has(k)) {
@@ -268,27 +277,39 @@ targets.forEach(([region, dong, name, year], i) => {
       group = sharedAt.get(k);
       const { campus: name } = shared[group - 1];
       const list = listed.length === 1 && listed[0].usable ? listed[0] : null;
-      at = name && list ? [list.lng, list.lat] : null;
+      at = name && list ? [list.lng, list.lat, list.code] : null;
       if (i < apts.length) {
-        counts[name ? 'campus' : 'sharedAddress']++;
-        report.get(k).rows.push({ name, app: apts[i][0], id: own.id, official: own.names[0], year, trades: apts[i][10], matched: HOW[rule] ?? rule, former: (former.get(own.id) ?? []).map((f) => f.from) });
+        report.get(k).rows.push({ name, app: apts[i][0], id: ids[0] ?? '미확인', official: ids.length ? own.names[0] : '미확인', year, trades: apts[i][10], matched: HOW[rule] ?? rule, former: (ids.length ? former.get(own.id) ?? [] : []).map((f) => f.from) });
       }
     }
   }
-  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), at?.[0] ?? 0, at?.[1] ?? 0, source, found.parcels ?? 0, roadOnly && !at ? 1 : 0, group];
+  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), at?.[0] ?? 0, at?.[1] ?? 0, source, found.parcels ?? 0, roadOnly && !at ? 1 : 0, group, ids.length > 1 ? ids.map(Number) : Number(ids[0] ?? 0), HOW_KEYS.indexOf(rule) + 1];
+  proof.codes = at?.[2] ?? ''; proof.source = source;
   while (row.length > 2 && !row.at(-1)) row.pop();
   names[name] = row;
 });
 // 지번이 다른 단지끼리 공식 좌표 하나를 나눠 쓰면 어느 쪽의 점도 아니다. 도로명도 같으므로 저마다의 지번으로만 찾는다.
 const byPoint = group(Object.entries(regions).flatMap(([region, ds]) => Object.entries(ds).flatMap(([dong, ns]) => Object.values(ns).filter((e) => e[3] && e[0] && !e[6] && !e[8]).map((e) => ({ e, at: `${region}|${dong}|${e[3]},${e[4]}` })))), (x) => x.at);
-for (const list of byPoint.values()) if (new Set(list.map((x) => x.e[0])).size > 1) for (const { e } of list) { counts.lotOnly++; counts.withPoint--; e[1] = ''; e[3] = e[4] = 0; while (e.length > 2 && !e.at(-1)) e.pop(); }
+for (const list of byPoint.values()) if (new Set(list.map((x) => x.e[0])).size > 1) for (const { e } of list) { counts.lotOnly++; e[1] = ''; e[3] = e[4] = 0; while (e.length > 2 && !e.at(-1)) e.pop(); }
 const stale = ALIASES.filter((a) => !usedAliases.has(a.name));
 if (stale.length) throw new Error(`쓰이지 않는 별칭: ${stale.map((a) => a.name).join()}`);
 
 writeFileSync(new URL('apt-addresses.json', DATA), JSON.stringify({
   license: '이용허락범위 제한 없음',
-  sources, pointSource: seoulId, approvedThrough, counts, shared, regions,
+  sources, pointSource: seoulId, approvedThrough, counts: { ...locationMetrics(apts, { regions, shared }), ...counts }, rules: Object.values(HOW), shared, regions,
 }));
+const KIND = {
+  officialPoint: '개별 공식 좌표', lookup: '공식 좌표 없음(고를 때 주소로 찾음)', campusPoint: '공동 단지 대표 지점의 공식 좌표', campusLookup: '공동 단지, 대표 지점 공식 좌표 없음',
+  indistinct: '주소 공동 사용, 구분 불가', sameName: '미확인(같은 이름 여러 곳)', mixed: '미확인(거래도 섞임)', notListed: '미확인(공식 자료에 없음)',
+};
+const cell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+const lines = provenance.map((p) => {
+  const e = regions[p.region]?.[p.dong]?.[p.name], ok = Array.isArray(e), src = ok ? sources[p.source] : null, no = '미확인';
+  const kind = locationKind(e, shared);
+  return [p.region, p.dong, p.name, p.year || no, p.ids.join('+') || no, ok ? HOW[p.rule] : no, ok && !p.unclear ? e[2] || p.name : no, (p.ids.length === 1 && p.hit.approved) || (ok && p.hit.year) || no,
+    ok ? e[0] || no : no, ok ? e[1] || no : no, src ? src.name : no, src ? src.date : no, KIND[kind], ['officialPoint', 'campusPoint'].includes(kind) ? p.codes || no : ''].map(cell).join(',');
+});
+writeFileSync(new URL('../data/address-provenance.csv', import.meta.url), `시군구,동,앱 단지명,앱 건축년도,단지고유번호,이은 방법,공식 단지명,승인일(또는 연도),지번,도로명,주소 출처,출처 기준일,위치 근거,좌표의 서울시 단지코드\n${lines.join('\n')}\n`);
 for (const g of report.values()) for (const r of g.rows) { r.name = r.app; delete r.app; }
 writeFileSync(new URL('../data/shared-addresses.json', import.meta.url), `${JSON.stringify({ 설명: '지번·도로명이 모두 같은 공식 단지 묶음. 식별번호는 한국부동산원 단지고유번호. by: list 서울시 목록, city 시청 목록, ledger 건축물대장 이름', groups: [...report.values()] }, null, 1)}\n`);
-console.log(counts, approvedThrough, '대표 단지', FLAGSHIP_COMPLEXES.filter((c) => Array.isArray(regions[c.region]?.[c.dong]?.[c.name])).map((c) => c.name).join());
+console.log(locationMetrics(apts, { regions, shared }), counts, approvedThrough, '대표 단지', FLAGSHIP_COMPLEXES.filter((c) => Array.isArray(regions[c.region]?.[c.dong]?.[c.name])).map((c) => c.name).join());

@@ -447,7 +447,7 @@ export class MapUI {
     const why = a.keptWhy ? ` (${esc(a.keptWhy)})` : '';
     if (src && a.latestMoved) return `최근 실거래만 <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.date)} 신고분)로 바꿨습니다. 평균·전세·거래 수는 앞서 모은 집계 그대로입니다${why}.`;
     if (src) return `앞서 모은 국토부 실거래 집계입니다. ${esc(src.date)} 공식 파일과 거래가 맞지 않아 새 값으로 바꾸지 않았습니다${why}. 그 뒤 거래가 빠졌을 수 있습니다.`;
-    return `국토부 실거래 집계 (2024년 ~ ${esc(through)}). 수집이 멈춰 그 뒤 거래는 없습니다.`;
+    return `국토부 실거래 집계 (2024년 ~ ${esc(through)}). 수집이 멈춰 그 뒤 거래는 담지 못했습니다. 지금 시세가 아닙니다.`;
   }
 
   /** 부동산원 통계. 실거래 평균과 정의가 달라 따로 보여 준다. */
@@ -473,7 +473,7 @@ export class MapUI {
     const pill = document.getElementById('source-pill')!;
     const { trade, score, cheongyakEnd } = this.state.dataDates;
     pill.innerHTML = trade
-      ? `${this.freshThrough() ? `<span class="sp-wide">서울 ${esc(this.freshThrough().slice(5))} · 그 외 </span>` : '<span class="sp-wide">실거래 </span>'}${esc(trade)}<span class="sp-wide">까지</span>`
+      ? `${this.freshThrough() ? `<span class="sp-wide">서울 ${esc(this.freshThrough().slice(5))}·그 외 </span>` : '<span class="sp-wide">실거래 </span>'}${esc(trade)} ${this.freshThrough() ? '이전' : '까지'}`
       : this.aptsStatus === 'loading' ? '기준일 확인 중' : '기준일 미상';
     pill.classList.toggle('snapshot', this.aptsStatus !== 'loading' && isStale(trade));
     pill.title = [
@@ -497,7 +497,40 @@ export class MapUI {
     this.renderLegend();
   }
 
+  /** 위치를 무엇으로 아는지, 거래를 어느 날까지 모았는지. 주소 확인과 좌표 확인을 섞지 않고 따로 센다. */
+  private renderDataBasis(): void {
+    const el = document.getElementById('data-basis')!, n = this.state.trades.locations, apts = this.state.sudogwonApts;
+    el.classList.toggle('hidden', !apts.length);
+    if (!apts.length) return;
+    const num = (v: number) => v.toLocaleString('ko-KR'), { through, official } = this.state.trades;
+    const row = (label: string, v: number, what = '', deep = 0) => `<div class="db-row d${deep}"><dt>${label}${what ? `<small>${what}</small>` : ''}</dt><dd>${num(v)}곳</dd></div>`;
+    const seoul = apts.filter((a) => official[a.region]), rest = apts.filter((a) => !official[a.region]);
+    const days = (list: RealAptComplex[]) => [...new Set(list.map((a) => a.region))].map((r) => through[r]).filter(Boolean).sort();
+    const [s, o] = [days(seoul), days(rest)], src = Object.values(official)[0];
+    const link = (x: { name: string; url: string; date: string }) => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a> ${esc(x.date)}`;
+    el.innerHTML = `<summary>위치·거래 자료의 근거${n ? ` <span>개별 공식 좌표 ${num(n.officialPoint)}곳</span>` : ''}</summary>
+      ${n ? `<h4>위치</h4><dl>
+        ${row('공식 주소 확인', n.address, '주소가 확인됐다는 뜻이며, 한 단지의 위치가 확인됐다는 뜻은 아닙니다')}
+        ${row('주소를 혼자 쓰는 개별 위치 후보', n.individual, '', 1)}
+        ${row('공식 좌표 있음', n.officialPoint, '', 2)}
+        ${row('공식 좌표 없음', n.lookup, '고를 때 주소로 찾으며, 못 찾을 수 있습니다', 2)}
+        ${row('다른 단지와 주소를 함께 씀', n.shared, '이 단지만의 위치는 모릅니다', 1)}
+        ${row('공동 단지', n.campus, `단지 전체의 대표 지점만 표시. 그중 공식 좌표 ${num(n.campusPoint)}곳`, 2)}
+        ${row('구분 불가', n.indistinct, '지도에 표시하지 않음', 2)}
+        ${row('한 곳으로 정해지지 않음', n.unresolved, `공식 자료에 없음 ${num(n.notListed)}, 같은 이름 여러 곳 ${num(n.sameName + n.mixed)}`)}
+      </dl>` : '<p>위치 근거 집계를 확인하지 못했습니다.</p>'}
+      <h4>거래</h4><dl>
+        ${seoul.length ? `${row(`서울 ${s.length}개 구`, seoul.length, `마지막 계약일은 구마다 ${esc(s[0])} ~ ${esc(s.at(-1) ?? '')}`)}
+        ${row('공식 파일로 다시 계산', seoul.filter((a) => a.fresh).length, src ? link(src) : '', 1)}
+        ${row('최근 거래만 바꿈', seoul.filter((a) => a.latestMoved).length, '평균·건수·전세는 앞 집계', 1)}
+        ${row('앞 집계 그대로', seoul.filter((a) => !a.fresh && !a.latestMoved).length, '새 거래가 빠졌을 수 있습니다', 1)}` : ''}
+        ${rest.length ? row(`경기·인천 ${o.length}개 시군구`, rest.length, `갱신되지 않았습니다. 마지막 계약일은 ${esc(o[0])} ~ ${esc(o.at(-1) ?? '')}이며 지금 시세가 아닙니다`) : ''}
+      </dl>
+      ${n ? `<p>위치 출처: ${n.sources.map(link).join(' · ')}</p>` : ''}`;
+  }
+
   private renderKPIs(): void {
+    this.renderDataBasis();
     this.renderScoreState();
     const regs = this.state.regions;
     const el = document.getElementById('brand-kpis')!;
@@ -1413,7 +1446,7 @@ export class MapUI {
             <span><i style="background:#14b8a6;border-radius:50%"></i>문화</span>
             <span><i style="background:#eab308;border-radius:50%"></i>업무</span>
           </div>
-          <div class="legend-minmax"><span>건물 높이는 지도 기록의 추정값 · 색은 실제 외벽색 아님</span></div>`;
+          <div class="legend-minmax"><span>건물 높이는 지도 기록의 추정값 · 색은 실제 외벽색 아님</span></div>${this.toggles.allApts ? '<div class="legend-minmax"><span>작은 단지 점은 추정 위치 · 공식 좌표 아님</span></div>' : ''}`;
       }
       gtxEl.style.display = 'none';
       return;
@@ -1702,7 +1735,7 @@ export class MapUI {
         return `공식 주소(${why.address})는 확인했지만 지도에서 그 주소를 찾지 못해 표시하지 않습니다.`;
       case 'shared-address': {
         const who = `공식 주소(${why.address})를 ${why.names.join(', ')}이(가) 함께 씁니다.`;
-        const own = '가격·거래량은 이 단지 것만 센 값입니다.';
+        const own = '가격·거래량은 실거래 원자료에 적힌 해당 단지명의 거래를 기준으로 합니다.';
         if (!why.campus) return `${who} 어느 자리가 이 단지인지 알려 주는 공식 자료가 없어 표시하지 않습니다. ${own}`;
         const by = { list: '아파트 목록에 한 단지로', city: '공동주택 목록에 한 단지로', ledger: '건축물대장에 같은 이름으로' }[why.campus.by];
         return `${who} ${why.campus.asOf} 자료의 ${by} 적혀 있습니다(${why.campus.name}). 이 단지만의 위치는 알 수 없어 ${why.campus.point ? '지도에는 단지 전체의 대표 지점만 점선으로 표시하고, ' : ''}점수·주변 시설·로드뷰는 표시하지 않습니다. ${own}`;
@@ -1714,6 +1747,16 @@ export class MapUI {
           ? `공식 단지 자료(${why.approvedThrough}까지 준공분)에 아직 없는 신축이고, 지도 검색에서도 찾지 못해 표시하지 않습니다.`
           : '공식 단지 자료에 같은 이름이 없고, 지도 검색에서도 이름·동·시군구가 모두 맞는 위치를 찾지 못해 표시하지 않습니다.';
     }
+  }
+
+  /** 어느 공식 단지에 무엇으로 이었는지. 모르면 모른다고 적는다. */
+  private proofHtml(): string {
+    const a = this.activeAnalysis, p = a?.proof;
+    const year = this.selectedComplex?.builtYear ?? this.selectedRealApt?.buildYear;
+    if (!a || !year || a.status === 'pending' || a.status === 'location-error') return '';
+    if (!p) return '<div class="rv-note" data-identity>단지 식별번호: 미확인 (공식 단지 하나로 이어지지 않음)</div>';
+    const id = p.ids.length ? `한국부동산원 단지고유번호 ${p.ids.join(', ')}` : '단지 식별번호 미확인';
+    return `<div class="rv-note" data-identity>단지 식별: ${esc(id)} · ${esc(p.rule)}${p.ids.length ? ` · 승인 ${year}년 일치` : ''} · ${esc(p.source.name)} ${esc(p.source.date)}</div>`;
   }
 
   /** 확정된 위치가 있을 때만 로드뷰를 띄운다. 없으면 이름 검색 링크만 준다. */
@@ -1740,6 +1783,7 @@ export class MapUI {
       return `
         <div class="rv-head"><span>현장 외관 · 로드뷰</span><span class="rv-tag">${status === 'pending' ? '위치 확인 중' : why?.reason === 'shared-address' ? '주소 공동 사용' : '위치 미확인'}</span></div>
         <div class="rv-note">${note}</div>
+        ${this.proofHtml()}
         <div class="rv-links">${link(buildKakaoSearchUrl(official || query), '카카오맵 검색')}${naver}</div>`;
     }
 
@@ -1763,6 +1807,7 @@ export class MapUI {
           : `<div class="rv-note">실제 정문·외벽·상가·도로 분위기는 아래 로드뷰/지도에서 바로 확인할 수 있습니다. <span class="rv-note-sub">(앱 내 360° 뷰어는 <code>VITE_KAKAO_JS_KEY</code> 연결 시 자동 활성화)</span></div>`
       }
       ${basis}
+      ${this.proofHtml()}
       <div class="rv-links">
         ${link(buildKakaoRoadviewUrl(loc.lat, loc.lng), '카카오 로드뷰', 'primary')}
         ${link(buildKakaoMapUrl(name || region || '단지 위치', loc.lat, loc.lng), '카카오맵')}

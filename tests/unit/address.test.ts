@@ -26,8 +26,8 @@ const hit = (over: Partial<AddressHit> = {}): AddressHit => ({
 describe('공식 주소록', () => {
   it('건수가 자료와 맞고, 거래 상위 20곳은 모두 주소가 있다', () => {
     const got = rows.map((r) => book.lookup(target(r)).status);
-    expect(got.filter((s) => s === 'confirmed')).toHaveLength(data.counts.confirmed);
-    expect(got.filter((s) => s === 'same-name')).toHaveLength(data.counts.sameName);
+    expect(got.filter((s) => s === 'confirmed')).toHaveLength(data.counts.address);
+    expect(got.filter((s) => s === 'same-name')).toHaveLength(data.counts.sameName + data.counts.mixed);
     const top = [...rows].sort((a, b) => Number(b[10]) - Number(a[10])).slice(0, 20);
     expect(top.filter((r) => book.lookup(target(r)).status !== 'confirmed')).toEqual([]);
   });
@@ -110,7 +110,7 @@ describe('공식 주소로 확정하기', () => {
     const mine = { ...near, road: '개포로109길 21', lng: 127.0785 };
     const store = { get: vi.fn(() => null), set: vi.fn() };
     const run = (hits: AddressHit[]) => new LocationResolver([], districts, () => [], { book: async () => book, geocoders: [{ source: 'kakao', queries, search: async () => hits }], store }).resolve(at, live());
-    expect(await run([near])).toEqual({ status: 'unresolved', reason: 'no-coordinate', address: '서울특별시 강남구 개포동 12' });
+    expect(await run([near])).toMatchObject({ status: 'unresolved', reason: 'no-coordinate', address: '서울특별시 강남구 개포동 12' });
     expect(await run([{ ...near, road: '' }])).toMatchObject({ status: 'unresolved' });
     expect(store.set).not.toHaveBeenCalled();
     expect(await run([near, mine])).toMatchObject({ status: 'resolved', lng: 127.0785, address: '서울특별시 강남구 개포동 12' });
@@ -131,8 +131,8 @@ describe('공식 주소로 확정하기', () => {
     const search = vi.fn<AddressGeocoder['search']>().mockResolvedValueOnce([]).mockResolvedValue([hit()]);
     const r = make(search);
     const miss = { status: 'unresolved', reason: 'no-coordinate', address: '서울특별시 강남구 수서동 736' };
-    expect(await r.resolve(SUSEO, live())).toEqual(miss);
-    expect(await r.resolve(SUSEO, live())).toEqual(miss);
+    expect(await r.resolve(SUSEO, live())).toMatchObject(miss);
+    expect(await r.resolve(SUSEO, live())).toMatchObject(miss);
     expect(search).toHaveBeenCalledTimes(1);
     r.forget(SUSEO);
     expect(await r.resolve(SUSEO, live())).toMatchObject({ status: 'resolved' });

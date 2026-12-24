@@ -1,3 +1,4 @@
+import type { IdentityProof } from './addressBook';
 import type { ConfirmedLocation, Unresolved } from './locationResolver';
 import { JOB_HUBS, type JobHub } from './locationData';
 
@@ -44,6 +45,8 @@ export interface NearbyAnalysis {
   location: ConfirmedLocation | null;
   /** status 가 unresolved 일 때 그 이유 */
   unresolved?: Unresolved;
+  /** 어느 공식 단지에 이었는지. 이어지지 않았으면 없다 */
+  proof?: IdentityProof;
   schools: NearbyAmenity[];
   stations: NearbyAmenity[];
   parks: NearbyAmenity[];
