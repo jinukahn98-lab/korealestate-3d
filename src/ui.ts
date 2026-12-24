@@ -1,6 +1,6 @@
 import { failureText } from './dataset';
 import { loadSubscriptions, maxPriceText, resultText, type OfficialSet, type SubscriptionBook } from './subscriptions';
-import { analyzeComplexBenchmark } from './complexAnalytics';
+import { analyzeComplexBenchmark, AREA_GAP, MIN_SALES } from './complexAnalytics';
 import {
   FACTOR_MAX,
   GRADE_STYLES,
@@ -59,6 +59,7 @@ import type {
   BuildingColorMode,
   CheongyakItem,
   DevelopmentProject,
+  Benchmarks,
   DistrictReport,
   EnrichedRegion,
   FlagshipComplex,
@@ -204,6 +205,8 @@ export class MapUI {
   private retryApts: (() => void) | null = null;
   private aptsNote = '';
   private reportsFailed = false;
+  /** 아직 받는 중이면 undefined, 받지 못했으면 null */
+  private benchmarks: Benchmarks | null | undefined;
   private scoreHistoryOpen = false;
   private cykView: 'notices' | 'generals' | 'remainders' | 'collected' = 'notices';
   private cykQuery = '';
@@ -327,6 +330,12 @@ export class MapUI {
 
   public setReports(reports: Record<string, DistrictReport>): void {
     this.state.districtReports = reports;
+    this.refreshOpenDrawer();
+  }
+
+  /** null 이면 받지 못한 것 */
+  public setBenchmarks(b: Benchmarks | null): void {
+    this.benchmarks = b;
     this.refreshOpenDrawer();
   }
 
@@ -2165,102 +2174,71 @@ export class MapUI {
   }
 
   private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
-    if (apt.mixedCount) return `<div class="section-title"><span>단지 비교</span></div><div class="data-note" data-mixed-compare>같은 이름의 단지 ${apt.mixedCount}곳을 합친 값이라 다른 단지와 비교하지 않습니다.</div>`;
-    const r = this.selectedRegion;
-    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, r, analysis?.status === 'ready' ? analysis : null);
-
-    const fmtDiff = (pct: number | null) => {
-      if (pct === null) return '<em class="neu">—</em>';
-      const cls = pct > 0 ? 'pos' : pct < 0 ? 'neg' : 'neu';
-      return `<em class="${cls}">${pct > 0 ? '+' : ''}${pct.toFixed(1)}%</em>`;
-    };
-
-    const peerRowsHtml = b.peers.length
-      ? b.peers
-          .map((p) => {
-            const diffStr =
-              p.priceDiffPct === null
-                ? '—'
-                : `${p.priceDiffPct > 0 ? '+' : ''}${p.priceDiffPct.toFixed(1)}%`;
-            const diffCls = p.priceDiffPct !== null && p.priceDiffPct < 0 ? 'neg' : p.priceDiffPct !== null && p.priceDiffPct > 0 ? 'pos' : '';
-            const yr = p.apt.buildYear > 1950 ? `${String(p.apt.buildYear).slice(2)}년` : '—';
-            return `
-              <button type="button" class="peer-row" data-peer-id="${esc(p.apt.id)}">
-                <div class="peer-main">
-                  <span class="peer-name">${esc(p.apt.name)}</span>
-                  <span class="peer-meta">${esc(p.apt.dong)} · ${yr} · ${fmt(p.apt.latestArea, 0, '㎡')} · ${p.apt.tradeCount}건</span>
-                </div>
-                <div class="peer-nums">
-                  <strong>${p.refPrice.toFixed(1)}억</strong>
-                  <span class="${diffCls}">${diffStr}${p.apt.jeonseRate != null ? ` · 전세 ${p.apt.jeonseRate.toFixed(0)}%` : ''}</span>
-                </div>
-              </button>`;
-          })
-          .join('')
-      : `<div class="am-empty">같은 권역 내 비교 가능한 단지가 부족합니다.</div>`;
-
+    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, this.benchmarks ?? null, analysis?.status === 'ready' ? analysis : null, this.state.trades.through[apt.region]);
     const cpHtml = b.checkpoints.length
-      ? `<div class="cp-list">${b.checkpoints
-          .map((c) => `<div class="cp-item ${c.kind}">${c.kind === 'pro' ? '✓' : '!'} ${esc(c.label)}</div>`)
-          .join('')}</div>`
+      ? `<div class="cp-list">${b.checkpoints.map((c) => `<div class="cp-item ${c.kind}">${c.kind === 'pro' ? '✓' : '!'} ${esc(c.label)}</div>`).join('')}</div>`
       : '';
+    if (b.blocked) return `<div class="section-title"><span>단지 비교</span></div><div class="data-note"${apt.mixedCount ? ' data-mixed-compare' : ''} data-compare-blocked><span><strong>비교할 수 없습니다.</strong> ${esc(b.blocked)} 순위·동 평균·유사 단지·전세가율을 내지 않습니다.</span></div>${cpHtml}`;
+
+    const diff = (v: number) => `<em class="${v > 0 ? 'pos' : v < 0 ? 'neg' : 'neu'}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</em>`;
+    const box = (label: string, html: string, small = '') => `<div class="bench-box"><span>${label}</span><strong>${html}</strong>${small ? `<small class="bench-n">${small}</small>` : ''}</div>`;
+    const missing = (label: string, why: string) => box(label, '—', esc(why));
+    const waiting = this.benchmarks === undefined, wait = (why: string) => (waiting ? '면적별 거래 자료를 받는 중' : why);
+    const { region, dong, trades, jeonse, peers } = b;
+    const src = this.state.trades.official[apt.region], through = this.state.trades.through[apt.region] ?? '미상', marks = this.benchmarks;
+    const link = src ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.date)} 신고분)` : '서울시 부동산 실거래가·전월세가';
+    const span = marks ? `${marks.period.from.slice(0, 7)} ~ ${marks.period.to.slice(0, 7)}` : '';
+    const nPrice = region.ok ? region.value.n : 0;
 
     return `
       <div class="section-title">
-        <span>단지 심층 비교 · 포지셔닝</span>
-        <span>${esc(apt.dong)} ${b.dongCount}개 · 구 ${b.regionCount}개 중</span>
+        <span>단지 비교</span>
+        <span>${esc(this.shortRegionLabel(apt.region))} 비교 단지 ${b.cohort}곳</span>
       </div>
-      <div class="bench-card">
+      <div class="bench-card" data-cohort="${b.cohort}">
         <div class="bench-grid">
-          <div class="bench-box">
-            <span>동 평균 대비</span>
-            <strong>${b.dongAvgPrice > 0 ? `${b.dongAvgPrice.toFixed(1)}억` : '—'} ${fmtDiff(b.priceDiffVsDongPct)}</strong>
-          </div>
-          <div class="bench-box">
-            <span>구 평균 대비</span>
-            <strong>${b.regionAvgPrice > 0 ? `${b.regionAvgPrice.toFixed(1)}억` : '—'} ${fmtDiff(b.priceDiffVsRegionPct)}</strong>
-          </div>
-          <div class="bench-box">
-            <span>구 내 시세 순위</span>
-            <strong>#${b.priceRankInRegion} <small>상위 ${b.priceTopPctInRegion}%</small></strong>
-          </div>
-          <div class="bench-box">
-            <span>거래 유동성</span>
-            <strong class="liq-${b.liquidityTier}">${esc(b.liquidityLabel)}</strong>
-          </div>
-          <div class="bench-box">
-            <span>실제 갭 (매-전)</span>
-            <strong>${b.realGapEok !== null ? `${b.realGapEok.toFixed(1)}억` : '—'}</strong>
-          </div>
-          <div class="bench-box">
-            <span>전세가율 구간</span>
-            <strong>${esc(b.jeonseSafetyLabel)}</strong>
-          </div>
+          ${region.ok ? box('구 안 평균가 순위', `#${region.value.rank} <small>상위 ${region.value.topPct}%</small>`, `${region.value.n}곳 중 · 모든 면적`) : missing('구 안 평균가 순위', region.why)}
+          ${region.ok ? box('구 비교 단지 평균', `${region.value.avg.toFixed(1)}억 ${diff(region.value.diffPct)}`, `${region.value.n}곳 · 모든 면적`) : missing('구 비교 단지 평균', region.why)}
+          ${dong.ok ? box('동 비교 단지 평균', `${dong.value.avg.toFixed(1)}억 ${diff(dong.value.diffPct)}`, `${dong.value.n}곳 · 모든 면적`) : missing('동 비교 단지 평균', dong.why)}
+          ${trades.ok ? box('거래 수', `<span class="liq-${trades.value.tier}">${trades.value.label}</span> <small>#${trades.value.rank} · 상위 ${trades.value.topPct}%</small>`, `${apt.tradeCount}건 · ${trades.value.n}곳 중`) : missing('거래 수', trades.why)}
+          ${jeonse.ok ? box('매매와 전세의 차이', `${jeonse.value.gap.toFixed(2)}억`, `전용 ${jeonse.value.area}㎡ 평균끼리`) : missing('매매와 전세의 차이', wait(jeonse.why))}
+          ${jeonse.ok ? box('전세가율', `${jeonse.value.rate.toFixed(1)}% <small>${jeonse.value.band}</small>`, `전용 ${jeonse.value.area}㎡ · 매매 ${jeonse.value.sales}건 · 전세 ${jeonse.value.rents}건`) : missing('전세가율', wait(jeonse.why))}
         </div>
 
-        <div class="dong-pos">
+        ${dong.ok ? `<div class="dong-pos">
           <div class="dp-labels">
-            <span>${esc(apt.dong)} 최저 ${b.dongPriceMin.toFixed(1)}억</span>
-            <strong>동 내 #${b.priceRankInDong}/${Math.max(1, b.dongCount)}</strong>
-            <span>최고 ${b.dongPriceMax.toFixed(1)}억</span>
+            <span>${esc(apt.dong)} 최저 ${dong.value.min.toFixed(1)}억</span>
+            <strong>동 안 #${dong.value.rank}/${dong.value.n}</strong>
+            <span>최고 ${dong.value.max.toFixed(1)}억</span>
           </div>
-          <div class="dp-track">
-            <div class="dp-fill" style="width:${b.positionInDongPct}%"></div>
-            <div class="dp-dot" style="left:${b.positionInDongPct}%"></div>
-          </div>
-        </div>
+          ${dong.value.positionPct === null ? '' : `<div class="dp-track">
+            <div class="dp-fill" style="width:${dong.value.positionPct}%"></div>
+            <div class="dp-dot" style="left:${dong.value.positionPct}%"></div>
+          </div>`}
+        </div>` : ''}
 
-        <div class="data-note" data-average-basis>${!apt.fresh && apt.keptWhy
-          ? '이 단지의 평균은 앞 집계 그대로라 새로 센 단지들과 기간이 다릅니다. 동·구 평균과 견주지 않습니다.'
-          : `동·구 평균은 이 단지와 같은 기간(2024년 ~ ${esc(this.state.trades.through[apt.region] ?? '미상')})으로 센 단지들의 거래 건수 가중 평균입니다.`}</div>
+        <div class="data-note" data-average-basis><span>단지 하나로 확인되고 거래를 모두 새로 센 곳끼리만 견줍니다. 가격·거래 순위는 계약일 2024-01-01 ~ ${esc(through)}${nPrice ? `, 가격은 그중 매매 ${MIN_SALES}건 이상인 ${nPrice}곳` : ''}입니다. ${span ? `전세가율과 유사 단지는 계약일 ${esc(span)}입니다. ` : ''}${link}. 최근 한 달 계약은 더 늘 수 있습니다.</span></div>
         ${cpHtml}
       </div>
 
       <div class="section-title" style="margin-top:8px">
-        <span>유사 비교 단지 TOP ${b.peers.length}</span>
-        <span style="font-weight:500;color:var(--text-muted)">클릭해 즉시 비교</span>
+        <span>면적이 비슷한 단지${peers.ok ? ` ${peers.value.rows.length}곳` : ''}</span>
+        <span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(span)}</span>
       </div>
-      <div class="peer-list">${peerRowsHtml}</div>
+      ${peers.ok
+        ? `<div class="data-note" data-peer-basis>이 단지 전용 ${peers.value.area}㎡대 평균 ${peers.value.price.toFixed(1)}억(${peers.value.sales}건)과, 면적이 ${AREA_GAP}㎡ 안으로 비슷하고 같은 기간에 ${marks?.min ?? MIN_SALES}건 이상 팔린 단지입니다.</div>
+      <div class="peer-list">${peers.value.rows.map((p) => `
+              <button type="button" class="peer-row" data-peer-id="${esc(p.apt.id)}">
+                <div class="peer-main">
+                  <span class="peer-name">${esc(p.apt.name)}</span>
+                  <span class="peer-meta">${esc(p.apt.dong)} · ${p.apt.buildYear > 1950 ? `${p.apt.buildYear}년` : '연도 미상'} · 전용 ${p.area}㎡대 · ${p.sales}건</span>
+                </div>
+                <div class="peer-nums">
+                  <strong>${p.price.toFixed(1)}억</strong>
+                  <span class="${p.diffPct < 0 ? 'neg' : p.diffPct > 0 ? 'pos' : ''}">${p.diffPct > 0 ? '+' : ''}${p.diffPct.toFixed(1)}%</span>
+                </div>
+              </button>`).join('')}</div>`
+        : `<div class="data-note" data-peer-missing>${esc(wait(peers.why))}</div>`}
     `;
   }
 

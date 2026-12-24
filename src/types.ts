@@ -90,6 +90,15 @@ export interface DistrictReport {
   total?: number;
 }
 
+/** 단지마다 [면적별 매매 [전용㎡, 건수, 평균가(억)][], 면적이 똑같은 매매·전세 [전용㎡, 매매 건수, 전세 건수, 매매 평균, 전세 평균]?] */
+export type ComplexMarks = [[number, number, number][], [number, number, number, number, number]?];
+export interface Benchmarks {
+  asof: string;
+  period: { from: string; to: string };
+  min: number;
+  regions: Record<string, Record<string, Record<string, ComplexMarks>>>;
+}
+
 export interface FlagshipComplex {
   id: string;
   name: string;
@@ -267,6 +276,10 @@ export interface RealAptComplex {
   keptWhy: string;
   /** 같은 동·같은 이름의 여러 단지 거래가 이 한 줄에 섞여 있으면 그 단지 수, 아니면 0 */
   mixedCount: number;
+  /** 주소록에서 개별 단지로 확인됐는지. shared 는 다른 단지와 주소를 함께 쓰는 곳 */
+  standing: 'individual' | 'shared' | 'unresolved';
+  /** 같은 동·같은 이름의 공식 단지 수. 겹치지 않으면 0 */
+  sameName: number;
   /** 전세 거래·세대수는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
   jeonse: number | null;
   jeonseRate: number | null;

@@ -2626,3 +2626,4 @@ body.drawer-peek .drawer-content { display: none; }
 .jeonse-card { display: block; width: 100%; padding: 7px 10px; text-align: left; font: inherit; color: inherit; }
 [data-dong-report] > .data-note, [data-jeonse-top] > .data-note { margin-bottom: 6px; }
 .jeonse-card .rac-cta { flex-shrink: 0; white-space: nowrap; }
+.bench-n { display: block; margin-top: 2px; font-size: 9.8px; line-height: 1.35; color: var(--text-muted); }

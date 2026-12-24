@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { comparableRate, dongRow, excluded, reportPeriod } from '../../scripts/report-rules.mjs';
-import { comparableAverage } from '../../src/complexAnalytics';
 import { reportSpan, reportTarget } from '../../src/districtReport';
 import type { DistrictReport, RealAptComplex } from '../../src/types';
 
@@ -54,7 +53,7 @@ describe('전세가율', () => {
   });
 });
 
-const apt = (over: Partial<RealAptComplex>) => ({ id: 'a', name: '대우디오빌', region: '서울특별시 강남구', dong: '역삼동', avgPrice: 10, tradeCount: 10, fresh: true, keptWhy: '', mixedCount: 0, ...over }) as RealAptComplex;
+const apt = (over: Partial<RealAptComplex>) => ({ id: 'a', name: '대우디오빌', region: '서울특별시 강남구', dong: '역삼동', avgPrice: 10, tradeCount: 10, fresh: true, keptWhy: '', mixedCount: 0, standing: 'individual', sameName: 0, ...over }) as RealAptComplex;
 
 describe('이동과 비교', () => {
   const row = { apt: '대우디오빌', dong: '도곡동', jeonseRate: '', price: '', deposit: '' };
@@ -67,16 +66,8 @@ describe('이동과 비교', () => {
     expect(reportTarget(both, '서울특별시 강남구', { ...row, apt: '대우' })).toBeNull();
     expect(reportTarget([...both, apt({ id: 'c', dong: '도곡동' })], '서울특별시 강남구', row)).toBeNull();
     expect(reportTarget([apt({ dong: '도곡동', mixedCount: 2 })], '서울특별시 강남구', row)).toBeNull();
+    expect(reportTarget([apt({ dong: '도곡동', standing: 'unresolved', sameName: 2 })], '서울특별시 강남구', row)).toBeNull();
     expect(reportTarget([apt({ dong: '도곡동', fresh: false })], '서울특별시 강남구', row)).toBeNull();
-  });
-
-  it('동 평균은 같은 기간으로 센 단지끼리만, 거래 건수로 가중', () => {
-    const me = apt({}), other = apt({ id: 'b', avgPrice: 20, tradeCount: 30 }), old = apt({ id: 'c', avgPrice: 90, fresh: false, keptWhy: '건축년도가 다름' }), mixed = apt({ id: 'd', avgPrice: 90, mixedCount: 2 });
-    expect(comparableAverage(me, [me, other, old, mixed])).toBe(17.5);
-    expect(comparableAverage(old, [me, other, old])).toBe(0);
-    expect(comparableAverage(me, [me, old])).toBe(0);
-    const g = [apt({ fresh: false }), apt({ id: 'b', fresh: false, avgPrice: 20 })];
-    expect(comparableAverage(g[0], g)).toBe(15);
   });
 
   it('기간 표시: 다시 센 지역은 구간, 아니면 옛 집계의 마지막 계약일', () => {

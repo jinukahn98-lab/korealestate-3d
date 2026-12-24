@@ -4,6 +4,7 @@ import { CHECKS, fetchDataset, type DatasetOptions } from './dataset';
 import { DistrictIndex, fillMissingRegionKeys, findInvalidCoordinates } from './districts';
 import { assessRegion, uniqueProjects } from './scoreQuality';
 import type {
+  Benchmarks,
   CheongyakItem,
   DevelopmentProject,
   DistrictReport,
@@ -155,6 +156,11 @@ export async function loadReports(): Promise<Record<string, DistrictReport>> {
   return fetchDataset<Record<string, DistrictReport>>('district-reports.json', CHECKS.object);
 }
 
+/** 단지 비교에 쓰는 면적별 거래. 서울만 있다. */
+export async function loadBenchmarks(): Promise<Benchmarks> {
+  return fetchDataset<Benchmarks>('benchmarks.json', (d) => (d?.regions && d.period?.from && d.min > 0 ? null : '비교 자료 형식이 아님'));
+}
+
 const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** 수도권 전체 단지. 좌표 검증까지 끝난 것만 돌려주며, 화면이 멈추지 않게 나눠서 검사한다. */
@@ -191,6 +197,8 @@ export async function loadApts(
       latestMoved: row[14] === 2,
       keptWhy: payload.reasons?.[Number(row[15] ?? -1)] ?? '',
       mixedCount: Math.max(0, -(identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0)),
+      standing: identity[`${row[1]}|${row[2]}|${row[0]}`] !== undefined ? 'unresolved' : shared.has(`${row[1]}|${row[2]}|${row[0]}`) ? 'shared' : 'individual',
+      sameName: Math.max(0, identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0),
       jeonse: positive(row[11]),
       jeonseRate: positive(row[12]),
       households: positive(row[13]),

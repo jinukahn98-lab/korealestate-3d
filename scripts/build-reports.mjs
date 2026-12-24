@@ -1,10 +1,10 @@
 /**
- * district-reports.json 의 서울 25개 구를 서울시 파일로 다시 계산한다. 새로 받지 않는다. 경기·인천 줄은 그대로 둔다.
+ * district-reports.json 의 서울 25개 구와 단지 비교용 benchmarks.json 을 서울시 파일로 다시 계산한다. 새로 받지 않는다. 경기·인천 줄은 그대로 둔다.
  *   seoulSales=<csv>,… seoulRents=<csv>,… asof=YYYY-MM-DD [report=<json>] [dry]
  * refresh-trades.mjs 뒤에 돌린다. 단지 자료의 fresh 칸과 주소록을 읽어 단지를 확인하기 때문이다.
  */
 import { readArgs, readJson, writeJson } from './csv.mjs';
-import { comparableRate, dongRow, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
+import { areaSales, comparableRate, dongRow, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
 import { seoulTrades } from './seoul-trades.mjs';
 
 const args = readArgs(), data = (n) => new URL(`../public/data/${n}.json`, import.meta.url);
@@ -24,7 +24,8 @@ const entryOf = (r) => addresses[r[C.region]]?.[r[C.dong]]?.[r[C.name]] ?? 0;
 const idRows = new Map();
 for (const r of apts.rows) { const e = entryOf(r); if (Array.isArray(e)) for (const id of [e[9]].flat()) if (id) idRows.set(id, (idRows.get(id) ?? 0) + 1); }
 
-const reports = readJson(data('district-reports')), out = {}, why = {};
+const reports = readJson(data('district-reports')), out = {}, why = {}, areas = {};
+let withAreas = 0, checked = 0;
 for (const [region, old] of Object.entries(reports)) {
   if (!region.startsWith('서울특별시 ')) { out[region] = old; continue; }
   const dongs = book.get(region);
@@ -38,6 +39,11 @@ for (const [region, old] of Object.entries(reports)) {
     const trades = dongs.get(r[C.dong])?.get(r[C.name]), e = entryOf(r);
     const no = excluded({ buildYear: r[C.buildYear], fresh: r[C.fresh] }, e, trades, idRows.get(e[9]));
     const got = no ? null : comparableRate(trades, period);
+    if (!no) {
+      checked++;
+      const a = areaSales(trades.sales, period), j = got && [got.area, got.sales, got.rents, Math.round(got.price * 100) / 100, Math.round(got.deposit * 100) / 100];
+      if (a.length) { withAreas++; ((areas[region] ??= {})[r[C.dong]] ??= {})[r[C.name]] = j ? [a, j] : [a]; }
+    }
     if (!got) { const k = no ?? `같은 면적의 매매·전세가 ${MIN_EACH}건씩 없음`; why[k] = (why[k] ?? 0) + 1; continue; }
     rated.push({ ...got, apt: r[C.name], dong: r[C.dong] });
   }
@@ -49,7 +55,7 @@ for (const [region, old] of Object.entries(reports)) {
   };
 }
 const seoul = Object.values(out).filter((r) => r.period), sum = (f) => seoul.reduce((a, r) => a + f(r), 0);
-const report = { asof: args.asof, period, regions: seoul.length, dongs: sum((r) => r.dongs.length), sales: sum((r) => r.dongs.reduce((a, d) => a + parseInt(d.trades, 10), 0)), complexes: sum((r) => r.total), compared: sum((r) => r.compared), ranked: sum((r) => r.topJeonseApts.length), notCompared: why, historical: Object.keys(out).length - seoul.length };
+const report = { asof: args.asof, period, regions: seoul.length, dongs: sum((r) => r.dongs.length), sales: sum((r) => r.dongs.reduce((a, d) => a + parseInt(d.trades, 10), 0)), complexes: sum((r) => r.total), compared: sum((r) => r.compared), ranked: sum((r) => r.topJeonseApts.length), notCompared: why, identified: checked, withAreaSales: withAreas, historical: Object.keys(out).length - seoul.length };
 console.log(JSON.stringify(report, null, 1));
 if (args.report) writeJson(args.report, report, 1);
-if (!args.dry) writeJson(data('district-reports'), out);
+if (!args.dry) { writeJson(data('district-reports'), out); writeJson(data('benchmarks'), { asof: args.asof, period, min: MIN_EACH, regions: areas }); }

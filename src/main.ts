@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { FLAGSHIP_COMPLEXES } from './complexes';
-import { loadApts, loadCore, loadReports } from './data';
+import { loadApts, loadBenchmarks, loadCore, loadReports } from './data';
 import { failureText } from './dataset';
 import { loadAddressBook } from './addressBook';
 import { kakaoGeocoder, kakaoProvider, osmGeocoder, osmProvider } from './locationProviders';
@@ -120,6 +120,9 @@ async function bootstrap(): Promise<void> {
       loadReports().then((r) => view.setReports(r)).catch((err) => {
         console.warn('동별 리포트를 불러오지 못했습니다.', err);
         view.setReportsFailed();
+      }).then(() => loadBenchmarks()).then((b) => view.setBenchmarks(b)).catch((err) => {
+        console.warn('단지 비교 자료를 불러오지 못했습니다.', err);
+        view.setBenchmarks(null);
       })
     );
   } catch (err) {

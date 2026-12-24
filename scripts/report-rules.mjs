@@ -33,6 +33,13 @@ export function comparableRate(trades, period, min = MIN_EACH) {
   return { area: best.area, sales: best.sales.length, rents: best.rents.length, price, deposit, rate: (deposit / price) * 100 };
 }
 
+/** 전용면적 1㎡ 단위(84.97 → 84)로 묶은 매매 [면적, 건수, 평균가(억)]. 기간 안에 min 건 이상인 묶음만, 거래가 많은 순 */
+export function areaSales(sales, period, min = MIN_EACH) {
+  const by = new Map();
+  for (const s of valid(within(sales, period))) { const k = Math.floor(s.area); by.set(k, [...(by.get(k) ?? []), s.price]); }
+  return [...by].filter(([, p]) => p.length >= min).map(([a, p]) => [a, p.length, Math.round(mean(p) * 100) / 100]).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+}
+
 /**
  * 순위에 넣지 않는 이유. 넣어도 되면 null.
  * row: { name, buildYear, fresh } · entry: 주소록의 값 · trades: 원자료에서 지역·동·이름이 똑같은 거래 { lots, years } · idRows: 같은 단지고유번호를 쓰는 앱의 줄 수

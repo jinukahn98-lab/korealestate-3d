@@ -1,0 +1,122 @@
+{
+ "note": "data/reports-report.json·trades-report.json·apt-addresses.json 을 만든 원본 파일. 크기 때문에 저장소에는 없다. 원본이 없으면 생성된 값끼리의 정합성만 확인할 수 있고 원자료 재현은 할 수 없다. 주소 파일의 이름과 주소(URL)는 apt-addresses.json 의 sources 에 있다.",
+ "files": [
+  {
+   "file": "seoul-sales-2024.csv",
+   "bytes": 16689638,
+   "lines": 96921,
+   "sha256": "b629965e0e15dbb52b8a2afb4e0573786bb3af6e9c96c4b41b4a006fe6892927",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 실거래가 정보 OA-21275",
+   "url": "https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do"
+  },
+  {
+   "file": "seoul-sales-2025.csv",
+   "bytes": 23402901,
+   "lines": 135058,
+   "sha256": "b127973dc5c7b5034f5865398894ea1bd0d9c38f08a39bf0c6fd4785da48ec7d",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 실거래가 정보 OA-21275",
+   "url": "https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do"
+  },
+  {
+   "file": "seoul-sales-2026.csv",
+   "bytes": 20731777,
+   "lines": 120126,
+   "sha256": "5b2ce37c6adb23826e0a884d6608f238869e9ab15c61bf87206ed01303416779",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 실거래가 정보 OA-21275",
+   "url": "https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do"
+  },
+  {
+   "file": "seoul-rents-2024.csv",
+   "bytes": 87402006,
+   "lines": 522002,
+   "sha256": "3295e18e1a6b5974f00b2c46bc60e190075f1ff4a762467ee476750013ef84a4",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 전월세가 정보 OA-21276",
+   "url": "https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do"
+  },
+  {
+   "file": "seoul-rents-2025.csv",
+   "bytes": 155574646,
+   "lines": 1084943,
+   "sha256": "e9edae54f7612207642a1a7d3fd1aac963280f7ecee4cf0ac55de7c862d4ec5c",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 전월세가 정보 OA-21276",
+   "url": "https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do"
+  },
+  {
+   "file": "seoul-rents-2026.csv",
+   "bytes": 94539966,
+   "lines": 564280,
+   "sha256": "1e39eef669314f9464407b3b2baa8b05f8c1462c62dc0adb9436c92fa5029f75",
+   "date": "2026-12-24",
+   "name": "서울시 부동산 전월세가 정보 OA-21276",
+   "url": "https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do"
+  },
+  {
+   "file": "address-reb-reb.csv",
+   "bytes": 40085190,
+   "lines": 307835,
+   "sha256": "87272863d9c2edcd69d1a5319eb5755c288f13e8d0525dafb92c10a54c3cb00d",
+   "date": "2026-08-31"
+  },
+  {
+   "file": "address-seoul-seoul.csv",
+   "bytes": 1438981,
+   "lines": 2900,
+   "sha256": "f91032ce6635876a4169d56502afcc598f35bb7e9a803ad30c6de344a53a8676",
+   "date": "2026-12-24"
+  },
+  {
+   "file": "address-bupyeong-ic3078697.csv",
+   "bytes": 22424,
+   "lines": 206,
+   "sha256": "cc4fcf40b6b2f6dabdd0b7db9d98dedd4a6519b4e538decca9748f0380fbe999",
+   "date": "2026-02-01"
+  },
+  {
+   "file": "address-seohae-ic3078100.csv",
+   "bytes": 49719,
+   "lines": 370,
+   "sha256": "696475e6fac8f1abfaa199f46d50ce1486c1a10a39f8bc8e455f40b938d82d42",
+   "date": "2026-02-13"
+  },
+  {
+   "file": "address-goyang-3079630.csv",
+   "bytes": 83424,
+   "lines": 606,
+   "sha256": "7e5224e076ed18431e526f3c46c4b344edcdf72d0072be366d179370e5e24456",
+   "date": "2024-12-27"
+  },
+  {
+   "file": "address-seongnam-15000796.csv",
+   "bytes": 88090,
+   "lines": 434,
+   "sha256": "c818ae5b046f624446bc477e1339dd6af9f32d602845341d4288466bef6cedf0",
+   "date": "2026-07-01"
+  },
+  {
+   "file": "address-suwon-15068914.csv",
+   "bytes": 107624,
+   "lines": 586,
+   "sha256": "b2956047e33684292e22b5cb35072c6b15de50ebfbb411f8880e546098f43b0e",
+   "date": "2026-09-15"
+  },
+  {
+   "file": "address-uiwang-15086115.csv",
+   "bytes": 6773,
+   "lines": 93,
+   "sha256": "1efdf550e1ac3e0f424cef34c122ada201ebce089ef843bbfe0c268877bb43d6",
+   "date": "2025-05-30"
+  },
+  {
+   "file": "address-names-full.csv",
+   "bytes": 314859,
+   "lines": 6337,
+   "sha256": "ddea1d3199be8828cb4424fe9f5efd134a77cbf77b5089a52288252532258177",
+   "date": "2026-08-31"
+  }
+ ]
+}
