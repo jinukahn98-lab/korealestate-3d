@@ -270,7 +270,7 @@ export class UnifiedSearchEngine {
           kind: 'apt',
           key: `apt:${a.id}`,
           title: a.name,
-          subtitle: `${sReg} ${a.dong}${yr} · ${a.tradeCount}건`,
+          subtitle: `${sReg} ${a.dong}${yr} · ${a.tradeCount}건${a.mixedCount ? ` (같은 이름 ${a.mixedCount}곳 합산)` : ''}`,
           badge: '단지',
           meta: p > 0 ? `${p.toFixed(1)}억` : '—',
           apt: a,

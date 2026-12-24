@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error 자료 갱신용 스크립트라 형 선언이 없다
-import { MISCODED, canonicalProjects, nameKey, partialFrom, rebNumber, rebRegion, rebTable, refreshRow, relabel, scoreInput, seriesGap } from '../../scripts/data-rules.mjs';
+import { MISCODED, canonicalProjects, distinct, nameKey, numbersClash, partialFrom, rebNumber, rebRegion, rebTable, refreshByParcel, refreshRow, relabel, scoreInput, seriesGap } from '../../scripts/data-rules.mjs';
 import { DEVELOPMENT_FACTS } from '../../src/developmentFacts';
 
 const root = new URL('../../', import.meta.url);
@@ -113,6 +113,50 @@ describe('단지 한 줄 갱신', () => {
   });
 });
 
+describe('거래를 세는 방식', () => {
+  it('같은 날·면적·층·금액의 신고는 한 건, 하나라도 다르면 따로 센다', () => {
+    const a = { day: '2026-01-02', price: 5, area: 59.9, floor: '3' };
+    expect(distinct([a, { ...a }, { ...a, floor: '4' }, { ...a, price: 5.1 }, { ...a, day: '2026-01-03' }, { ...a, area: 60 }])).toHaveLength(5);
+  });
+  it('단지·차·동 번호가 서로 다르면 다른 단지다', () => {
+    expect([numbersClash('주공1', '주공2'), numbersClash('선경1차', '선경2차'), numbersClash('현대6단지', '현대7단지'), numbersClash('마포태영', '대흥동태영아파트'), numbersClash('e편한세상1단지', 'e편한세상')]).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe('공식 지번으로 잇기', () => {
+  const lot = (name: string, day: string, price: number, over = {}) => ({ name, year: '2001', day, price, area: 84.9, floor: '3', cancelled: false, ...over });
+  const old = { name: '가나', buildYear: 2001, latestPrice: 10, latestArea: 84.9, latestDate: '2026-05-01', avgPrice: 9.5, tradeCount: 2, jeonse: 0, jeonseRate: 0 };
+  const sales = [lot('가나', '2025-02-01', 9), lot('다라마을', '2026-05-01', 10), lot('가나', '2026-11-01', 11)];
+  const cut = '2026-06-10';
+  it('한 지번·한 건축년도의 다른 표기는 합치고, 앞 거래가 다 있으면 새로 계산한다', () => {
+    expect(refreshByParcel(old, sales, [], cut, ['가나'])).toMatchObject({ full: true, row: { tradeCount: 3, latestDate: '2026-11-01', avgPrice: 10 } });
+  });
+  it('같은 지번에 앱의 다른 단지가 있고 누구 것인지 모르는 이름이 섞이면 나누지 않는다', () => {
+    expect(refreshByParcel(old, sales, [], cut, ['가나', '사아'])).toEqual({ keep: '한 지번에 여러 단지가 있어 나눌 수 없음' });
+    const split = refreshByParcel(old, [lot('가나', '2025-02-01', 9), lot('가나', '2026-05-01', 10), lot('사아', '2026-11-01', 50)], [], cut, ['가나', '사아']);
+    expect(split.row).toMatchObject({ tradeCount: 2, latestPrice: 10 });
+  });
+  it('번호가 다른 단지의 거래를 합치지 않는다', () => {
+    const got = refreshByParcel({ ...old, name: '주공1' }, [lot('주공1', '2026-05-01', 10), lot('주공2', '2026-11-01', 5)], [], cut, ['주공1']);
+    expect(got).toEqual({ keep: '한 지번에 여러 단지가 있어 나눌 수 없음' });
+  });
+  it.each([
+    ['공식 지번에 아파트 거래 없음', old, []],
+    ['건축년도가 다름', { ...old, buildYear: 1990 }, sales],
+    ['공식 거래가 앞 집계보다 많음', old, [...sales, ...[1, 2, 3, 4].map((d) => lot('가나', `2025-03-0${d}`, 9))]],
+    ['유효한 거래 없음', old, sales.map((s) => ({ ...s, cancelled: true }))],
+  ])('%s 이면 앞 값을 둔다', (why, o, s) => {
+    expect(refreshByParcel(o, s, [], cut, ['가나'])).toEqual({ keep: why });
+  });
+  it('공식 파일에 거래가 덜 있으면 평균·건수는 두고 더 최근 거래만 옮긴다', () => {
+    expect(refreshByParcel({ ...old, tradeCount: 30 }, sales, [], cut, ['가나'])).toEqual({ keep: '공식 파일에 거래가 덜 들어 있음', latest: { latestPrice: 11, latestArea: 84.9, latestDate: '2026-11-01' } });
+    expect(refreshByParcel({ ...old, tradeCount: 30 }, sales.slice(0, 2), [], cut, ['가나'])).toEqual({ keep: '공식 파일에 거래가 덜 들어 있음' });
+  });
+  it('앞에서 센 전세를 찾지 못하면 지우지 않는다', () => {
+    expect(refreshByParcel({ ...old, jeonse: 5 }, sales, [], cut, ['가나'])).toMatchObject({ keep: '전세 거래를 공식 파일에서 찾지 못함' });
+  });
+});
+
 describe('국토부 파일로 갱신', () => {
   let dir = '';
   beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'kre-')); });
@@ -126,8 +170,8 @@ describe('국토부 파일로 갱신', () => {
       rows: [['가나', region, '매탄동', 127, 37, 2000, 5, 59.9, '2026-05-02', 5, 1, 3, 60, 0], ['다라', '경기도 부천시', '중동', 126, 37, 2000, 5, 59.9, '2026-05-02', 5, 1, 0, 0, 0]],
     });
     writeFileSync(file, before);
-    const s = csv('s.csv', ['"□ 본 서비스는 참고용입니다"', '"시군구","번지","본번","부번","단지명","전용면적(㎡)","계약년월","계약일","거래금액(만원)","해제사유발생일"', ...sales]);
-    const r = csv('r.csv', ['"시군구","본번","부번","단지명","전월세구분","전용면적(㎡)","계약년월","계약일","보증금(만원)"', ...rents]);
+    const s = csv('s.csv', ['"□ 본 서비스는 참고용입니다"', '"시군구","번지","본번","부번","단지명","전용면적(㎡)","계약년월","계약일","거래금액(만원)","해제사유발생일","층","건축년도"', ...sales.map((l) => (l.split('","').length > 5 ? `${l},"3","2000"` : l))]);
+    const r = csv('r.csv', ['"시군구","본번","부번","단지명","전월세구분","전용면적(㎡)","계약년월","계약일","보증금(만원)","층","건축년도"', ...rents.map((l) => `${l},"3","2000"`)]);
     const go = () => execFileSync('node', [new URL('scripts/refresh-trades.mjs', root).pathname, `molitSales=${s}`, `molitRents=${r}`, `regions=${region}`, 'asof=2026-12-24', `file=${file}`], { stdio: 'pipe' });
     return { go, before, after: () => readFileSync(file, 'utf8') };
   };
@@ -153,14 +197,25 @@ describe('국토부 파일로 갱신', () => {
 });
 
 describe('단지 저장본', () => {
-  const { cols, rows, coverage, sources } = read('sudogwon-apts.json');
-  it('서울 25개 구만 공식 파일로 갱신했고, 갱신하지 않은 줄을 구분한다', () => {
-    expect(cols).toHaveLength(15);
+  const { cols, rows, coverage, sources, reasons, identity } = read('sudogwon-apts.json');
+  it('서울 25개 구만 공식 파일로 갱신했고, 갱신하지 않은 줄마다 이유가 있다', () => {
+    expect(cols).toHaveLength(16);
     expect(rows).toHaveLength(13474);
     expect(Object.keys(coverage)).toHaveLength(25);
-    expect(rows.filter((r: unknown[]) => r[14] === 1)).toHaveLength(6187);
-    expect(rows.filter((r: unknown[]) => r[14] === 0)).toHaveLength(896);
+    expect(rows.filter((r: unknown[]) => r[14] === 1)).toHaveLength(6402);
+    expect(rows.filter((r: unknown[]) => r[14] === 0)).toHaveLength(376);
+    expect(rows.filter((r: unknown[]) => r[14] === 2)).toHaveLength(305);
+    expect(rows.every((r: number[]) => (r[14] === 0 || r[14] === 2 ? Boolean(reasons[r[15]]) : r.length < 16))).toBe(true);
     expect(rows.every((r: string[]) => r[1].startsWith('서울특별시 ') || r.length === 14)).toBe(true);
     expect(rows.every((r: string[]) => r[8] <= sources.seoul.date)).toBe(true);
+  });
+  it('주소록에서 한 곳으로 정해지지 않은 단지를 빠짐없이 적고, 합친 거래는 그대로 둔다', () => {
+    const book = read('apt-addresses.json').regions;
+    const want = Object.fromEntries(rows.map((r: string[]) => [`${r[1]}|${r[2]}|${r[0]}`, book[r[1]]?.[r[2]]?.[r[0]]]).filter(([, e]: [string, unknown]) => !Array.isArray(e)).map(([k, e]: [string, number | undefined]) => [k, e ?? 0]));
+    expect(identity).toEqual(want);
+    const of = (region: string, dong: string, name: string) => [identity[`${region}|${dong}|${name}`], rows.find((r: string[]) => r[0] === name && r[1] === region && r[2] === dong)[10]];
+    expect(of('서울특별시 강동구', '길동', '다성이즈빌')).toEqual([-6, 28]);
+    expect(of('서울특별시 강서구', '화곡동', '남광아파트')).toEqual([-2, 36]);
+    expect(identity['서울특별시 마포구|아현동|더클래시']).toBe(0);
   });
 });

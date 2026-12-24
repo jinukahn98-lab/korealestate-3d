@@ -12,7 +12,6 @@ import {
   applyWeightSimulation,
   colorForMetric,
   computeMetricBounds,
-  fetchLiveRegionDetail,
   formatMetricValue,
   getMetricNormalized,
   isCheongyakClosed,
@@ -55,7 +54,6 @@ import {
 import { describeBasis, type BuildingBasis } from './buildings';
 import { describePicked, type PickedPlace } from './pickedPlace';
 import type { BuildingHoverInfo, MapApp, PickedBuildingContext } from './mapApp';
-import { uniqueProjects } from './scoreQuality';
 import type {
   BuildingColorMode,
   CheongyakItem,
@@ -74,6 +72,9 @@ import type {
   TimeOfDay,
   WeightRow,
 } from './types';
+
+/** 같은 동·같은 이름의 여러 단지가 합쳐진 줄임을 이름 옆에 적는다. */
+const mixedTag = (a: RealAptComplex) => (a.mixedCount ? `<span class="mixed-tag">같은 이름 ${a.mixedCount}곳 합산</span>` : '');
 
 function esc(v: unknown): string {
   return String(v ?? '')
@@ -116,7 +117,6 @@ export interface UIState {
   cheongyak: CheongyakItem[];
   weights: WeightRow[];
   districtReports: Record<string, DistrictReport>;
-  sourceMode: 'live' | 'hybrid' | 'snapshot';
   fetchedAt: string;
   dataDates: DataDates;
   monthlySource?: MonthlySource;
@@ -249,7 +249,10 @@ export class MapUI {
     this.gsRecent = this.loadRecentSearches();
     this.projects = groupDevelopments(core.development);
 
-    if (window.innerWidth <= 820) this.setPanelOpen(false);
+    this.setPanelOpen(window.innerWidth > 820);
+    // 아래쪽 안내 묶음의 실제 높이만큼 목록 패널을 짧게 해, 폭이 좁아도 겹치지 않게 한다
+    const dock = document.getElementById('map-dock')!;
+    new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${dock.offsetHeight}px`)).observe(dock);
     this.renderSourcePill();
     this.renderKPIs();
     this.renderLists();
@@ -259,8 +262,8 @@ export class MapUI {
     this.bindEvents();
   }
 
-  private coreState({ regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource, survey }: CoreDataset) {
-    return { regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource, survey };
+  private coreState({ regions, development, cheongyak, weights, fetchedAt, monthlySource, survey }: CoreDataset) {
+    return { regions, development, cheongyak, weights, fetchedAt, monthlySource, survey };
   }
 
   private get searchEngine(): UnifiedSearchEngine {
@@ -331,6 +334,11 @@ export class MapUI {
     this.refreshOpenDrawer();
   }
 
+  /** 지도 조각이 늦을 때만 보이는 안내. 실패가 아니므로 다시 시도 단추를 두지 않는다. */
+  public setMapLoading(on: boolean): void {
+    document.getElementById('map-loading')!.textContent = on ? '지도를 더 받는 중입니다.' : '';
+  }
+
   /** 배경 지도가 끊겼을 때 빈 지도 대신 이유를 보인다. */
   public setBasemapState(state: 'retrying' | 'failed' | 'partial' | 'ok', retry: () => void): void {
     const el = document.getElementById('map-alert')!;
@@ -340,26 +348,6 @@ export class MapUI {
       ? '배경 지도를 다시 받는 중입니다.'
       : `${state === 'partial' ? '지도 일부를' : '배경 지도를'} 불러오지 못했습니다. <button type="button" class="drawer-link-btn" id="btn-retry-map">다시 시도</button>`;
     el.querySelector('#btn-retry-map')?.addEventListener('click', retry);
-  }
-
-  /** 뒤에서 받은 실시간 자료로 바꾼다. 가중치 조절·선택·열린 화면은 그대로 둔다. */
-  public setCore(core: CoreDataset): void {
-    Object.assign(this.state, this.coreState(core));
-    this.state.dataDates = { ...this.state.dataDates, score: core.scoreDate, cheongyakEnd: core.cheongyakEnd };
-    applyWeightSimulation(this.state.regions, this.multipliers);
-    this.searchIndex = null;
-    this.tooltipKey = '';
-    this.mapApp.updateData(this.state.regions, this.currentMetric);
-    const selected = this.selectedRegion?.region;
-    if (selected) this.selectedRegion = this.state.regions.find((r) => r.region === selected) ?? null;
-    this.projects = groupDevelopments(core.development);
-    this.renderSourcePill();
-    this.renderKPIs();
-    this.renderLists();
-    this.renderLegend();
-    this.refreshOpenDrawer();
-    if (this.selectedRegion && !this.isComplexSelected()) this.loadRegionDetail(this.selectedRegion);
-    if (this.gsOpen) this.renderGlobalSearch();
   }
 
   private isComplexSelected(): boolean {
@@ -456,7 +444,9 @@ export class MapUI {
   private tradeBasis(a: RealAptComplex): string {
     const src = this.state.trades.official[a.region], through = this.state.trades.through[a.region] || '미상';
     if (src && a.fresh) return `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a> 집계 (2024년 ~ ${esc(src.date)} 신고분, 취소 제외). 최근 한 달 계약은 신고 기한이 남아 늘 수 있습니다.`;
-    if (src) return `앞서 모은 국토부 실거래 집계입니다. ${esc(src.date)} 공식 파일과 거래가 맞지 않아 새 값으로 바꾸지 않았습니다. 그 뒤 거래가 빠졌을 수 있습니다.`;
+    const why = a.keptWhy ? ` (${esc(a.keptWhy)})` : '';
+    if (src && a.latestMoved) return `최근 실거래만 <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.date)} 신고분)로 바꿨습니다. 평균·전세·거래 수는 앞서 모은 집계 그대로입니다${why}.`;
+    if (src) return `앞서 모은 국토부 실거래 집계입니다. ${esc(src.date)} 공식 파일과 거래가 맞지 않아 새 값으로 바꾸지 않았습니다${why}. 그 뒤 거래가 빠졌을 수 있습니다.`;
     return `국토부 실거래 집계 (2024년 ~ ${esc(through)}). 수집이 멈춰 그 뒤 거래는 없습니다.`;
   }
 
@@ -491,7 +481,7 @@ export class MapUI {
       `지역 점수: ${score || '미상'} 계산${this.scoresReliable() ? '' : ' (의견 표시 안 함)'}`,
       `월간 시세: ${this.monthCoverage()}`,
       `수집 청약 공고: 마지막 마감 ${cheongyakEnd || '미상'}`,
-      this.state.sourceMode === 'snapshot' ? '서버에 연결하지 못해 저장된 자료를 표시 중' : this.state.sourceMode === 'hybrid' ? '일부 자료는 서버에서 받지 못해 저장된 자료를 표시 중' : '',
+      `지역 점수·개발 사업·수집 청약: ${this.state.fetchedAt.slice(0, 10) || '받은 날 미상'}에 받아 둔 저장본`,
       this.reportsFailed ? '동별 리포트를 받지 못함' : '',
     ]
       .filter(Boolean)
@@ -536,9 +526,8 @@ export class MapUI {
     this.panelEl.classList.toggle('collapsed', !open);
     this.panelToggleBtn.style.display = open ? 'none' : 'inline-flex';
     this.panelToggleBtn.setAttribute('aria-expanded', String(open));
-    if (this.mobileActionBar) {
-      this.mobileActionBar.classList.toggle('panel-open', open);
-    }
+    document.body.classList.toggle('panel-open', open);
+    this.mobileActionBar?.classList.toggle('panel-open', open);
     if (open) this.showStalePane();
   }
 
@@ -791,6 +780,7 @@ export class MapUI {
   public showPicked(place: PickedPlace | null): void {
     const bar = document.getElementById('picked-bar')!;
     bar.classList.toggle('hidden', !place);
+    document.body.classList.toggle('has-picked', Boolean(place));
     if (!place) return;
     const { name, label, note, canReturn } = describePicked(place);
     const btn = document.getElementById('btn-return-picked')!;
@@ -993,14 +983,14 @@ export class MapUI {
         const isSel = this.selectedRealApt?.id === a.id;
         const shortReg = this.shortRegionLabel(a.region);
         const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
-        const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '연식미상';
+        const yr = a.buildYear > 1950 && !a.mixedCount ? `${a.buildYear}년` : '연식미상';
         const jr = a.jeonseRate != null ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
         return `
           <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0">
             <div class="mc-top">
               <div style="min-width:0">
                 <div class="mc-region">${esc(shortReg)} ${esc(a.dong)} · ${yr}</div>
-                <div class="mc-title">${esc(a.name)}</div>
+                <div class="mc-title">${esc(a.name)}</div>${mixedTag(a)}
               </div>
               <span class="mc-tag">${a.tradeCount}건</span>
             </div>
@@ -1681,25 +1671,6 @@ export class MapUI {
     this.drawerEl.classList.add('open');
     this.drawerEl.setAttribute('aria-hidden', 'false');
     this.renderCurrentDrawer(true);
-
-    this.loadRegionDetail(r);
-  }
-
-  private loadRegionDetail(r: EnrichedRegion): void {
-    if (this.state.sourceMode === 'snapshot') return;
-    fetchLiveRegionDetail(r.region).then((live) => {
-      if (!live || this.selectedRegion !== r) return;
-      // 서버의 월간 자료가 저장본보다 오래됐으면 쓰지 않는다
-      // 서버의 지역 코드가 틀린 곳은 서버의 월간 자료도 다른 지역 것이다
-      const newer = !r.quality.tradesFrom && (live.monthly.at(-1)?.year_month ?? '') > (r.monthlyHistory.at(-1)?.year_month ?? '');
-      if (newer) r.monthlyHistory = live.monthly;
-      if (live.development.length) r.devProjects = uniqueProjects(live.development);
-      if (live.cheongyak.length) r.cheongyakItems = live.cheongyak;
-      const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
-      if (canvas && newer) {
-        renderPriceTrendChart(canvas, live.monthly, GRADE_STYLES[r.gradeKey].color, this.mood === 'night');
-      }
-    });
   }
 
   /** 위치와 주변 시설이 확정되기 전에는 점수·참고 가격 대신 이 안내를 보여 준다. */
@@ -2143,6 +2114,7 @@ export class MapUI {
   }
 
   private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
+    if (apt.mixedCount) return `<div class="section-title"><span>단지 비교</span></div><div class="data-note" data-mixed-compare>같은 이름의 단지 ${apt.mixedCount}곳을 합친 값이라 다른 단지와 비교하지 않습니다.</div>`;
     const r = this.selectedRegion;
     const rep = r ? this.state.districtReports[r.region] : undefined;
     const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, r, rep, analysis?.status === 'ready' ? analysis : null);
@@ -2286,14 +2258,14 @@ export class MapUI {
           ${top
             .map((a) => {
               const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
-              const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '';
+              const yr = a.buildYear > 1950 && !a.mixedCount ? `${a.buildYear}년` : '';
               const jr = a.jeonseRate != null ? `전세 ${a.jeonseRate.toFixed(0)}%` : '';
               return `
                 <button type="button" class="mini-card region-apt-card" data-jump-apt-id="${esc(a.id)}">
                   <div class="mc-top">
                     <div style="min-width:0;text-align:left">
                       <div class="mc-region">${esc(a.dong)}${yr ? ` · ${yr}` : ''} · ${a.tradeCount}건</div>
-                      <div class="mc-title">${esc(a.name)}</div>
+                      <div class="mc-title">${esc(a.name)}</div>${mixedTag(a)}
                     </div>
                     <strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
                   </div>
@@ -2424,6 +2396,7 @@ export class MapUI {
     const r = this.selectedRegion;
     const complex = this.selectedComplex;
     const realApt = this.selectedRealApt;
+    const mixed = realApt?.mixedCount ?? 0;
     const building = this.selectedBuilding;
     const isDark = this.mood === 'night';
     const content = document.getElementById('drawer-content')!;
@@ -2436,7 +2409,7 @@ export class MapUI {
       document.getElementById('d-eyebrow')!.textContent = `${r.region} ${complex.dong} · ${complex.tag}`;
       document.getElementById('d-title')!.textContent = complex.name;
     } else if (realApt) {
-      document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건`;
+      document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건${mixed ? ` (같은 이름 ${mixed}곳 합산)` : ''}`;
       document.getElementById('d-title')!.textContent = realApt.name;
     } else if (r) {
       document.getElementById('d-eyebrow')!.textContent = r.rank != null ? `RANK #${r.rank} · ${r.province} · ${r.version}` : `${r.province} · 월간 시세 ${r.quality.month || '미상'} 기준`;
@@ -2477,23 +2450,24 @@ export class MapUI {
 
     const realAptHeroHtml = realApt
       ? `
-      <div class="complex-hero">
+      <div class="complex-hero"${mixed ? ' data-mixed' : ''}>
+        ${mixed ? `<div class="data-note warn" role="note">같은 동에 같은 이름의 단지가 ${mixed}곳인데 거래 자료에 구분이 없어 모두 합친 값입니다. 한 단지의 시세가 아닙니다.</div>` : ''}
         <div class="ch-grid">
           <div class="kpi-box">
-            <div class="kb-label">최근 실거래 (${esc(realApt.latestDate || '최신')})</div>
+            <div class="kb-label">${mixed ? `${mixed}곳 중 가장 최근 거래` : '최근 실거래'} (${esc(realApt.latestDate || '최신')})</div>
             <div class="kb-val" style="color:var(--accent)">${realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${fmt(realApt.latestArea, 0, '㎡')}</small></div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">단지 평균(2024+)</div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산` : '단지'} 평균(2024+)</div>
             <div class="kb-val">${fmt(realApt.avgPrice || null, 2, '억')}</div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">전세 평균 / 전세가율</div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산 ` : ''}전세 평균 / 전세가율</div>
             <div class="kb-val">${fmt(realApt.jeonse, 1, '억')} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate != null ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">준공 / 거래량</div>
-            <div class="kb-val">${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · ${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산 거래량` : '준공 / 거래량'}</div>
+            <div class="kb-val">${mixed ? '' : `${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · `}${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
         <div class="real-apt-note">${this.tradeBasis(realApt)} 전세·세대수·층수는 자료에 없으면 비워 둡니다.</div>

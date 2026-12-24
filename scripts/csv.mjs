@@ -10,13 +10,14 @@ const split = (line) => Array.from(line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^
 
 /**
  * CP949 파일을 한 줄씩 읽는다. aliases 는 { 칸 이름: [다르게 적힌 이름] }.
+ * crlfDelay: 읽기가 늦어지면 \r 과 \n 이 따로 와 빈 줄이 하나 더 생기는 것을 막는다.
  * 국토부 파일은 칸 이름 앞에 안내문이 있어, 필요한 칸이 모두 있는 첫 줄을 칸 이름으로 본다.
  */
 export async function eachRow(file, cols, use, aliases = {}) {
   const p = spawn('iconv', ['-f', 'CP949', '-t', 'UTF-8', file]);
   const done = new Promise((ok, no) => p.on('close', (c) => (c ? no(new Error(`${file}: 글자 변환 실패`)) : ok())));
   let head = null, at = [], n = 0;
-  for await (const line of createInterface({ input: p.stdout })) {
+  for await (const line of createInterface({ input: p.stdout, crlfDelay: Infinity })) {
     const cells = split(line.replace(/\r$/, ''));
     if (!head) {
       const find = (c) => cells.findIndex((x) => x === c || aliases[c]?.includes(x));

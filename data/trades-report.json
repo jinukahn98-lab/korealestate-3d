@@ -1,146 +1,8100 @@
 {
  "asof": "2026-12-24",
- "updated": 6187,
- "kept": 896,
+ "updated": 6402,
+ "kept": 681,
  "why": {
-  "거래 건수가 맞지 않음": 360,
-  "마지막 거래가 공식 자료에 없음": 104,
-  "전세 평균이 맞지 않음": 181,
-  "공식 자료에 같은 이름 없음": 144,
-  "평균 매매가가 맞지 않음": 88,
-  "유효한 거래 없음": 19
+  "공식 지번을 정하지 못함": 21,
+  "공식 파일에 거래가 덜 들어 있음": 313,
+  "한 지번에 여러 단지가 있어 나눌 수 없음": 8,
+  "건축년도가 다름": 1,
+  "앞 집계의 마지막 거래가 공식 파일에 없음": 118,
+  "공식 파일은 오피스텔로 분류": 3,
+  "전세 거래를 공식 파일에서 찾지 못함": 70,
+  "유효한 거래 없음": 20,
+  "공식 파일에 이 단지 거래 없음": 127
  },
- "mergedNames": 34,
- "cancelledExcluded": 9916,
+ "byParcel": 113,
+ "asReported": 48,
+ "latestOnly": 305,
+ "mergedNames": 35,
  "notInApp": {
-  "names": 412,
-  "trades": 5265
+  "names": 331,
+  "trades": 3192
  },
  "regions": {
   "서울특별시 송파구": {
-   "updated": 343,
-   "kept": 47,
+   "updated": 352,
+   "kept": 38,
    "through": "2026-12-18"
   },
   "서울특별시 강동구": {
-   "updated": 387,
-   "kept": 59,
+   "updated": 406,
+   "kept": 40,
    "through": "2026-12-22"
   },
   "서울특별시 강북구": {
-   "updated": 98,
-   "kept": 18,
-   "through": "2026-12-19"
+   "updated": 103,
+   "kept": 13,
+   "through": "2026-12-18"
   },
   "서울특별시 중구": {
-   "updated": 86,
-   "kept": 26,
+   "updated": 91,
+   "kept": 21,
    "through": "2026-12-21"
   },
   "서울특별시 은평구": {
-   "updated": 375,
-   "kept": 45,
+   "updated": 386,
+   "kept": 34,
    "through": "2026-12-23"
   },
   "서울특별시 성동구": {
-   "updated": 144,
-   "kept": 19,
+   "updated": 150,
+   "kept": 13,
    "through": "2026-12-16"
   },
   "서울특별시 동대문구": {
-   "updated": 240,
-   "kept": 42,
+   "updated": 257,
+   "kept": 25,
    "through": "2026-12-22"
   },
   "서울특별시 노원구": {
-   "updated": 272,
-   "kept": 18,
+   "updated": 278,
+   "kept": 12,
    "through": "2026-12-19"
   },
   "서울특별시 서대문구": {
-   "updated": 203,
-   "kept": 39,
+   "updated": 216,
+   "kept": 26,
    "through": "2026-12-21"
   },
   "서울특별시 관악구": {
-   "updated": 210,
-   "kept": 38,
+   "updated": 218,
+   "kept": 30,
    "through": "2026-12-23"
   },
   "서울특별시 강서구": {
-   "updated": 496,
-   "kept": 47,
-   "through": "2026-12-22"
+   "updated": 514,
+   "kept": 29,
+   "through": "2026-12-21"
   },
   "서울특별시 성북구": {
-   "updated": 152,
-   "kept": 20,
+   "updated": 154,
+   "kept": 18,
    "through": "2026-12-20"
   },
   "서울특별시 도봉구": {
-   "updated": 166,
-   "kept": 17,
+   "updated": 169,
+   "kept": 14,
    "through": "2026-12-22"
   },
   "서울특별시 영등포구": {
-   "updated": 230,
-   "kept": 27,
+   "updated": 236,
+   "kept": 21,
    "through": "2026-12-22"
   },
   "서울특별시 구로구": {
-   "updated": 358,
-   "kept": 41,
+   "updated": 366,
+   "kept": 33,
    "through": "2026-12-23"
   },
   "서울특별시 강남구": {
-   "updated": 436,
-   "kept": 70,
+   "updated": 449,
+   "kept": 57,
    "through": "2026-12-21"
   },
   "서울특별시 서초구": {
-   "updated": 439,
-   "kept": 96,
+   "updated": 458,
+   "kept": 77,
    "through": "2026-12-18"
   },
   "서울특별시 동작구": {
-   "updated": 186,
-   "kept": 31,
+   "updated": 196,
+   "kept": 21,
    "through": "2026-12-18"
   },
   "서울특별시 금천구": {
-   "updated": 107,
-   "kept": 16,
+   "updated": 109,
+   "kept": 14,
    "through": "2026-12-23"
   },
   "서울특별시 중랑구": {
-   "updated": 209,
-   "kept": 27,
+   "updated": 217,
+   "kept": 19,
    "through": "2026-12-23"
   },
   "서울특별시 양천구": {
-   "updated": 382,
-   "kept": 17,
+   "updated": 386,
+   "kept": 13,
    "through": "2026-12-21"
   },
   "서울특별시 용산구": {
-   "updated": 157,
-   "kept": 37,
+   "updated": 161,
+   "kept": 33,
    "through": "2026-12-21"
   },
   "서울특별시 마포구": {
-   "updated": 259,
-   "kept": 38,
+   "updated": 267,
+   "kept": 30,
    "through": "2026-12-17"
   },
   "서울특별시 광진구": {
-   "updated": 174,
-   "kept": 36,
+   "updated": 183,
+   "kept": 27,
    "through": "2026-12-19"
   },
   "서울특별시 종로구": {
-   "updated": 78,
-   "kept": 25,
+   "updated": 80,
+   "kept": 23,
    "through": "2026-12-11"
   }
- }
+ },
+ "notUpdatedByName": [
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "성원대치2단지아파트",
+   "buildYear": 1992,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "대흥동",
+   "name": "대흥동태영아파트",
+   "buildYear": 1999,
+   "parcel": "660",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "장지동",
+   "name": "송파더센트레",
+   "buildYear": 2013,
+   "parcel": "879",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "포스코더샵",
+   "buildYear": 2007,
+   "parcel": "521",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "금호동1가",
+   "name": "이편한세상금호파크힐스",
+   "buildYear": 2019,
+   "parcel": "1823",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "대흥동",
+   "name": "마포그랑자이",
+   "buildYear": 2020,
+   "parcel": "806",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "휘경동",
+   "name": "주공2",
+   "buildYear": 2001,
+   "parcel": "57",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍제동",
+   "name": "서대문푸르지오센트럴파크",
+   "buildYear": 2023,
+   "parcel": "478",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "건축년도가 다름",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "정릉동",
+   "name": "정릉우성아파트 101~105동",
+   "buildYear": 2000,
+   "parcel": "1020",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "휘경동",
+   "name": "주공1",
+   "buildYear": 2001,
+   "parcel": "57",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "고덕동",
+   "name": "고덕 아이파크",
+   "buildYear": 2011,
+   "parcel": "499",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "삼익대청아파트",
+   "buildYear": 1992,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "개포주공6단지",
+   "buildYear": 1983,
+   "parcel": "185",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "일원동",
+   "name": "수서",
+   "buildYear": 1992,
+   "parcel": "711",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "잠실동",
+   "name": "갤러리아팰리스",
+   "buildYear": 2005,
+   "parcel": "40",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "용두동",
+   "name": "롯데캐슬피렌체",
+   "buildYear": 2009,
+   "parcel": "790",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "건영",
+   "buildYear": 1997,
+   "parcel": "414",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "암사동",
+   "name": "힐스테이트 강동 리버뷰",
+   "buildYear": 2019,
+   "parcel": "675",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "서교동",
+   "name": "메세나폴리스",
+   "buildYear": 2012,
+   "parcel": "490",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "래미안서초유니빌",
+   "buildYear": 2003,
+   "parcel": "1445-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "수서동",
+   "name": "삼익",
+   "buildYear": 1992,
+   "parcel": "708",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "우면동",
+   "name": "호반써밋서초파크",
+   "buildYear": 2013,
+   "parcel": "788",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "아크로비스타",
+   "buildYear": 2004,
+   "parcel": "1685-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "하월곡동",
+   "name": "동일하이빌뉴시티",
+   "buildYear": 2011,
+   "parcel": "230",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "압구정동",
+   "name": "현대6차(78~81,83,84,86,87동)",
+   "buildYear": 1978,
+   "parcel": "456",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "신길동",
+   "name": "신길레전드힐스",
+   "buildYear": 2013,
+   "parcel": "261-22",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "한신잠실코아",
+   "buildYear": 1988,
+   "parcel": "11-9",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "방화동",
+   "name": "마곡 한진해모로",
+   "buildYear": 2004,
+   "parcel": "579",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "상도휴엔하임",
+   "buildYear": 2016,
+   "parcel": "363-164",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "정릉동",
+   "name": "정릉스카이쌍용아파트",
+   "buildYear": 1999,
+   "parcel": "1014",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배대우디오빌",
+   "buildYear": 2005,
+   "parcel": "866-20",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "장위동",
+   "name": "석계역한일노벨리아시티",
+   "buildYear": 2019,
+   "parcel": "8-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "e편한세상서대문",
+   "buildYear": 2023,
+   "parcel": "469",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "신대방동",
+   "name": "골드타워",
+   "buildYear": 2025,
+   "parcel": "351-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동1가",
+   "name": "서울숲아이파크리버포레1차",
+   "buildYear": 2024,
+   "parcel": "721",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "가양동",
+   "name": "대림경동아파트",
+   "buildYear": 1993,
+   "parcel": "1474",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "여의도동",
+   "name": "여의도자이",
+   "buildYear": 2008,
+   "parcel": "47",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "답십리동",
+   "name": "현대썬앤빌청계",
+   "buildYear": 2016,
+   "parcel": "530-15",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡푸르지오",
+   "buildYear": 2008,
+   "parcel": "1525",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "미아동",
+   "name": "푸르지오시티",
+   "buildYear": 2014,
+   "parcel": "160-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "남가좌동",
+   "name": "DMC파크뷰자이3단지",
+   "buildYear": 2015,
+   "parcel": "385",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "회현동1가",
+   "name": "남산롯데캐슬아이리스",
+   "buildYear": 2011,
+   "parcel": "208",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "여의도동",
+   "name": "롯데캐슬엠파이어",
+   "buildYear": 2005,
+   "parcel": "36",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "쌍용플래티넘S",
+   "buildYear": 2013,
+   "parcel": "717",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "입정동",
+   "name": "힐스테이트세운센트럴2단지",
+   "buildYear": 2023,
+   "parcel": "280",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "현대슈퍼빌",
+   "buildYear": 2003,
+   "parcel": "1446-11",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "구의현대7단지현대홈타운",
+   "buildYear": 1997,
+   "parcel": "587-54",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "수색동",
+   "name": "DMC 진흥",
+   "buildYear": 2003,
+   "parcel": "416-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "마장동",
+   "name": "왕십리삼성아파트",
+   "buildYear": 1996,
+   "parcel": "817",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "화양동",
+   "name": "광진청년생활",
+   "buildYear": 2024,
+   "parcel": "18-12",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일은 오피스텔로 분류",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "여의도동",
+   "name": "롯데캐슬아이비",
+   "buildYear": 2005,
+   "parcel": "43-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "현대하이페리온",
+   "buildYear": 2003,
+   "parcel": "916",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "진관동",
+   "name": "은평뉴타운 제각말 푸르지오(5-4단지)",
+   "buildYear": 2010,
+   "parcel": "92",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "롯데캐슬골드",
+   "buildYear": 2005,
+   "parcel": "7-18",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "우면동",
+   "name": "호반써밋서초파크뷰(토지임대부아파트)",
+   "buildYear": 2013,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "성원상떼빌",
+   "buildYear": 2006,
+   "parcel": "80",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "용산동5가",
+   "name": "용산파크타워(24-0)",
+   "buildYear": 2009,
+   "parcel": "24",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "대림아파트",
+   "buildYear": 1995,
+   "parcel": "411",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "목동현대1",
+   "buildYear": 1997,
+   "parcel": "932",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "선경1차(1동-7동)",
+   "buildYear": 1983,
+   "parcel": "506",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "신림동신도브래뉴",
+   "buildYear": 2003,
+   "parcel": "1722",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "트라팰리스웨스턴에비뉴",
+   "buildYear": 2009,
+   "parcel": "962",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "황학동",
+   "name": "황학아크로타워",
+   "buildYear": 2010,
+   "parcel": "2523",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동2가",
+   "name": "서울숲힐스테이트",
+   "buildYear": 2009,
+   "parcel": "843",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한남동",
+   "name": "한남동리첸시아",
+   "buildYear": 2004,
+   "parcel": "72-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "아현동",
+   "name": "마포푸르지오더센트럴",
+   "buildYear": 2023,
+   "parcel": "275-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "롯데캐슬헤론",
+   "buildYear": 2006,
+   "parcel": "754-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "익선동",
+   "name": "현대뜨레비앙",
+   "buildYear": 2003,
+   "parcel": "55",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "훼미리",
+   "buildYear": 1992,
+   "parcel": "51",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "둔촌동",
+   "name": "더샵둔촌포레",
+   "buildYear": 1984,
+   "parcel": "30-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "제기동",
+   "name": "어진재",
+   "buildYear": 2014,
+   "parcel": "1213",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "쌍용대치2",
+   "buildYear": 1983,
+   "parcel": "65",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "아카데미스위트1",
+   "buildYear": 2004,
+   "parcel": "467-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "대우아이빌",
+   "buildYear": 2001,
+   "parcel": "42-13",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "잠실푸르지오월드마크",
+   "buildYear": 2013,
+   "parcel": "11-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "광진트라팰리스",
+   "buildYear": 2006,
+   "parcel": "854",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로1가",
+   "name": "용산파크자이",
+   "buildYear": 2005,
+   "parcel": "50-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "문배동",
+   "name": "용산KCC웰츠타워",
+   "buildYear": 2015,
+   "parcel": "11-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "약수역더시티",
+   "buildYear": 2021,
+   "parcel": "857",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡우림필유아파트",
+   "buildYear": 2003,
+   "parcel": "1467",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "개포우성1",
+   "buildYear": 1983,
+   "parcel": "503",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "압구정동",
+   "name": "현대7차(73~77,82,85동)",
+   "buildYear": 1979,
+   "parcel": "456",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "마천동",
+   "name": "우방아파트",
+   "buildYear": 2002,
+   "parcel": "576",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "중동",
+   "name": "건영월드컵",
+   "buildYear": 2002,
+   "parcel": "393",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "흥인동",
+   "name": "청계천두산위브더제니스",
+   "buildYear": 2014,
+   "parcel": "13-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신수동",
+   "name": "마포경남아너스빌",
+   "buildYear": 2007,
+   "parcel": "456",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "이튼타워리버3차",
+   "buildYear": 2007,
+   "parcel": "855",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "자곡동",
+   "name": "강남브리즈힐(토지임대부아파트)",
+   "buildYear": 2014,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "순화동",
+   "name": "덕수궁롯데캐슬",
+   "buildYear": 2016,
+   "parcel": "217",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍제동",
+   "name": "홍제에스피엘",
+   "buildYear": 2023,
+   "parcel": "322-138",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "항동",
+   "name": "하버라인4단지",
+   "buildYear": 2019,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "신구로자이",
+   "buildYear": 2007,
+   "parcel": "501",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "name": "삼성쉐르빌",
+   "buildYear": 2003,
+   "parcel": "318-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "자곡동",
+   "name": "래미안포레",
+   "buildYear": 2014,
+   "parcel": "687",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로3가",
+   "name": "용산시티파크(1단지)",
+   "buildYear": 2007,
+   "parcel": "63-389",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "풍납동",
+   "name": "토성현대",
+   "buildYear": 1986,
+   "parcel": "251-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "서울대입구한양아이클래스",
+   "buildYear": 2018,
+   "parcel": "1568-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "상봉베스트원",
+   "buildYear": 2019,
+   "parcel": "101-19",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "신화",
+   "buildYear": 1997,
+   "parcel": "54-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡현대아파트",
+   "buildYear": 1999,
+   "parcel": "1171",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "현대동궁아파트",
+   "buildYear": 1991,
+   "parcel": "64-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "현대썬앤빌601",
+   "buildYear": 2015,
+   "parcel": "373-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신공덕동",
+   "name": "대우메트로디오빌",
+   "buildYear": 2005,
+   "parcel": "167",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "용답동",
+   "name": "청계SKVIEW",
+   "buildYear": 2025,
+   "parcel": "253",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "진관동",
+   "name": "은평뉴타운꿈에그린",
+   "buildYear": 2018,
+   "parcel": "66",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "LG선릉에클라트(B)",
+   "buildYear": 2004,
+   "parcel": "142-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "개봉동",
+   "name": "한양아이클래스구로",
+   "buildYear": 2018,
+   "parcel": "493",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "삼호2",
+   "buildYear": 1976,
+   "parcel": "758-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "상봉듀오트리스",
+   "buildYear": 2016,
+   "parcel": "501",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "대우한강베네시티",
+   "buildYear": 2007,
+   "parcel": "425-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "현대그린1",
+   "buildYear": 2006,
+   "parcel": "964",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "강남팰리스",
+   "buildYear": 2022,
+   "parcel": "123-12",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배아크로리버",
+   "buildYear": 2004,
+   "parcel": "752-36",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "잠실더샵루벤",
+   "buildYear": 2025,
+   "parcel": "171",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "대흥동",
+   "name": "마포그랑자이(2단지)",
+   "buildYear": 2020,
+   "parcel": "807",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "합정동",
+   "name": "마포한강2차푸르지오",
+   "buildYear": 2016,
+   "parcel": "473",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "입정동",
+   "name": "힐스테이트세운센트럴1단지",
+   "buildYear": 2023,
+   "parcel": "277",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "수송동",
+   "name": "로얄팰리스스위트",
+   "buildYear": 2005,
+   "parcel": "85",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "동소문동5가",
+   "name": "돈암동일하이빌",
+   "buildYear": 2006,
+   "parcel": "120",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "정릉동",
+   "name": "산장아파트가동,나동",
+   "buildYear": 1977,
+   "parcel": "780",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "충무로5가",
+   "name": "충무로엘크루메크로시티2차",
+   "buildYear": 2016,
+   "parcel": "36-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "중앙하이츠",
+   "buildYear": 1998,
+   "parcel": "71-17",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "묵동",
+   "name": "묵동자이(2단지)",
+   "buildYear": 2010,
+   "parcel": "170-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "남가좌동",
+   "name": "DMC파크뷰자이4단지",
+   "buildYear": 2015,
+   "parcel": "385",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "트라팰리스이스턴에비뉴",
+   "buildYear": 2009,
+   "parcel": "962-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초트라팰리스",
+   "buildYear": 2005,
+   "parcel": "1344-13",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "현대(6차)",
+   "buildYear": 1991,
+   "parcel": "55",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "더샵스타리버",
+   "buildYear": 2006,
+   "parcel": "11-8",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로2가",
+   "name": "벽산메가트리움",
+   "buildYear": 2005,
+   "parcel": "2-8",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "삼성청담아파트",
+   "buildYear": 1999,
+   "parcel": "42",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "한라비발디스튜디오193",
+   "buildYear": 2013,
+   "parcel": "1363-25",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "경남1",
+   "buildYear": 1984,
+   "parcel": "649",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "풍림아이원플러스",
+   "buildYear": 2004,
+   "parcel": "1338-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "용두동",
+   "name": "청계천대성스카이렉스2",
+   "buildYear": 2007,
+   "parcel": "255-66",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "신대방동",
+   "name": "해태보라매타워",
+   "buildYear": 1996,
+   "parcel": "708",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡청구아파트",
+   "buildYear": 1998,
+   "parcel": "1181",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "대상3",
+   "buildYear": 2000,
+   "parcel": "491",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "수색동",
+   "name": "DMC자이1단지",
+   "buildYear": 2009,
+   "parcel": "75",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "삼성쉐르빌",
+   "buildYear": 2001,
+   "parcel": "199-18",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "사당동",
+   "name": "이수자이",
+   "buildYear": 2010,
+   "parcel": "147-29",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한남동",
+   "name": "나인원한남",
+   "buildYear": 2019,
+   "parcel": "829",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "서희스타힐스",
+   "buildYear": 2013,
+   "parcel": "365-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "충무로5가",
+   "name": "충무로헤센스마트",
+   "buildYear": 2018,
+   "parcel": "90",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "신대방동",
+   "name": "신동아",
+   "buildYear": 1993,
+   "parcel": "360-17",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "용산동5가",
+   "name": "용산파크타워(24-1)",
+   "buildYear": 2009,
+   "parcel": "24-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "홍연",
+   "buildYear": 1981,
+   "parcel": "708-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "잠원현대훼밀리",
+   "buildYear": 1997,
+   "parcel": "59-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "유원아파트",
+   "buildYear": 1997,
+   "parcel": "287-9",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "문배동",
+   "name": "이안용산프리미어",
+   "buildYear": 2007,
+   "parcel": "3-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "진명비베레",
+   "buildYear": 2012,
+   "parcel": "395-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "방학동",
+   "name": "이에스에이아파트2",
+   "buildYear": 2003,
+   "parcel": "716-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "길음동",
+   "name": "길음현대",
+   "buildYear": 2000,
+   "parcel": "1277",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "잠실더샵스타파크",
+   "buildYear": 2008,
+   "parcel": "7-14",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "우면동",
+   "name": "우솔마을서초리슈빌S아파트",
+   "buildYear": 2014,
+   "parcel": "764",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "대우디오슈페리움2단지",
+   "buildYear": 2007,
+   "parcel": "856-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "브라운스톤관악",
+   "buildYear": 2005,
+   "parcel": "1721",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "방화동",
+   "name": "방화메이빌",
+   "buildYear": 2017,
+   "parcel": "902",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "창천동",
+   "name": "3RU-City",
+   "buildYear": 2013,
+   "parcel": "510-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "구의자이르네",
+   "buildYear": 2021,
+   "parcel": "671",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "이튼타워리버1차",
+   "buildYear": 2006,
+   "parcel": "510-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "진관동",
+   "name": "은평뉴타운 제각말 푸르지오(5-1단지)",
+   "buildYear": 2010,
+   "parcel": "154",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로2가",
+   "name": "용산푸르지오써밋(420)",
+   "buildYear": 2017,
+   "parcel": "420",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "회현동1가",
+   "name": "SK리더스뷰남산",
+   "buildYear": 2010,
+   "parcel": "206",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "회현동2가",
+   "name": "쌍용남산플래티넘",
+   "buildYear": 2010,
+   "parcel": "87",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "사당동",
+   "name": "삼호그린",
+   "buildYear": 1999,
+   "parcel": "1138",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "강변에스케이뷰",
+   "buildYear": 2017,
+   "parcel": "667",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "래미안프리미어팰리스",
+   "buildYear": 2017,
+   "parcel": "859",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "염창동",
+   "name": "아르체움등촌",
+   "buildYear": 2025,
+   "parcel": "275",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "대림역대성스카이렉스",
+   "buildYear": 2006,
+   "parcel": "107-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로1가",
+   "name": "대우월드마크용산",
+   "buildYear": 2007,
+   "parcel": "64",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "67디벨리움",
+   "buildYear": 2016,
+   "parcel": "670-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "청광플러스원큐브3차",
+   "buildYear": 2014,
+   "parcel": "415-16",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신공덕동",
+   "name": "대우월드마크마포",
+   "buildYear": 2011,
+   "parcel": "173",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡나루경남아파트",
+   "buildYear": 1991,
+   "parcel": "1577",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "종암동",
+   "name": "우림카이저팰리스",
+   "buildYear": 2008,
+   "parcel": "132",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "대원칸타빌",
+   "buildYear": 2001,
+   "parcel": "808-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "신도림동",
+   "name": "신도림3차푸르지오",
+   "buildYear": 2007,
+   "parcel": "435-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "방학동",
+   "name": "방학지음재힐스",
+   "buildYear": 2018,
+   "parcel": "717-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동1가",
+   "name": "아크로서울포레스트",
+   "buildYear": 2020,
+   "parcel": "685-700",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "합정동",
+   "name": "마포한강푸르지오",
+   "buildYear": 2015,
+   "parcel": "472",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "롯데캐슬리버파크시그니쳐",
+   "buildYear": 2023,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "오류동삼전솔하임",
+   "buildYear": 2020,
+   "parcel": "9-231",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "답십리동",
+   "name": "한일노벨리아",
+   "buildYear": 2016,
+   "parcel": "494-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "name": "성원상떼빌",
+   "buildYear": 1999,
+   "parcel": "1283",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡일성트루엘아파트",
+   "buildYear": 2013,
+   "parcel": "1535",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "동양엔파트",
+   "buildYear": 2010,
+   "parcel": "208-33",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로3가",
+   "name": "시티파크(2단지)",
+   "buildYear": 2007,
+   "parcel": "63-387",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "답십리동",
+   "name": "센시티16",
+   "buildYear": 2013,
+   "parcel": "488-18",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "암사동",
+   "name": "중앙하이츠",
+   "buildYear": 1998,
+   "parcel": "493-14",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담아이파크",
+   "buildYear": 1992,
+   "parcel": "130",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "여의도동",
+   "name": "대우트럼프월드II",
+   "buildYear": 2003,
+   "parcel": "48",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "주함해븐타워",
+   "buildYear": 2015,
+   "parcel": "115-61",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "신길동",
+   "name": "프리가",
+   "buildYear": 2013,
+   "parcel": "65-21",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "프라비다M",
+   "buildYear": 2014,
+   "parcel": "893-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "이좋은집",
+   "buildYear": 2005,
+   "parcel": "46-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "대방동",
+   "name": "신한토탈",
+   "buildYear": 1997,
+   "parcel": "41",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "영등포동4가",
+   "name": "영등포그랑그루",
+   "buildYear": 2012,
+   "parcel": "103",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "마곡동",
+   "name": "마곡경남아너스빌",
+   "buildYear": 2007,
+   "parcel": "1513",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "보문동4가",
+   "name": "보문하우스토리",
+   "buildYear": 2011,
+   "parcel": "116",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "연건동",
+   "name": "이화에수풀",
+   "buildYear": 2014,
+   "parcel": "195-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "순화동",
+   "name": "바비엥3",
+   "buildYear": 2006,
+   "parcel": "215",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "(1101-1)",
+   "buildYear": 2012,
+   "parcel": "1101-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초대우아이빌",
+   "buildYear": 2003,
+   "parcel": "1675-11",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "등촌동",
+   "name": "등촌퀸즈포디엄삼익",
+   "buildYear": 2020,
+   "parcel": "511-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "우성캐릭터199",
+   "buildYear": 1998,
+   "parcel": "467-24",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "인의동",
+   "name": "효성쥬얼리시티",
+   "buildYear": 2006,
+   "parcel": "48-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "썬앤빌",
+   "buildYear": 2014,
+   "parcel": "34-13",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "현대(60동)",
+   "buildYear": 1991,
+   "parcel": "161-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "래미안원펜타스",
+   "buildYear": 2024,
+   "parcel": "12",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "남현동",
+   "name": "예성2차그린캐슬",
+   "buildYear": 2004,
+   "parcel": "1134",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초쌍용플래티넘",
+   "buildYear": 2006,
+   "parcel": "1445-13",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "하월곡동",
+   "name": "아남",
+   "buildYear": 1996,
+   "parcel": "218",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "돈암동",
+   "name": "동소문현대",
+   "buildYear": 1994,
+   "parcel": "630",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "평창동",
+   "name": "롯데캐슬로잔",
+   "buildYear": 2009,
+   "parcel": "108",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "화양동",
+   "name": "아스하임(111-102)",
+   "buildYear": 2018,
+   "parcel": "111-102",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "관악위버폴리스",
+   "buildYear": 2010,
+   "parcel": "859-17",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "가산동",
+   "name": "비즈트위트바이올렛5차",
+   "buildYear": 2014,
+   "parcel": "140-36",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "강동한신휴플러스",
+   "buildYear": 2006,
+   "parcel": "414-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로2가",
+   "name": "래미안용산더센트럴",
+   "buildYear": 2017,
+   "parcel": "422",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "사당동",
+   "name": "반석블레스",
+   "buildYear": 2016,
+   "parcel": "1158",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초자이",
+   "buildYear": 2006,
+   "parcel": "1444-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "그랜드아이파크",
+   "buildYear": 2010,
+   "parcel": "1095",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "문배동",
+   "name": "리첸시아용산B",
+   "buildYear": 2010,
+   "parcel": "40-31",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "현대웰하임(201동)",
+   "buildYear": 2012,
+   "parcel": "343-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "대림우성2",
+   "buildYear": 1987,
+   "parcel": "120",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "도봉동",
+   "name": "현대성우",
+   "buildYear": 1998,
+   "parcel": "642",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "신대림자이1단지",
+   "buildYear": 2007,
+   "parcel": "1121",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "내수동",
+   "name": "경희궁파크팰리스",
+   "buildYear": 2003,
+   "parcel": "95",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "하월곡동",
+   "name": "동신주택",
+   "buildYear": 1985,
+   "parcel": "70-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍제동",
+   "name": "태영으뜸(데시앙)",
+   "buildYear": 1998,
+   "parcel": "373",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배3차e-편한세상",
+   "buildYear": 2006,
+   "parcel": "797-30",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "화양동",
+   "name": "브라운스톤",
+   "buildYear": 2006,
+   "parcel": "21-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "블루힐하우스",
+   "buildYear": 1999,
+   "parcel": "71-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "브라운스톤잠원",
+   "buildYear": 2003,
+   "parcel": "67-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "고덕동",
+   "name": "고덕풍경채어바니티",
+   "buildYear": 2024,
+   "parcel": null,
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍제동",
+   "name": "인왕",
+   "buildYear": 1968,
+   "parcel": "104-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "마에스트로캠퍼스타운",
+   "buildYear": 2012,
+   "parcel": "893-12",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "푸리마타운",
+   "buildYear": 2014,
+   "parcel": "1639-51",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "래미안청담로이뷰",
+   "buildYear": 1992,
+   "parcel": "134",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "마장동",
+   "name": "한영스테이",
+   "buildYear": 2025,
+   "parcel": "783-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "성내2차e-편한세상",
+   "buildYear": 2004,
+   "parcel": "137",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "urbanplace",
+   "buildYear": 2014,
+   "parcel": "1337-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "승윤노블리안",
+   "buildYear": 2020,
+   "parcel": "1289",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "논현동",
+   "name": "네오빌",
+   "buildYear": 2001,
+   "parcel": "55-12",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "내수동",
+   "name": "경희궁의아침4단지",
+   "buildYear": 2004,
+   "parcel": "73",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동1가",
+   "name": "갤러리아포레",
+   "buildYear": 2011,
+   "parcel": "685-696",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "군자동",
+   "name": "광진We’vePark",
+   "buildYear": 2008,
+   "parcel": "503",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "주주베에이",
+   "buildYear": 2014,
+   "parcel": "9-14",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "아크로리버",
+   "buildYear": 2004,
+   "parcel": "589-10",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "숭인동",
+   "name": "삼전솔하임2차",
+   "buildYear": 2012,
+   "parcel": "296-19",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "강동큐브",
+   "buildYear": 2013,
+   "parcel": "456-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "오금동",
+   "name": "올림픽파크센트레빌",
+   "buildYear": 2009,
+   "parcel": "615",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "개포자이르네",
+   "buildYear": 2022,
+   "parcel": "1283",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담스위트",
+   "buildYear": 2015,
+   "parcel": "34-13",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "영등포동3가",
+   "name": "포레스트힐시티",
+   "buildYear": 2014,
+   "parcel": "19-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "강서크라운팰리스",
+   "buildYear": 2019,
+   "parcel": "998-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "신대방동",
+   "name": "보라매우성",
+   "buildYear": 1995,
+   "parcel": "706",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "원효로1가",
+   "name": "리첸시아용산A",
+   "buildYear": 2010,
+   "parcel": "133-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신공덕동",
+   "name": "블레스하임",
+   "buildYear": 2019,
+   "parcel": "13-15",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "이튼타워리버2차",
+   "buildYear": 2006,
+   "parcel": "507-6",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "도봉금강아미움파크타운",
+   "buildYear": 2018,
+   "parcel": "711",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "신길동",
+   "name": "여의도리버뷰",
+   "buildYear": 2012,
+   "parcel": "4942",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "둔촌동",
+   "name": "청호뜨레피움퍼스트아파트",
+   "buildYear": 2016,
+   "parcel": "64",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "포스시티",
+   "buildYear": 2014,
+   "parcel": "51-31",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한남동",
+   "name": "현대하이페리온",
+   "buildYear": 2002,
+   "parcel": "805",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "합정동",
+   "name": "합정한강아파트",
+   "buildYear": 2017,
+   "parcel": "474",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "두산위브",
+   "buildYear": 2003,
+   "parcel": "76-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "동아코아아파트",
+   "buildYear": 1997,
+   "parcel": "563",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "동서울오네뜨",
+   "buildYear": 2009,
+   "parcel": "339-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "한신휴플러스",
+   "buildYear": 2006,
+   "parcel": "3000-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "효제동",
+   "name": "포레스트힐시티",
+   "buildYear": 2017,
+   "parcel": "65-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "시흥동",
+   "name": "SM엘루이",
+   "buildYear": 2012,
+   "parcel": "791-40",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "강동밀레니얼중흥S-클래스",
+   "buildYear": 2024,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "양지쉐르빌아파트(415-1)",
+   "buildYear": 2016,
+   "parcel": "415-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "하나세인스톤1차",
+   "buildYear": 2011,
+   "parcel": "110-8",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "도봉동",
+   "name": "한양수자인",
+   "buildYear": 2010,
+   "parcel": "657",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "증산동",
+   "name": "베로니스",
+   "buildYear": 2019,
+   "parcel": "257",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신수동",
+   "name": "경남아너스빌",
+   "buildYear": 2005,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "대현동",
+   "name": "예스에이피엠",
+   "buildYear": 2007,
+   "parcel": "145",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "일성스카이빌",
+   "buildYear": 2001,
+   "parcel": "914-3",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "구의현대하이엘",
+   "buildYear": 2005,
+   "parcel": "779-11",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "내발산동",
+   "name": "롯데1차",
+   "buildYear": 2002,
+   "parcel": "728",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "노량진동",
+   "name": "형인한강",
+   "buildYear": 2001,
+   "parcel": "331",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담신원아침도시마인",
+   "buildYear": 2013,
+   "parcel": "122-35",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "군자동",
+   "name": "광진동양파라곤1단지",
+   "buildYear": 2008,
+   "parcel": "360-20",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "성북동1가",
+   "name": "휴아름스튜디오",
+   "buildYear": 2015,
+   "parcel": "35-22",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "다성이즈빌(주상복합)",
+   "buildYear": 2015,
+   "parcel": "388-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "대우레이크월드",
+   "buildYear": 2002,
+   "parcel": "58-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "신당아르브",
+   "buildYear": 2014,
+   "parcel": "160-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "한영해시안아파트",
+   "buildYear": 2019,
+   "parcel": "167-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "서교동",
+   "name": "엠제이더퍼스트홍대",
+   "buildYear": 2018,
+   "parcel": "371-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "다청림(356)",
+   "buildYear": 2013,
+   "parcel": "356",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "행촌동",
+   "name": "대성아파트",
+   "buildYear": 1971,
+   "parcel": "41-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "당산동6가",
+   "name": "유탑유블레스",
+   "buildYear": 2012,
+   "parcel": "336-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "마천동",
+   "name": "마천동금호타운1",
+   "buildYear": 1998,
+   "parcel": "304",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "공덕동",
+   "name": "롯데캐슬프레지던트",
+   "buildYear": 2009,
+   "parcel": "467",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "숭인동",
+   "name": "종로유케이201",
+   "buildYear": 2013,
+   "parcel": "201-11",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "영등포동2가",
+   "name": "경동미르웰여의도",
+   "buildYear": 2017,
+   "parcel": "94-129",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "충신동",
+   "name": "CS타워",
+   "buildYear": 2011,
+   "parcel": "62-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "마포동",
+   "name": "비체힐리버뷰",
+   "buildYear": 2012,
+   "parcel": "449",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "황학동",
+   "name": "청계리버팰리스A",
+   "buildYear": 2019,
+   "parcel": "2033",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "진넥스빌2",
+   "buildYear": 2003,
+   "parcel": "706-24",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "화양동",
+   "name": "화양타워",
+   "buildYear": 1999,
+   "parcel": "110-37",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "대우디오슈페리움1단지",
+   "buildYear": 2007,
+   "parcel": "856-5",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초동대우디오빌프라임",
+   "buildYear": 2005,
+   "parcel": "1337-22",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "로제리움2차",
+   "buildYear": 2014,
+   "parcel": "97",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "삼도",
+   "buildYear": 1999,
+   "parcel": "913-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "내수동",
+   "name": "경희궁의아침2단지",
+   "buildYear": 2004,
+   "parcel": "71",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "서래아르드빌",
+   "buildYear": 2008,
+   "parcel": "88-4",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "여의도동",
+   "name": "광장(1,2동)",
+   "buildYear": 1978,
+   "parcel": "38-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "풍납동",
+   "name": "대아(제101상가동)",
+   "buildYear": 1998,
+   "parcel": "163",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "마천동",
+   "name": "삼익1",
+   "buildYear": 1996,
+   "parcel": "573",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "중계동",
+   "name": "한화꿈에그린TheFIRST",
+   "buildYear": 2014,
+   "parcel": "606",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "월계동",
+   "name": "성북맨션",
+   "buildYear": 1976,
+   "parcel": "383-40",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "대방동",
+   "name": "진성마블로스",
+   "buildYear": 2011,
+   "parcel": "394-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "내발산동",
+   "name": "수산오성",
+   "buildYear": 2002,
+   "parcel": "721-3",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "역촌동",
+   "name": "무궁화",
+   "buildYear": 1972,
+   "parcel": "62-16",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한남동",
+   "name": "한성1",
+   "buildYear": 1974,
+   "parcel": "29-4",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "하왕십리동",
+   "name": "왕십리지음재",
+   "buildYear": 2020,
+   "parcel": "966-19",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "다온아파트",
+   "buildYear": 2017,
+   "parcel": "256-28",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "이스턴오피스텔",
+   "buildYear": 2014,
+   "parcel": "735-15",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "응암동",
+   "name": "더위일",
+   "buildYear": 2017,
+   "parcel": "81-173",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "숭인동",
+   "name": "익성씨티하임",
+   "buildYear": 2013,
+   "parcel": "1392",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "연희궁",
+   "buildYear": 1972,
+   "parcel": "196-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "제창그로힐",
+   "buildYear": 2005,
+   "parcel": "1722",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "현대썬앤빌테헤란",
+   "buildYear": 2016,
+   "parcel": "894",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "내발산동",
+   "name": "우장산태승훼미리",
+   "buildYear": 2002,
+   "parcel": "671-28",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "동일하이빌",
+   "buildYear": 2006,
+   "parcel": "1542-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "을지로5가",
+   "name": "삼성파크빌",
+   "buildYear": 2006,
+   "parcel": "39-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "목동",
+   "name": "신동아파밀리에",
+   "buildYear": 2002,
+   "parcel": "772-7",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스301동302동303동",
+   "buildYear": 2024,
+   "parcel": "8-285",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "한 지번에 여러 단지가 있어 나눌 수 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "평창동",
+   "name": "엘리시아",
+   "buildYear": 2009,
+   "parcel": "66-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "신대방동",
+   "name": "삼성보라매옴니타워",
+   "buildYear": 1997,
+   "parcel": "395-62",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "디에이치퍼스티어아이파크",
+   "buildYear": 2023,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "온수동",
+   "name": "다청림시티",
+   "buildYear": 2015,
+   "parcel": "157",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "불광동",
+   "name": "효민아크로뷰",
+   "buildYear": 2021,
+   "parcel": "484-73",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "천왕역모아엘가트레뷰",
+   "buildYear": 2025,
+   "parcel": "362",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "스타파크아파트",
+   "buildYear": 2016,
+   "parcel": "456-8",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "name": "에비뉴잠실",
+   "buildYear": 2020,
+   "parcel": "47-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "금호베스트빌",
+   "buildYear": 2002,
+   "parcel": "58",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "더미켈란",
+   "buildYear": 2005,
+   "parcel": "1494-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "name": "청우",
+   "buildYear": 2009,
+   "parcel": "881-6",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "SM해그린12차",
+   "buildYear": 2006,
+   "parcel": "97-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "평대보민아파트",
+   "buildYear": 2003,
+   "parcel": "26-12",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "명일동",
+   "name": "우성102동",
+   "buildYear": 2004,
+   "parcel": "312-257",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "쌍문리버뷰",
+   "buildYear": 2019,
+   "parcel": "103-69",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로3가",
+   "name": "원효전자상가",
+   "buildYear": 1974,
+   "parcel": "16-20",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "신천동",
+   "name": "잠실시그마타워",
+   "buildYear": 1996,
+   "parcel": "7-19",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "세곡동",
+   "name": "강남신동아파밀리에2단지",
+   "buildYear": 2011,
+   "parcel": "511",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "이촌동",
+   "name": "로얄맨숀",
+   "buildYear": 1972,
+   "parcel": "301-10",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "당산동",
+   "name": "THESILK",
+   "buildYear": 2013,
+   "parcel": "121-132",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "조이너스도곡",
+   "buildYear": 2008,
+   "parcel": "950-19",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "송파센텀레이크",
+   "buildYear": 2024,
+   "parcel": "246",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "둔촌동",
+   "name": "암펠로스타워",
+   "buildYear": 2006,
+   "parcel": "556",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "예전이룸1차",
+   "buildYear": 2004,
+   "parcel": "242-6",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "혜성오피아파트",
+   "buildYear": 2018,
+   "parcel": "343-49",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "흥연",
+   "buildYear": 1981,
+   "parcel": "721-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "영등포동1가",
+   "name": "스테이72여의도",
+   "buildYear": 2013,
+   "parcel": "75-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "브라운스톤서초(1677-1)",
+   "buildYear": 2006,
+   "parcel": "1677-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "신내동",
+   "name": "광남",
+   "buildYear": 2000,
+   "parcel": "799",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신월동",
+   "name": "신목동비바힐스",
+   "buildYear": 2023,
+   "parcel": "981-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "익선동",
+   "name": "운현신화타워",
+   "buildYear": 1998,
+   "parcel": "30-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "강남태영데시앙루브",
+   "buildYear": 2005,
+   "parcel": "1303-35",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "해오름시티",
+   "buildYear": 2012,
+   "parcel": "9-40",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "코원",
+   "buildYear": 2014,
+   "parcel": "97-8",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "성내3차e-편한세상",
+   "buildYear": 2004,
+   "parcel": "600",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "묵동",
+   "name": "리치빌",
+   "buildYear": 2006,
+   "parcel": "177-12",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "보람(685-100)",
+   "buildYear": 2004,
+   "parcel": "685-100",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "나이스홈",
+   "buildYear": 2012,
+   "parcel": "6-18",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "가산동",
+   "name": "가산지웰에스테이트",
+   "buildYear": 2013,
+   "parcel": "140-9",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "봉천두솔",
+   "buildYear": 2003,
+   "parcel": "1526-16",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "태솔타운2차",
+   "buildYear": 2014,
+   "parcel": "367-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "웰빙",
+   "buildYear": 2007,
+   "parcel": "35-10",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(777-3)두암호은리버빌",
+   "buildYear": 2002,
+   "parcel": "777-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "도곡2차I'PARK",
+   "buildYear": 2006,
+   "parcel": "969",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "율전에버그린아파트",
+   "buildYear": 2005,
+   "parcel": "54-7",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "증산동",
+   "name": "인우",
+   "buildYear": 2003,
+   "parcel": "252",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "미래하임",
+   "buildYear": 2012,
+   "parcel": "6-17",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "예가크레시아",
+   "buildYear": 2012,
+   "parcel": "6-13",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "하이브",
+   "buildYear": 2006,
+   "parcel": "456-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "개봉동",
+   "name": "동도센트리움(70-12)",
+   "buildYear": 2002,
+   "parcel": "70-12",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "시흥동",
+   "name": "한빛무궁화101동",
+   "buildYear": 2004,
+   "parcel": "1016",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배서리풀힐스",
+   "buildYear": 2006,
+   "parcel": "915-16",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "아르누보팰리스",
+   "buildYear": 2007,
+   "parcel": "7-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "성지",
+   "buildYear": 1992,
+   "parcel": null,
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "UPPERHOUSE",
+   "buildYear": 2012,
+   "parcel": "12-1",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "청운동",
+   "name": "청운현대",
+   "buildYear": 2000,
+   "parcel": "56-45",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "개성하이뷰",
+   "buildYear": 2009,
+   "parcel": "7-11",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "태솔타워",
+   "buildYear": 2012,
+   "parcel": "364-9",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "염창동",
+   "name": "DH팰리스",
+   "buildYear": 2022,
+   "parcel": "263-7",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "잠실동",
+   "name": "파크인-수",
+   "buildYear": 2010,
+   "parcel": "250-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "방화동",
+   "name": "태청",
+   "buildYear": 2002,
+   "parcel": "319-9",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "현진에버빌2",
+   "buildYear": 2003,
+   "parcel": "503",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동2가",
+   "name": "우성2차",
+   "buildYear": 2006,
+   "parcel": "837",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "이촌동",
+   "name": "시범(중산1차)",
+   "buildYear": 1970,
+   "parcel": "211-2",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "파크힐",
+   "buildYear": 2005,
+   "parcel": "550-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "개봉동",
+   "name": "신영지웰에스테이트개봉역",
+   "buildYear": 2024,
+   "parcel": "171-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "리버센SKVIEW롯데캐슬",
+   "buildYear": 2025,
+   "parcel": null,
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "등촌동",
+   "name": "세심",
+   "buildYear": 2004,
+   "parcel": "526-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "역촌동",
+   "name": "청우참조은",
+   "buildYear": 2003,
+   "parcel": "43-55",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "창천동",
+   "name": "하이펠리스",
+   "buildYear": 2004,
+   "parcel": "470",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "묵정동",
+   "name": "충무",
+   "buildYear": 1982,
+   "parcel": "11-2",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "공감대(440-12)",
+   "buildYear": 2003,
+   "parcel": "440-12",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "증산동",
+   "name": "자산메르시안(164-31)",
+   "buildYear": 2004,
+   "parcel": "164-31",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "용문동",
+   "name": "삼성하이츠",
+   "buildYear": 2003,
+   "parcel": "38-76",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "아이펠리스",
+   "buildYear": 2004,
+   "parcel": "179-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "목화수목원아파트101동",
+   "buildYear": 2002,
+   "parcel": "108-40",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "SM드림빌",
+   "buildYear": 2002,
+   "parcel": "378-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한남동",
+   "name": "르가든더메인한남",
+   "buildYear": 2019,
+   "parcel": "386",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배CJ나인빌1차",
+   "buildYear": 2005,
+   "parcel": "889-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "르미에르장안타운5차",
+   "buildYear": 2005,
+   "parcel": "335-8",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "합정동",
+   "name": "일신건영휴먼빌아파트",
+   "buildYear": 2005,
+   "parcel": "470",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "삼우월드",
+   "buildYear": 2004,
+   "parcel": "384-7",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "용두동",
+   "name": "청재제일타운",
+   "buildYear": 2005,
+   "parcel": "785",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "강동와이시티",
+   "buildYear": 2014,
+   "parcel": "414-4",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "한아프라임102동",
+   "buildYear": 2004,
+   "parcel": "147-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "굿모닝기룡(369-0)",
+   "buildYear": 2005,
+   "parcel": "369",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "효창동",
+   "name": "울트라멤버스",
+   "buildYear": 2003,
+   "parcel": "5-127",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "창동",
+   "name": "금성파크A동",
+   "buildYear": 2003,
+   "parcel": "665-25",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "그린스테이트",
+   "buildYear": 2010,
+   "parcel": "311",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "참다움아파트",
+   "buildYear": 2012,
+   "parcel": "395-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "강남(488)",
+   "buildYear": 1972,
+   "parcel": "488",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "문배동",
+   "name": "프라임펠리스",
+   "buildYear": 2012,
+   "parcel": "24-8",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "시티(B동)",
+   "buildYear": 1992,
+   "parcel": "97-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "문정동",
+   "name": "동궁리치웰(69-3)",
+   "buildYear": 2004,
+   "parcel": "69-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "혜화동",
+   "name": "혜화훼미리",
+   "buildYear": 2004,
+   "parcel": "20-12",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "태솔캡슬",
+   "buildYear": 2012,
+   "parcel": "50-20",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "신당동",
+   "name": "한진해모로",
+   "buildYear": 2001,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "불광동",
+   "name": "대암아파트",
+   "buildYear": 1997,
+   "parcel": "230-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "성원하이츠A동",
+   "buildYear": 2004,
+   "parcel": "574",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "잠원시티아파트",
+   "buildYear": 2017,
+   "parcel": "71-8",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "평창동",
+   "name": "밀레니엄",
+   "buildYear": 2017,
+   "parcel": "179-5",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "삼성로얄3",
+   "buildYear": 2002,
+   "parcel": "109-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "새진6차",
+   "buildYear": 2005,
+   "parcel": "180-381",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "보라매스카이아파트(1739)",
+   "buildYear": 2016,
+   "parcel": "1739",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "롯데캐슬메디치",
+   "buildYear": 2010,
+   "parcel": "1656-4",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "한경빌(938-26)",
+   "buildYear": 2014,
+   "parcel": "938-26",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "응암동",
+   "name": "드림캐시아2",
+   "buildYear": 2011,
+   "parcel": "109-22",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초3차e편한세상",
+   "buildYear": 2005,
+   "parcel": "1467-37",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "한솔힐스빌",
+   "buildYear": 2000,
+   "parcel": "410-45",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "신수동",
+   "name": "(91-511)",
+   "buildYear": 2011,
+   "parcel": "91-511",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "에스엠이로빌",
+   "buildYear": 2004,
+   "parcel": "358-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "상도타워A동",
+   "buildYear": 2005,
+   "parcel": "283-75",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "더갤러리테라스",
+   "buildYear": 2016,
+   "parcel": "100-20",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "도곡월드메르디앙아파트",
+   "buildYear": 2023,
+   "parcel": "973",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "신림큐브",
+   "buildYear": 2015,
+   "parcel": "1421-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "에비뉴나인티",
+   "buildYear": 2020,
+   "parcel": "90-13",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "더샾오데움(101,102동)",
+   "buildYear": 2005,
+   "parcel": "1483-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "동아하이빌아파트101동",
+   "buildYear": 2002,
+   "parcel": "609-3",
+   "byName": "거래 건수가 맞지 않음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "백운",
+   "buildYear": 1998,
+   "parcel": "1135",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "아이리스",
+   "buildYear": 2003,
+   "parcel": "1021-9",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도1동",
+   "name": "현진베스트빌",
+   "buildYear": 2003,
+   "parcel": "501-3",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "화곡더리브스카이",
+   "buildYear": 2022,
+   "parcel": "1175",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "예전이룸2차",
+   "buildYear": 2004,
+   "parcel": "337-19",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동2가",
+   "name": "이화101동",
+   "buildYear": 2004,
+   "parcel": "320-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "하나세인스톤2차",
+   "buildYear": 2011,
+   "parcel": "97-4",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "TheHerren",
+   "buildYear": 2017,
+   "parcel": "812-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "연남동",
+   "name": "홍익하이빌",
+   "buildYear": 2004,
+   "parcel": "493-27",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "삼성타운",
+   "buildYear": 2008,
+   "parcel": "338-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "창동",
+   "name": "황지",
+   "buildYear": 2003,
+   "parcel": "661-89",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "궁동",
+   "name": "강남그린",
+   "buildYear": 2006,
+   "parcel": "178-13",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "문정동",
+   "name": "미소로",
+   "buildYear": 2004,
+   "parcel": "88-11",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "노블레스(383-8)",
+   "buildYear": 2004,
+   "parcel": "383-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일은 오피스텔로 분류",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "둔촌동",
+   "name": "광남아파트101동",
+   "buildYear": 2004,
+   "parcel": "518-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "동훈CDI",
+   "buildYear": 2010,
+   "parcel": "551-42",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스201동",
+   "buildYear": 2024,
+   "parcel": "8-230",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "세영아파트",
+   "buildYear": 2006,
+   "parcel": "576-11",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "비젼아파트102동",
+   "buildYear": 2005,
+   "parcel": "454-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "응암동",
+   "name": "미소세상",
+   "buildYear": 2017,
+   "parcel": "117-35",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "위례캐스빌",
+   "buildYear": 2003,
+   "parcel": "104-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "요진와이시티미니",
+   "buildYear": 2012,
+   "parcel": "727-9",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "궁동",
+   "name": "대명그린(아)",
+   "buildYear": 2013,
+   "parcel": "190-121",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "명남(200-16)",
+   "buildYear": 2003,
+   "parcel": "200-16",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "내발산동",
+   "name": "내츄럴2차",
+   "buildYear": 2004,
+   "parcel": "696-2",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "월드빌리지",
+   "buildYear": 1999,
+   "parcel": "838-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "홍익동",
+   "name": "주암해븐",
+   "buildYear": 2007,
+   "parcel": "366",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "신원에벤에셀",
+   "buildYear": 1995,
+   "parcel": "256",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "평창동",
+   "name": "노블레스빌",
+   "buildYear": 2002,
+   "parcel": "155-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "하왕십리동",
+   "name": "드림",
+   "buildYear": 2006,
+   "parcel": "890-115",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "신일라이프(B동)",
+   "buildYear": 2003,
+   "parcel": "277-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "신세계드림빌2",
+   "buildYear": 2003,
+   "parcel": "195-20",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신월동",
+   "name": "탑건위너빌",
+   "buildYear": 2002,
+   "parcel": "418-4",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "용산동2가",
+   "name": "용암한신",
+   "buildYear": 1982,
+   "parcel": "47-5",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "사당동",
+   "name": "공감지음포레뷰아파트",
+   "buildYear": 2022,
+   "parcel": "235-62",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "문정동",
+   "name": "자이파인빌(101동)",
+   "buildYear": 2006,
+   "parcel": "68-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "레베빌2",
+   "buildYear": 2004,
+   "parcel": "804-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "내수동",
+   "name": "세종로대우",
+   "buildYear": 1994,
+   "parcel": "167",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "화양동",
+   "name": "더메종건대",
+   "buildYear": 2022,
+   "parcel": "23-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일은 오피스텔로 분류",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "탑스빌아파트",
+   "buildYear": 2004,
+   "parcel": "504-7",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "함성월드빌3차301동",
+   "buildYear": 2005,
+   "parcel": "514",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "그랑빌",
+   "buildYear": 2001,
+   "parcel": "110-6",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "불광동",
+   "name": "정익제이원(4차)",
+   "buildYear": 2015,
+   "parcel": "484-56",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "경남레이크파크",
+   "buildYear": 1999,
+   "parcel": "32-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "명성",
+   "buildYear": 2018,
+   "parcel": "607-31",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스205동206동207동",
+   "buildYear": 2024,
+   "parcel": "8-1091",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "지석",
+   "buildYear": 2002,
+   "parcel": "926-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "남현동",
+   "name": "노블스톤",
+   "buildYear": 2004,
+   "parcel": "1072-50",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "이안강동",
+   "buildYear": 2006,
+   "parcel": "25-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "백영아파트",
+   "buildYear": 2004,
+   "parcel": "593-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "동원2",
+   "buildYear": 2002,
+   "parcel": "456-8",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "더샾오데움(103동)",
+   "buildYear": 2005,
+   "parcel": "1476-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "블루힐",
+   "buildYear": 2005,
+   "parcel": "392-57",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "브르넨삼성",
+   "buildYear": 2021,
+   "parcel": "90",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "명일동",
+   "name": "명일동다성이즈빌아파트",
+   "buildYear": 2010,
+   "parcel": "358",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "청우씨티아파트",
+   "buildYear": 2004,
+   "parcel": "569-20",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "양평동4가",
+   "name": "에이스리버티움",
+   "buildYear": 2006,
+   "parcel": "324",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "한솔브리즈",
+   "buildYear": 2002,
+   "parcel": "594",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "암사동",
+   "name": "내일쎄닛빌",
+   "buildYear": 2007,
+   "parcel": "466-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "프라임1",
+   "buildYear": 2003,
+   "parcel": "432-1632",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "월드빌라트(798-5)",
+   "buildYear": 1996,
+   "parcel": "798-5",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "삼성3차",
+   "buildYear": 2000,
+   "parcel": "1016-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "상진지오벨리A",
+   "buildYear": 2004,
+   "parcel": "1017-8",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "내발산동",
+   "name": "청솔102동",
+   "buildYear": 1997,
+   "parcel": "673-14",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "빌라도르",
+   "buildYear": 2001,
+   "parcel": "840-10",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍제동",
+   "name": "광산",
+   "buildYear": 1973,
+   "parcel": "157-68",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "리치힐101동(993-25)",
+   "buildYear": 2003,
+   "parcel": "993-25",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "래미안서초3차",
+   "buildYear": 2005,
+   "parcel": "1487-145",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "양재동",
+   "name": "비젼아파트101동",
+   "buildYear": 2003,
+   "parcel": "17-35",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "미아동",
+   "name": "헤리움",
+   "buildYear": 2024,
+   "parcel": "189-30",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신월동",
+   "name": "은성",
+   "buildYear": 2002,
+   "parcel": "110-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "신현",
+   "buildYear": 2003,
+   "parcel": "337-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "불광동",
+   "name": "제이타워",
+   "buildYear": 2013,
+   "parcel": "484-60",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "회현동1가",
+   "name": "평화",
+   "buildYear": 1976,
+   "parcel": "97-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "번동",
+   "name": "센트로힐",
+   "buildYear": 2015,
+   "parcel": "761",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "글로리안(B)",
+   "buildYear": 2002,
+   "parcel": "432-970",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "가산동",
+   "name": "백운한비치(나)",
+   "buildYear": 2003,
+   "parcel": "145-42",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "동빙고동",
+   "name": "현대플래티앙Ⅰ",
+   "buildYear": 2004,
+   "parcel": "1-67",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "리베르떼-빌(LibertVille)",
+   "buildYear": 2002,
+   "parcel": "37-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "명일동",
+   "name": "우성103동",
+   "buildYear": 2004,
+   "parcel": "312-165",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "한강이레",
+   "buildYear": 2003,
+   "parcel": "591-13",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "시흥동",
+   "name": "칠성(3)",
+   "buildYear": 2003,
+   "parcel": "977-11",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "라테라스청담",
+   "buildYear": 2018,
+   "parcel": "76-12",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "청원파크빌2",
+   "buildYear": 2004,
+   "parcel": "361-18",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "역촌동",
+   "name": "개성팰리스",
+   "buildYear": 2012,
+   "parcel": "234",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "신영동",
+   "name": "대아파크빌",
+   "buildYear": 1998,
+   "parcel": "254",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신월동",
+   "name": "은하아파트",
+   "buildYear": 1993,
+   "parcel": "140-23",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "신사동",
+   "name": "신사동씨티빌",
+   "buildYear": 2002,
+   "parcel": "523-4",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "사당동",
+   "name": "관악푸르지오102동",
+   "buildYear": 2004,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "생모리츠타운",
+   "buildYear": 2007,
+   "parcel": "1574-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "도봉동",
+   "name": "현대성우",
+   "buildYear": 1998,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "즈믄촌",
+   "buildYear": 2002,
+   "parcel": "334",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "베로니스2차",
+   "buildYear": 2004,
+   "parcel": "803-9",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "리치타운",
+   "buildYear": 2004,
+   "parcel": "1204-5",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "신사동",
+   "name": "RudenHouse",
+   "buildYear": 2007,
+   "parcel": "524-8",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "골드팰리스아파트",
+   "buildYear": 2007,
+   "parcel": "164-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "강오(A동)",
+   "buildYear": 2004,
+   "parcel": "307-76",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "욱현",
+   "buildYear": 2002,
+   "parcel": "90-18",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "면목동",
+   "name": "미래한건아파트",
+   "buildYear": 2005,
+   "parcel": "136-96",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "면목동",
+   "name": "포인트아파트에이동",
+   "buildYear": 2005,
+   "parcel": "142-64",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "행당동",
+   "name": "라체르보푸르지오써밋",
+   "buildYear": 2025,
+   "parcel": null,
+   "byName": "유효한 거래 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "네오빌",
+   "buildYear": 2004,
+   "parcel": "339-7",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "name": "동국화이트빌A동",
+   "buildYear": 2003,
+   "parcel": "879-18",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "에코빌리지",
+   "buildYear": 2009,
+   "parcel": "169-9",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "자양동",
+   "name": "유림",
+   "buildYear": 2004,
+   "parcel": "770-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "사당동",
+   "name": "남성골든빌A동B동",
+   "buildYear": 2003,
+   "parcel": "212-3",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "공항동",
+   "name": "송정제이빌101동",
+   "buildYear": 2003,
+   "parcel": "42-23",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "신구",
+   "buildYear": 1992,
+   "parcel": "980-48",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "미아동",
+   "name": "요진",
+   "buildYear": 2005,
+   "parcel": "152",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "삼보드림",
+   "buildYear": 2003,
+   "parcel": "107-4",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신월동",
+   "name": "삼종레이빌101동",
+   "buildYear": 2004,
+   "parcel": "519-12",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "노블카운티",
+   "buildYear": 2003,
+   "parcel": "794-24",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스101동",
+   "buildYear": 2024,
+   "parcel": "8-205",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "아키죤아파트1동",
+   "buildYear": 2002,
+   "parcel": "101-3",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "name": "서림올림피아드",
+   "buildYear": 2004,
+   "parcel": "126-12",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "양재동",
+   "name": "비젼(103)",
+   "buildYear": 2003,
+   "parcel": "16-21",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "한영(104)",
+   "buildYear": 2003,
+   "parcel": "274-77",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "상지리츠빌(1617-13)",
+   "buildYear": 2004,
+   "parcel": "1617-13",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "name": "문수해오름",
+   "buildYear": 2003,
+   "parcel": "1303",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "삼현팰리체",
+   "buildYear": 2011,
+   "parcel": "333-5",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "한국프라우드",
+   "buildYear": 2005,
+   "parcel": "74",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "은진빌라",
+   "buildYear": 1996,
+   "parcel": "749-35",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "흑석동",
+   "name": "중앙궁전빌라트",
+   "buildYear": 2000,
+   "parcel": "191-8",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "오금동",
+   "name": "아키스",
+   "buildYear": 2003,
+   "parcel": "80-14",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "호성그린아트빌",
+   "buildYear": 2003,
+   "parcel": "80-4",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "한솔애리즈601동",
+   "buildYear": 2005,
+   "parcel": "199-19",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초자연인아파트(101동)",
+   "buildYear": 2012,
+   "parcel": "1344-22",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "장미아파트A동",
+   "buildYear": 2000,
+   "parcel": "889-26",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "강림스위트빌(A동)",
+   "buildYear": 2003,
+   "parcel": "195-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "송주보르미타운",
+   "buildYear": 2004,
+   "parcel": "475-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(799-11)",
+   "buildYear": 1996,
+   "parcel": "799-11",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "대성하이빌(B동)",
+   "buildYear": 2004,
+   "parcel": "169-54",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "아펠바움",
+   "buildYear": 2008,
+   "parcel": "99-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "관악교수",
+   "buildYear": 2004,
+   "parcel": "1617-44",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "마장동",
+   "name": "마장동해맑은아파트",
+   "buildYear": 2004,
+   "parcel": "797-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "황제팰리체(And Pra space)",
+   "buildYear": 2013,
+   "parcel": "915-33",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "논현동",
+   "name": "논현아트빌",
+   "buildYear": 2003,
+   "parcel": "215-14",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "후암동",
+   "name": "행남그랜드",
+   "buildYear": 2004,
+   "parcel": "244-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "면목동",
+   "name": "포인트아파트비동",
+   "buildYear": 2005,
+   "parcel": "142-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "태솔타운",
+   "buildYear": 2011,
+   "parcel": "77-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "등촌동",
+   "name": "예지펠리스아파트",
+   "buildYear": 2009,
+   "parcel": "637-15",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담아르지움",
+   "buildYear": 2015,
+   "parcel": "32",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "로즈힐(1101-3)",
+   "buildYear": 2002,
+   "parcel": "1101-3",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "정우아파트",
+   "buildYear": 2003,
+   "parcel": "269-7",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "태경크레앙스(101동)",
+   "buildYear": 2004,
+   "parcel": "456-65",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "광장동",
+   "name": "현대리버빌",
+   "buildYear": 1997,
+   "parcel": "131-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초아파트",
+   "buildYear": 2004,
+   "parcel": "1357-25",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "상지리츠빌카일룸2차",
+   "buildYear": 2006,
+   "parcel": "128-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "상지리츠빌7차",
+   "buildYear": 2008,
+   "parcel": "840-12",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "구기동",
+   "name": "포시즌",
+   "buildYear": 2003,
+   "parcel": "95-15",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "신림더루나",
+   "buildYear": 2024,
+   "parcel": "1433-29",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "브리앙뜨3차",
+   "buildYear": 2003,
+   "parcel": "101-10",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "길명2차(455-4)",
+   "buildYear": 2005,
+   "parcel": "455-4",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "반포TS프리우스",
+   "buildYear": 2005,
+   "parcel": "71-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "역삼카이스아파트",
+   "buildYear": 2002,
+   "parcel": "836-35",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "도곡동",
+   "name": "PLUMHILLS",
+   "buildYear": 2003,
+   "parcel": "193-67",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "빌폴라리스",
+   "buildYear": 2003,
+   "parcel": "49-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "고척동",
+   "name": "진성",
+   "buildYear": 2002,
+   "parcel": "215-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "반포이안애1차",
+   "buildYear": 2003,
+   "parcel": "99-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "예장동",
+   "name": "예장동삼익",
+   "buildYear": 1999,
+   "parcel": "9",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "갈현동",
+   "name": "해오름",
+   "buildYear": 2004,
+   "parcel": "327-40",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "방학동",
+   "name": "신주아파트B",
+   "buildYear": 2003,
+   "parcel": "695-21",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "마천동",
+   "name": "한주리버뷰",
+   "buildYear": 2015,
+   "parcel": "22-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "신사동",
+   "name": "청림빌",
+   "buildYear": 2004,
+   "parcel": "555-11",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "성원하이츠(C동)",
+   "buildYear": 2006,
+   "parcel": "567",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "신부파스카(319-2)",
+   "buildYear": 2004,
+   "parcel": "319-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "연희베벌리힐즈",
+   "buildYear": 2006,
+   "parcel": "304",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "name": "지오프레저101동",
+   "buildYear": 2006,
+   "parcel": "958-16",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "네스코뮤즈빌(B)",
+   "buildYear": 2003,
+   "parcel": "971-7",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "온누리",
+   "buildYear": 2007,
+   "parcel": "1120",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "힐스나인빌리지",
+   "buildYear": 2012,
+   "parcel": "799-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "제이씨라디앙",
+   "buildYear": 2005,
+   "parcel": "1559-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담대우멤버스카운티7차",
+   "buildYear": 2004,
+   "parcel": "110-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "우영",
+   "buildYear": 2004,
+   "parcel": "1147",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "신길동",
+   "name": "시원트레벨",
+   "buildYear": 2004,
+   "parcel": "507",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "역삼동칼라",
+   "buildYear": 2002,
+   "parcel": "607-17",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "남현동",
+   "name": "플라워스위트101동102동",
+   "buildYear": 2004,
+   "parcel": "1086-7",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "합정동",
+   "name": "장미(466-0)",
+   "buildYear": 2000,
+   "parcel": "466",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로2가",
+   "name": "용산아이피아대주피오레",
+   "buildYear": 2007,
+   "parcel": "2-185",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "시흥동",
+   "name": "보르미아파트(948-9)",
+   "buildYear": 2008,
+   "parcel": "948-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담어퍼하우스",
+   "buildYear": 2019,
+   "parcel": "64-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "선영베스트",
+   "buildYear": 2003,
+   "parcel": "849-24",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "잠원동",
+   "name": "신사레전드",
+   "buildYear": 2012,
+   "parcel": "8-27",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "코스코수",
+   "buildYear": 2007,
+   "parcel": "1616-11",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "늘푸른",
+   "buildYear": 2008,
+   "parcel": "974-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "신화아트벨리1차",
+   "buildYear": 2005,
+   "parcel": "587-98",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "노블하우스(803-8)",
+   "buildYear": 2004,
+   "parcel": "803-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "서빙고동",
+   "name": "아페르한강",
+   "buildYear": 2024,
+   "parcel": "4-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "암사동",
+   "name": "신동아빌라트",
+   "buildYear": 1994,
+   "parcel": "450-10",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "이촌동",
+   "name": "퀸스리버빌",
+   "buildYear": 1999,
+   "parcel": "302-140",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "name": "뉴파크플러스",
+   "buildYear": 2006,
+   "parcel": "107-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "대조동",
+   "name": "정은노블스",
+   "buildYear": 2008,
+   "parcel": "197-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "후암동",
+   "name": "신후암",
+   "buildYear": 1971,
+   "parcel": "244-86",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "동선동5가",
+   "name": "트라움하임",
+   "buildYear": 2004,
+   "parcel": "69-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "세연파크뷰",
+   "buildYear": 2002,
+   "parcel": "929-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "연남동",
+   "name": "노블레스빌3",
+   "buildYear": 2003,
+   "parcel": "249-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "명남(23-45)",
+   "buildYear": 2002,
+   "parcel": "23-45",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "바흐하우스반포캐슬",
+   "buildYear": 2024,
+   "parcel": "756-4",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스202동203동204동",
+   "buildYear": 2024,
+   "parcel": "8-933",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "name": "상지리츠빌카일룸(1009-4)",
+   "buildYear": 2011,
+   "parcel": "1009-4",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "SM이로빌4차A동(455-5)",
+   "buildYear": 2004,
+   "parcel": "455-5",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "미도빌라B동",
+   "buildYear": 1995,
+   "parcel": "792-58",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "흑석동",
+   "name": "MARKHILLS",
+   "buildYear": 2009,
+   "parcel": "172-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "SM이로빌3차(358-18)",
+   "buildYear": 2004,
+   "parcel": "358-18",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "로얄",
+   "buildYear": 2004,
+   "parcel": "110-26",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "name": "태평양파크1",
+   "buildYear": 1996,
+   "parcel": "181",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "신림동",
+   "name": "월드",
+   "buildYear": 2001,
+   "parcel": "667-16",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "불광동",
+   "name": "LUMINO816",
+   "buildYear": 2024,
+   "parcel": "302-13",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "은하수수목원2차(101동)",
+   "buildYear": 2007,
+   "parcel": "108-35",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "연희동",
+   "name": "제니스APT",
+   "buildYear": 2016,
+   "parcel": "171-10",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "구의동",
+   "name": "삼성로얄",
+   "buildYear": 2000,
+   "parcel": "225-26",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "네스코뮤즈빌(A)",
+   "buildYear": 2003,
+   "parcel": "971-8",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "임탑-B",
+   "buildYear": 2009,
+   "parcel": "925-24",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "까치산(101동)",
+   "buildYear": 2003,
+   "parcel": "105-500",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "태원팰리스5차(432-1132)",
+   "buildYear": 2006,
+   "parcel": "432-1132",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "궁동",
+   "name": "대명하이빌102동",
+   "buildYear": 2009,
+   "parcel": "184-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "미든푸르지",
+   "buildYear": 2006,
+   "parcel": "189-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "반포루이캐슬",
+   "buildYear": 2006,
+   "parcel": "550",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "한솔e(B동)",
+   "buildYear": 2004,
+   "parcel": "19-3",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "제기동",
+   "name": "동성네스트빌2",
+   "buildYear": 2004,
+   "parcel": "274-21",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "name": "해동아파트B동(134-22)",
+   "buildYear": 2007,
+   "parcel": "134-22",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "장충동1가",
+   "name": "상지리츠빌장충동카일룸",
+   "buildYear": 2008,
+   "parcel": "104",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "미아동",
+   "name": "스카이빌(8-87)",
+   "buildYear": 2003,
+   "parcel": "8-87",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "레베빌(798-1)",
+   "buildYear": 2000,
+   "parcel": "798-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "대방동",
+   "name": "푸른숲",
+   "buildYear": 2008,
+   "parcel": "381-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "늘푸른",
+   "buildYear": 2009,
+   "parcel": "916-22",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초동에지앙",
+   "buildYear": 2006,
+   "parcel": "1679-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(717-21)경원주택2동",
+   "buildYear": 1999,
+   "parcel": "717-21",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "미아동",
+   "name": "북서울자이폴라리스(3단지)",
+   "buildYear": 2024,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(716-22)우진빌라C",
+   "buildYear": 2000,
+   "parcel": "716-22",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "서초로즈힐",
+   "buildYear": 2005,
+   "parcel": "1527-10",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "구산동",
+   "name": "구산",
+   "buildYear": 2005,
+   "parcel": "199-25",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "동재(B동)",
+   "buildYear": 2006,
+   "parcel": "241-8",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "개봉동",
+   "name": "수영힐(나동)",
+   "buildYear": 2005,
+   "parcel": "63-15",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "내수동",
+   "name": "킹스매너",
+   "buildYear": 2004,
+   "parcel": "110-15",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "돈암동",
+   "name": "삼성아지오아파트",
+   "buildYear": 2007,
+   "parcel": "552-9",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "신길동",
+   "name": "다울아파트102동",
+   "buildYear": 2006,
+   "parcel": "456-93",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 종로구",
+   "dong": "창신동",
+   "name": "MID그린(8동)",
+   "buildYear": 2002,
+   "parcel": "602-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "상지리츠빌카일룸3차",
+   "buildYear": 2009,
+   "parcel": "129-16",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "풍림아이원(101동)",
+   "buildYear": 2004,
+   "parcel": "1607-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(752-37)",
+   "buildYear": 2000,
+   "parcel": "752-37",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "엘에이치삼성도시형생활주택",
+   "buildYear": 2013,
+   "parcel": "109-21",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "엠엑스아뜨리에빌아파트",
+   "buildYear": 2009,
+   "parcel": "361-14",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "삼성동브라운스톤레전드",
+   "buildYear": 2009,
+   "parcel": "8-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "초롱타운",
+   "buildYear": 2007,
+   "parcel": "468",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "대영(68-6)",
+   "buildYear": 2002,
+   "parcel": "68-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "대길B",
+   "buildYear": 1996,
+   "parcel": "799-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "아크로파크",
+   "buildYear": 2004,
+   "parcel": "40-9",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "상봉동",
+   "name": "매원아파트",
+   "buildYear": 2003,
+   "parcel": "136-100",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "역삼동",
+   "name": "원에디션강남",
+   "buildYear": 2024,
+   "parcel": "653-4",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "동평늘푸른",
+   "buildYear": 2005,
+   "parcel": "265-281",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "장위동",
+   "name": "장위자이레디언트(3단지)",
+   "buildYear": 2025,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "가락동",
+   "name": "동성아파트(101동)",
+   "buildYear": 2006,
+   "parcel": "15",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "공덕동",
+   "name": "로즈빌B",
+   "buildYear": 2004,
+   "parcel": "111-416",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "리치힐(1052-5)",
+   "buildYear": 2009,
+   "parcel": "1052-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "힐탑아파트4차(894-5)",
+   "buildYear": 2005,
+   "parcel": "894-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "녹번동",
+   "name": "산수(86-20)",
+   "buildYear": 2004,
+   "parcel": "86-20",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "현대제이드",
+   "buildYear": 1999,
+   "parcel": "460-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "DK밸리뷰서초2차",
+   "buildYear": 2022,
+   "parcel": "1597-6",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "청담파라곤Ⅱ2단지",
+   "buildYear": 2010,
+   "parcel": "102-13",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "더샾오데움(104동)",
+   "buildYear": 2006,
+   "parcel": "1472-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "신성",
+   "buildYear": 2004,
+   "parcel": "423-15",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "다청림1동",
+   "buildYear": 2008,
+   "parcel": "687-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "윤탁아트리움",
+   "buildYear": 2003,
+   "parcel": "1026-18",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "홍은동",
+   "name": "북한산삼부르네상스102동103동104동",
+   "buildYear": 2024,
+   "parcel": "8-920",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "보람하이빌",
+   "buildYear": 2004,
+   "parcel": "100-519",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "우성(353-27)",
+   "buildYear": 2002,
+   "parcel": "353-27",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "역촌동",
+   "name": "월드",
+   "buildYear": 2003,
+   "parcel": "57-39",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "오류동",
+   "name": "목화수목원102동",
+   "buildYear": 2003,
+   "parcel": "108-42",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "청운",
+   "buildYear": 2003,
+   "parcel": "363",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "성원하이츠(B동)",
+   "buildYear": 2004,
+   "parcel": "574-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배대우멤버스카운티",
+   "buildYear": 2003,
+   "parcel": "809-22",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "name": "센트럴타워",
+   "buildYear": 2005,
+   "parcel": "581-2",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "송파동",
+   "name": "송파포트힐한샘인사이드",
+   "buildYear": 2023,
+   "parcel": "244",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "하월곡동",
+   "name": "창방트윈(B동)",
+   "buildYear": 2003,
+   "parcel": "90-2066",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "청담동",
+   "name": "상지리츠빌9차",
+   "buildYear": 2004,
+   "parcel": "116-10",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "성내동",
+   "name": "동남2",
+   "buildYear": 2002,
+   "parcel": "446-12",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "비젼아파트103동",
+   "buildYear": 2005,
+   "parcel": "454-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "청솔브레싱(A동)(400-1)",
+   "buildYear": 2004,
+   "parcel": "400-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "응암동",
+   "name": "자선메르시안101동(123-26)",
+   "buildYear": 2002,
+   "parcel": "123-26",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "번동",
+   "name": "현대꿈에그린",
+   "buildYear": 2001,
+   "parcel": "271-2",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "행당동",
+   "name": "(1-10)",
+   "buildYear": 2003,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "번동",
+   "name": "더조은홈",
+   "buildYear": 2010,
+   "parcel": "410-32",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "중동",
+   "name": "예원",
+   "buildYear": 2003,
+   "parcel": "58-39",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "충정로2가",
+   "name": "로얄패밀리아파트B동",
+   "buildYear": 2004,
+   "parcel": "69-60",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "면목동",
+   "name": "한건브리앙",
+   "buildYear": 2004,
+   "parcel": "88-52",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "증산동",
+   "name": "럭스빌(101동)",
+   "buildYear": 2004,
+   "parcel": "174-5",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "신내동",
+   "name": "조호그레이스2",
+   "buildYear": 2003,
+   "parcel": "492-26",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "거여동",
+   "name": "블레스",
+   "buildYear": 2005,
+   "parcel": "45-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "계명(350-34)",
+   "buildYear": 2000,
+   "parcel": "350-34",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 영등포구",
+   "dong": "대림동",
+   "name": "성락",
+   "buildYear": 1989,
+   "parcel": "687-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "구로동",
+   "name": "(797-22)",
+   "buildYear": 1995,
+   "parcel": "797-22",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동작구",
+   "dong": "상도동",
+   "name": "삼익",
+   "buildYear": 1997,
+   "parcel": "413",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "양재동",
+   "name": "위너스",
+   "buildYear": 2003,
+   "parcel": "15-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "구산동",
+   "name": "캐슬아파트(18-10)",
+   "buildYear": 2006,
+   "parcel": "18-10",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 금천구",
+   "dong": "독산동",
+   "name": "세진웰빙102",
+   "buildYear": 2004,
+   "parcel": "992-37",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "방배대우멤버스카운티201",
+   "buildYear": 2003,
+   "parcel": "809-26",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "이태원동",
+   "name": "ThePlusⅢ",
+   "buildYear": 2002,
+   "parcel": "124-13",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성동구",
+   "dong": "성수동1가",
+   "name": "서울숲아이파크리버포레2차",
+   "buildYear": 2025,
+   "parcel": "723",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "마이스터빌",
+   "buildYear": 2003,
+   "parcel": "407-7",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "구수동",
+   "name": "영풍",
+   "buildYear": 1997,
+   "parcel": "41-4",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "망원동",
+   "name": "한강1차대주피오레",
+   "buildYear": 2003,
+   "parcel": "500",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "새롬트윈스아파트(B동)",
+   "buildYear": 2003,
+   "parcel": "39-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "동빙고동",
+   "name": "라이온즈",
+   "buildYear": 1972,
+   "parcel": "310-17",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "세양아르비채101동",
+   "buildYear": 2006,
+   "parcel": "421-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "세양아르비채102동",
+   "buildYear": 2006,
+   "parcel": "425-1",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "삼성동",
+   "name": "삼성동라테라스",
+   "buildYear": 2013,
+   "parcel": "110-2",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "반포서래월드메르디앙스칼라아파트B동",
+   "buildYear": 2005,
+   "parcel": "550-27",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "name": "삼천리",
+   "buildYear": 1997,
+   "parcel": "997-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 용산구",
+   "dong": "한강로2가",
+   "name": "호반써밋A.DITION",
+   "buildYear": 2025,
+   "parcel": "429",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "대경벨로체",
+   "buildYear": 2007,
+   "parcel": "1484-7",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "중화동",
+   "name": "태솔",
+   "buildYear": 2006,
+   "parcel": "318-81",
+   "byName": "마지막 거래가 공식 자료에 없음",
+   "result": "앞 집계의 마지막 거래가 공식 파일에 없음",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "유엔팰리스(131-1)",
+   "buildYear": 2004,
+   "parcel": "131-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "칸타빌수유팰리스",
+   "buildYear": 2022,
+   "parcel": "741",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "논현동",
+   "name": "논현프라임아파트",
+   "buildYear": 2006,
+   "parcel": "196-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "삼백",
+   "buildYear": 1999,
+   "parcel": "915-16",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "근상프리즘",
+   "buildYear": 2007,
+   "parcel": "24-90",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "서초동",
+   "name": "새티스",
+   "buildYear": 2003,
+   "parcel": "1435-2",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "응암동",
+   "name": "청록",
+   "buildYear": 1998,
+   "parcel": "227-22",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 광진구",
+   "dong": "중곡동",
+   "name": "삼보글로벌101동",
+   "buildYear": 2003,
+   "parcel": "647-1",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "공릉동",
+   "name": "탑스빌아파트(101동)",
+   "buildYear": 2006,
+   "parcel": "690-10",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "창천동",
+   "name": "건우그린",
+   "buildYear": 2003,
+   "parcel": "359",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 도봉구",
+   "dong": "쌍문동",
+   "name": "대우파크빌",
+   "buildYear": 1999,
+   "parcel": "159",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "선경이노블",
+   "buildYear": 2009,
+   "parcel": "346-11",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "name": "은선파인빌",
+   "buildYear": 2004,
+   "parcel": "464-41",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "마천동",
+   "name": "뉴타운",
+   "buildYear": 2004,
+   "parcel": "197-9",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "서교동",
+   "name": "삼익플라주서교1",
+   "buildYear": 2007,
+   "parcel": "488",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "반포훼미리(103동)",
+   "buildYear": 2003,
+   "parcel": "702-1",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "망우동",
+   "name": "망우",
+   "buildYear": 2003,
+   "parcel": "184-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강북구",
+   "dong": "수유동",
+   "name": "다경하이빌",
+   "buildYear": 2008,
+   "parcel": "177-2",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 파일에 이 단지 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "문정동",
+   "name": "메트로IV",
+   "buildYear": 2003,
+   "parcel": "89-6",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "name": "포이현대빌라트",
+   "buildYear": 1997,
+   "parcel": "1165",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "방배동",
+   "name": "성지라빌레뜨B",
+   "buildYear": 2005,
+   "parcel": "845-14",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "천호동",
+   "name": "창대캐슬",
+   "buildYear": 2003,
+   "parcel": "166-106",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "역촌동",
+   "name": "부호(101동)",
+   "buildYear": 2004,
+   "parcel": "58-4",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "장위동",
+   "name": "장위자이레디언트(4단지)",
+   "buildYear": 2025,
+   "parcel": null,
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "홍해오크펠리스3차",
+   "buildYear": 2012,
+   "parcel": "582",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 서초구",
+   "dong": "반포동",
+   "name": "서초블랑빌",
+   "buildYear": 2003,
+   "parcel": "105-14",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "대흥동",
+   "name": "마포그랑자이(임대)",
+   "buildYear": 2020,
+   "parcel": null,
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "공식 지번을 정하지 못함",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 중구",
+   "dong": "신당동",
+   "name": "(432-2001)",
+   "buildYear": 2001,
+   "parcel": "432-2001",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 강동구",
+   "dong": "길동",
+   "name": "시가오똠",
+   "buildYear": 2004,
+   "parcel": "334-3",
+   "byName": "공식 자료에 같은 이름 없음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "답십리동",
+   "name": "그린힐스아파트",
+   "buildYear": 2025,
+   "parcel": "75-18",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "신사동",
+   "name": "우공101동",
+   "buildYear": 2004,
+   "parcel": "278-1",
+   "byName": "전세 평균이 맞지 않음",
+   "result": "전세 거래를 공식 파일에서 찾지 못함",
+   "latestMoved": true
+  },
+  {
+   "region": "서울특별시 강서구",
+   "dong": "화곡동",
+   "name": "삼익플로리아",
+   "buildYear": 2010,
+   "parcel": "900-39",
+   "byName": "유효한 거래 없음",
+   "result": "유효한 거래 없음",
+   "latestMoved": false
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "장안동",
+   "name": "SM해그린아파트",
+   "buildYear": 2006,
+   "parcel": "309-6",
+   "byName": "평균 매매가가 맞지 않음",
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false
+  }
+ ]
 }

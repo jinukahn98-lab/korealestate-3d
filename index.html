@@ -39,7 +39,6 @@
   </head>
 <body>
   <div id="map" aria-label="한국 부동산 3D 아파트 단지 지도"></div>
-  <div id="map-alert" class="map-alert glass hidden" role="alert"></div>
 
   <div class="map-vignette" aria-hidden="true"></div>
 
@@ -249,15 +248,28 @@
     </div>
   </aside>
 
-  <!-- ============== SELECTED APARTMENT ============== -->
-  <div id="picked-bar" class="picked-bar hidden" role="group" aria-label="선택 단지">
-    <button id="btn-return-picked" type="button" class="picked-return" aria-describedby="picked-note" aria-keyshortcuts="Alt+S" title="선택 단지로 돌아가기 (Alt+S)">
-      <span class="pb-mark" aria-hidden="true"></span>
-      <span class="pb-kind">선택 단지</span>
-      <span class="pb-name" id="picked-name"></span>
-      <span class="pb-go" aria-hidden="true">돌아가기</span>
-    </button>
-    <span id="picked-note" class="picked-note" role="status"></span>
+  <!-- ============== MAP DOCK: 지도 아래쪽 안내. 한 줄기로 쌓여 서로 겹치지 않는다 ============== -->
+  <div id="map-dock" class="map-dock">
+    <div id="map-alert" class="map-alert glass hidden" role="alert"></div>
+    <div id="map-loading" class="map-loading" role="status"></div>
+    <div id="picked-bar" class="picked-bar hidden" role="group" aria-label="선택 단지">
+      <button id="btn-return-picked" type="button" class="picked-return" aria-describedby="picked-note" aria-keyshortcuts="Alt+S" title="선택 단지로 돌아가기 (Alt+S)">
+        <span class="pb-mark" aria-hidden="true"></span>
+        <span class="pb-kind">선택 단지</span>
+        <span class="pb-name" id="picked-name"></span>
+        <span class="pb-go" aria-hidden="true">돌아가기</span>
+      </button>
+      <span id="picked-note" class="picked-note" role="status"></span>
+    </div>
+    <div id="map-legend" class="map-legend glass">
+      <div class="legend-title" id="legend-title">건물 높이 (m)</div>
+      <div id="legend-body" class="legend-body"></div>
+      <div class="legend-gtx" id="legend-gtx">
+        <span><i style="background:#22d3ee"></i>GTX-A</span>
+        <span><i style="background:#34d399"></i>GTX-B</span>
+        <span><i style="background:#e879f9"></i>GTX-C</span>
+      </div>
+    </div>
   </div>
 
   <!-- ============== RIGHT DETAIL DRAWER ============== -->
@@ -275,17 +287,6 @@
 
   <!-- ============== HOVER TOOLTIP ============== -->
   <div id="map-tooltip" class="map-tooltip glass" aria-hidden="true"></div>
-
-  <!-- ============== LEGEND ============== -->
-  <div id="map-legend" class="map-legend glass">
-    <div class="legend-title" id="legend-title">건물 높이 (m)</div>
-    <div id="legend-body" class="legend-body"></div>
-    <div class="legend-gtx" id="legend-gtx">
-      <span><i style="background:#22d3ee"></i>GTX-A</span>
-      <span><i style="background:#34d399"></i>GTX-B</span>
-      <span><i style="background:#e879f9"></i>GTX-C</span>
-    </div>
-  </div>
 
   <!-- ============== GLOBAL UNIFIED SEARCH OVERLAY ============== -->
   <div id="global-search-overlay" class="gs-overlay hidden" role="dialog" aria-modal="true" aria-label="통합 검색" aria-hidden="true">

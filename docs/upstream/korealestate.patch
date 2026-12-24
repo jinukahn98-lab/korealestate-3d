@@ -1,0 +1,263 @@
+diff --git a/cf-worker/migrations/0002_cheongyak_start_index.sql b/cf-worker/migrations/0002_cheongyak_start_index.sql
+new file mode 100644
+index 0000000..0ced92f
+--- /dev/null
++++ b/cf-worker/migrations/0002_cheongyak_start_index.sql
+@@ -0,0 +1,2 @@
++-- /api/cheongyak 이 한 번에 표 전체(약 2,440행)를 읽고 정렬하지 않게 한다.
++CREATE INDEX IF NOT EXISTS idx_cheongyak_start ON external_cheongyak(pblanc_start DESC, id DESC);
+diff --git a/cf-worker/schema.sql b/cf-worker/schema.sql
+index 3ac540d..096b7c5 100644
+--- a/cf-worker/schema.sql
++++ b/cf-worker/schema.sql
+@@ -87,6 +87,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS wiki_fts USING fts5(
+ -- Indexes
+ CREATE INDEX IF NOT EXISTS idx_monthly_region ON monthly_stats(region);
+ CREATE INDEX IF NOT EXISTS idx_cheongyak_region ON external_cheongyak(region);
++CREATE INDEX IF NOT EXISTS idx_cheongyak_start ON external_cheongyak(pblanc_start DESC, id DESC);
+ CREATE INDEX IF NOT EXISTS idx_devel_region ON external_development(region);
+ 
+ -- ── Manual overrides synced from Google Drive (cron, see src/lib/drive-sync.ts) ──
+diff --git a/cf-worker/src/index.ts b/cf-worker/src/index.ts
+index f588ae0..6976dfe 100644
+--- a/cf-worker/src/index.ts
++++ b/cf-worker/src/index.ts
+@@ -13,6 +13,7 @@ interface Env {
+   GOOGLE_SERVICE_ACCOUNT_KEY: string;
+   GOOGLE_DRIVE_FOLDER_ID: string;
+   GOOGLE_DRIVE_DATA_FOLDER_ID: string;
++  CF_VERSION_METADATA?: { id: string };
+ }
+ 
+ const app = new Hono<{ Bindings: Env }>();
+@@ -20,6 +21,25 @@ const app = new Hono<{ Bindings: Env }>();
+ // CORS for all routes
+ app.use('*', cors());
+ 
++// 공개 읽기 전용 목록만 15분 동안 다시 쓴다(Drive 동기화 주기와 같다). 열쇠에 배포 버전과 쿼리가 들어 있어
++// 새로 배포하면 저절로 버려지고, 오류 응답은 넣지 않는다.
++const CACHED = new Set(['/api/regions', '/api/cheongyak', '/api/development', '/api/evaluation/weights']);
++app.use('/api/*', async (c, next) => {
++  const url = new URL(c.req.url);
++  const store = (globalThis as { caches?: { default?: Cache } }).caches?.default;
++  if (c.req.method !== 'GET' || !store || !CACHED.has(url.pathname)) return next();
++  url.searchParams.sort();
++  url.searchParams.set('__v', c.env.CF_VERSION_METADATA?.id ?? 'dev');
++  const key = new Request(url.toString());
++  const hit = await store.match(key);
++  if (hit) return new Response(hit.body, hit);
++  await next();
++  if (c.res.status !== 200) return;
++  const copy = new Response(c.res.clone().body, c.res);
++  copy.headers.set('cache-control', 'public, max-age=900');
++  c.executionCtx.waitUntil(store.put(key, copy));
++});
++
+ // Global error handler — any uncaught exception becomes a JSON 500,
+ // never an HTML error page.
+ app.onError((error, c) => {
+diff --git a/cf-worker/src/routes/cheongyak.ts b/cf-worker/src/routes/cheongyak.ts
+index cb4ec74..d76b351 100644
+--- a/cf-worker/src/routes/cheongyak.ts
++++ b/cf-worker/src/routes/cheongyak.ts
+@@ -19,10 +19,11 @@ app.get('/', async (c) => {
+     `SELECT c.id, c.region, c.pblanc_name, c.total_supply, c.total_competition,
+             c.score_cutoff, c.supply_price, c.market_price, c.pblanc_start,
+             c.pblanc_end, s.total_score, s.grade
+-     FROM external_cheongyak c
++     FROM (SELECT * FROM external_cheongyak
++           ORDER BY pblanc_start DESC, id DESC
++           LIMIT ? OFFSET ?) c
+      LEFT JOIN scorer_results s ON s.region = c.region
+-     ORDER BY c.pblanc_start DESC
+-     LIMIT ? OFFSET ?`
++     ORDER BY c.pblanc_start DESC, c.id DESC`
+   )
+     .bind(clampedLimit, clampedOffset)
+     .all();
+diff --git a/cf-worker/wrangler.toml b/cf-worker/wrangler.toml
+index 0c4461a..381967e 100644
+--- a/cf-worker/wrangler.toml
++++ b/cf-worker/wrangler.toml
+@@ -12,6 +12,9 @@ database_id = "da263c69-3a8d-4b8f-ae4e-9b63a75650c4"
+ directory = "./public"
+ binding = "ASSETS"
+ 
++[version_metadata]
++binding = "CF_VERSION_METADATA"
++
+ [observability]
+ enabled = true
+ 
+diff --git a/collectors/development_news.py b/collectors/development_news.py
+index e3b0514..b7b9567 100644
+--- a/collectors/development_news.py
++++ b/collectors/development_news.py
+@@ -56,8 +56,16 @@ class DevelopmentCollector(BaseCollector):
+         now = datetime.now().strftime('%Y-%m-%d %H:%M')
+         inserted = 0
+         for row in data:
++            # 고정 목록을 돌릴 때마다 다시 넣으면 같은 사업이 여러 건으로 세진다. 있으면 고치고, 없을 때만 넣는다.
++            updated = self.conn.execute(f"""
++                UPDATE {self.TABLE_NAME}
++                SET project_type = ?, status = ?, expected_completion = ?, impact_score = ?, collected_at = ?
++                WHERE region = ? AND project_name = ?
++            """, (*row[2:], now, row[0], row[1])).rowcount
++            if updated:
++                continue
+             self.conn.execute(f"""
+-                INSERT OR IGNORE INTO {self.TABLE_NAME}
++                INSERT INTO {self.TABLE_NAME}
+                 (region, project_name, project_type, status, expected_completion, impact_score, collected_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+             """, (*row, now))
+@@ -70,7 +78,7 @@ class DevelopmentCollector(BaseCollector):
+         rows = self.conn.execute(f"""
+             SELECT project_type, status, impact_score
+             FROM {self.TABLE_NAME}
+-            WHERE region = ?
++            WHERE id IN (SELECT MAX(id) FROM {self.TABLE_NAME} WHERE region = ? GROUP BY project_name)
+         """, (region,)).fetchall()
+ 
+         if not rows:
+diff --git a/data/legal_dong_codes.py b/data/legal_dong_codes.py
+index 58ce4e0..7a27a86 100644
+--- a/data/legal_dong_codes.py
++++ b/data/legal_dong_codes.py
+@@ -60,9 +60,9 @@ LEGAL_DONG_DATA = """code,region_1depth,region_2depth,region_3depth
+ 27710,대구광역시,달성군,
+ 28110,인천광역시,중구,
+ 28140,인천광역시,동구,
+-28170,인천광역시,미추홀구,
+-28200,인천광역시,연수구,
+-28230,인천광역시,남동구,
++28177,인천광역시,미추홀구,
++28185,인천광역시,연수구,
++28200,인천광역시,남동구,
+ 28237,인천광역시,부평구,
+ 28245,인천광역시,계양구,
+ 28260,인천광역시,서구,
+@@ -105,23 +105,23 @@ LEGAL_DONG_DATA = """code,region_1depth,region_2depth,region_3depth
+ 41287,경기도,고양시,일산서구
+ 41290,경기도,과천시,
+ 41310,경기도,구리시,
+-41320,경기도,남양주시,
+-41350,경기도,오산시,
+-41360,경기도,시흥시,
+-41370,경기도,군포시,
+-41380,경기도,의왕시,
+-41390,경기도,하남시,
+-41410,경기도,용인시,처인구
+-41411,경기도,용인시,수지구
+-41413,경기도,용인시,기흥구
+-41430,경기도,파주시,
+-41450,경기도,이천시,
+-41460,경기도,안성시,
+-41480,경기도,화성시,
+-41500,경기도,광주시,
+-41550,경기도,양주시,
+-41570,경기도,포천시,
+-41610,경기도,여주시,
++41360,경기도,남양주시,
++41370,경기도,오산시,
++41390,경기도,시흥시,
++41410,경기도,군포시,
++41430,경기도,의왕시,
++41450,경기도,하남시,
++41461,경기도,용인시,처인구
++41465,경기도,용인시,수지구
++41463,경기도,용인시,기흥구
++41480,경기도,파주시,
++41500,경기도,이천시,
++41550,경기도,안성시,
++41590,경기도,화성시,
++41610,경기도,광주시,
++41630,경기도,양주시,
++41650,경기도,포천시,
++41670,경기도,여주시,
+ 41800,경기도,연천군,
+ 41820,경기도,가평군,
+ 41830,경기도,양평군,
+diff --git a/scripts/backfill_molit.py b/scripts/backfill_molit.py
+index 08aa84f..8462cce 100644
+--- a/scripts/backfill_molit.py
++++ b/scripts/backfill_molit.py
+@@ -39,13 +39,13 @@ REGIONS = {
+     '41190': '부천시', '41210': '광명시', '41220': '평택시',
+     '41271': '안산시 상록구', '41273': '안산시 단원구',
+     '41281': '고양시 덕양구', '41285': '고양시 일산동구', '41287': '고양시 일산서구',
+-    '41290': '과천시', '41310': '구리시', '41320': '남양주시',
+-    '41350': '오산시', '41360': '시흥시', '41370': '군포시', '41380': '의왕시', '41390': '하남시',
+-    '41410': '용인시 처인구', '41411': '용인시 수지구', '41413': '용인시 기흥구',
+-    '41430': '파주시', '41450': '이천시', '41460': '안성시', '41480': '화성시',
+-    '41500': '광주시', '41550': '양주시', '41570': '포천시', '41610': '여주시',
++    '41290': '과천시', '41310': '구리시', '41360': '남양주시',
++    '41370': '오산시', '41390': '시흥시', '41410': '군포시', '41430': '의왕시', '41450': '하남시',
++    '41461': '용인시 처인구', '41465': '용인시 수지구', '41463': '용인시 기흥구',
++    '41480': '파주시', '41500': '이천시', '41550': '안성시', '41590': '화성시',
++    '41610': '광주시', '41630': '양주시', '41650': '포천시', '41670': '여주시',
+     '26230': '부산진구', '26350': '해운대구', '26290': '남구', '26410': '금정구', '26500': '수영구',
+-    '28200': '연수구', '28245': '계양구', '28237': '부평구', '28260': '서구', '28140': '동구',
++    '28185': '연수구', '28245': '계양구', '28237': '부평구', '28260': '서구', '28140': '동구',
+     '27260': '수성구', '27230': '북구', '27200': '남구',
+     '30200': '유성구', '30170': '서구', '30140': '중구',
+     '29170': '북구', '29155': '남구', '29200': '광산구', '36110': '세종특별자치시',
+diff --git a/scripts/collect_all.py b/scripts/collect_all.py
+index f4454b4..ff3dcdd 100644
+--- a/scripts/collect_all.py
++++ b/scripts/collect_all.py
+@@ -23,7 +23,7 @@ TARGET_REGIONS = {
+     '11620': '서울특별시 관악구', '11500': '서울특별시 강서구', '11230': '서울특별시 동대문구',
+     '11590': '서울특별시 동작구', '11380': '서울특별시 은평구',
+     '41135': '경기도 성남시 분당구', '41117': '경기도 수원시 영통구',
+-    '41480': '경기도 화성시', '41273': '경기도 안산시 단원구',
++    '41590': '경기도 화성시', '41273': '경기도 안산시 단원구',
+     '26350': '부산광역시 해운대구', '26410': '부산광역시 금정구',
+     '27260': '대구광역시 수성구', '30200': '대전광역시 유성구',
+ }
+diff --git a/scripts/collect_all_korea.py b/scripts/collect_all_korea.py
+index 842d982..336a661 100644
+--- a/scripts/collect_all_korea.py
++++ b/scripts/collect_all_korea.py
+@@ -33,18 +33,18 @@ MAJOR = {
+     '41190': '부천시', '41210': '광명시', '41220': '평택시',
+     '41271': '안산시 상록구', '41273': '안산시 단원구',
+     '41281': '고양시 덕양구', '41285': '고양시 일산동구', '41287': '고양시 일산서구',
+-    '41290': '과천시', '41310': '구리시', '41320': '남양주시',
+-    '41350': '오산시', '41360': '시흥시', '41370': '군포시',
+-    '41380': '의왕시', '41390': '하남시', '41410': '용인시 처인구',
+-    '41411': '용인시 수지구', '41413': '용인시 기흥구',
+-    '41430': '파주시', '41450': '이천시', '41460': '안성시',
+-    '41480': '화성시', '41500': '광주시', '41550': '양주시',
+-    '41570': '포천시', '41610': '여주시',
++    '41290': '과천시', '41310': '구리시', '41360': '남양주시',
++    '41370': '오산시', '41390': '시흥시', '41410': '군포시',
++    '41430': '의왕시', '41450': '하남시', '41461': '용인시 처인구',
++    '41465': '용인시 수지구', '41463': '용인시 기흥구',
++    '41480': '파주시', '41500': '이천시', '41550': '안성시',
++    '41590': '화성시', '41610': '광주시', '41630': '양주시',
++    '41650': '포천시', '41670': '여주시',
+     # 부산
+     '26230': '부산진구', '26350': '해운대구', '26290': '남구',
+     '26410': '금정구', '26500': '수영구',
+     # 인천
+-    '28200': '연수구', '28245': '계양구', '28237': '부평구',
++    '28185': '연수구', '28245': '계양구', '28237': '부평구',
+     '28260': '서구', '28140': '동구',
+     # 대구
+     '27260': '수성구', '27230': '북구', '27200': '남구',
+diff --git a/scripts/daily_update.py b/scripts/daily_update.py
+index b8167bb..7a1f6ac 100644
+--- a/scripts/daily_update.py
++++ b/scripts/daily_update.py
+@@ -24,8 +24,8 @@ REGIONS = {
+     '11350':'노원구','11380':'은평구','11410':'서대문구','11440':'마포구','11470':'양천구',
+     '11500':'강서구','11530':'구로구','11545':'금천구','11560':'영등포구','11590':'동작구',
+     '11620':'관악구','11650':'서초구','11680':'강남구','11710':'송파구','11740':'강동구',
+-    '41135':'성남시 분당구','41117':'수원시 영통구','41480':'화성시','41273':'안산시 단원구',
+-    '41281':'고양시 덕양구','41411':'용인시 수지구','26350':'해운대구','27260':'수성구',
++    '41135':'성남시 분당구','41117':'수원시 영통구','41590':'화성시','41273':'안산시 단원구',
++    '41281':'고양시 덕양구','41465':'용인시 수지구','26350':'해운대구','27260':'수성구',
+     '30200':'유성구','36110':'세종특별자치시'
+ }
+ PREFIX = {'11':'서울특별시','41':'경기도','26':'부산광역시','27':'대구광역시',

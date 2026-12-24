@@ -1,4 +1,4 @@
-import { FACTOR_MAX, LIVE_API_BASE, SIMULATOR_FACTORS } from './constants';
+import { FACTOR_MAX, SIMULATOR_FACTORS } from './constants';
 import { isStale, todayKst } from './dates';
 import { CHECKS, fetchDataset, type DatasetOptions } from './dataset';
 import { DistrictIndex, fillMissingRegionKeys, findInvalidCoordinates } from './districts';
@@ -10,7 +10,6 @@ import type {
   EnrichedRegion,
   GradeKey,
   MetricKey,
-  MonthlyStat,
   RawFactor,
   RawRegion,
   RealAptComplex,
@@ -22,9 +21,8 @@ import type {
   WeightRow,
 } from './types';
 
-/** 첫 화면에 필요한 자료(묶음 스냅샷)와, 뒤에서 받은 실시간 자료가 같은 모양이다. */
+/** 첫 화면에 필요한 자료(묶음 저장본). */
 export interface CoreDataset {
-  sourceMode: 'live' | 'hybrid' | 'snapshot';
   fetchedAt: string;
   regions: EnrichedRegion[];
   development: DevelopmentProject[];
@@ -40,7 +38,6 @@ export interface CoreBundle {
   core: CoreDataset;
   geojson: GeoJSON.FeatureCollection;
   districts: DistrictIndex;
-  snapshot: SnapshotPayload;
 }
 
 /** 화면에 적는 기준일. 접속 시각이 아니라 데이터 자체의 마지막 날짜다 (YYYY-MM-DD, 없으면 ''). */
@@ -133,7 +130,11 @@ function deduplicateCheongyak(items: CheongyakItem[]): CheongyakItem[] {
   return [...byKey.values()].sort((a, b) => (b.pblanc_end || '').localeCompare(a.pblanc_end || ''));
 }
 
-/** 첫 화면용: 지도 경계와 묶음 스냅샷만 읽는다. 단지·동 리포트·실시간 자료는 화면이 뜬 뒤에 받는다. */
+/**
+ * 첫 화면용: 지도 경계와 묶음 저장본만 읽는다. 단지·동 리포트는 화면이 뜬 뒤에 받는다.
+ * 원본 서버의 API 는 부르지 않는다. 한 번 열 때마다 서버 DB 를 5천 행 넘게 읽어 하루 한도를 다 쓴 적이 있고(2026-12-25),
+ * 서버 자료도 저장본보다 새롭지 않다. 새로 받을 때는 저장본을 다시 만들어 배포한다.
+ */
 export async function loadCore(opts: DatasetOptions = {}): Promise<CoreBundle> {
   const [geojson, snapshot] = await Promise.all([
     fetchDataset<GeoJSON.FeatureCollection>('korea-sigungu.geojson', CHECKS.geojson, opts),
@@ -144,10 +145,9 @@ export async function loadCore(opts: DatasetOptions = {}): Promise<CoreBundle> {
     devRaw: snapshot.development || [],
     cykRaw: deduplicateCheongyak(snapshot.cheongyak || []),
     weightsRaw: snapshot.weights || [],
-    sourceMode: 'snapshot',
     fetchedAt: snapshot.fetchedAt,
   });
-  return { core, geojson, districts: new DistrictIndex(geojson), snapshot };
+  return { core, geojson, districts: new DistrictIndex(geojson) };
 }
 
 export async function loadReports(): Promise<Record<string, DistrictReport>> {
@@ -162,8 +162,9 @@ export async function loadApts(
   districts: DistrictIndex,
   opts: DatasetOptions = {}
 ): Promise<{ apts: RealAptComplex[]; tradeDate: string; trades: TradeCoverage }> {
-  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official'] }>('sudogwon-apts.json', CHECKS.apts, opts);
+  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official']; reasons?: string[]; identity?: Record<string, number> }>('sudogwon-apts.json', CHECKS.apts, opts);
   await nextTask();
+  const identity = payload.identity ?? {};
   const apts = payload.rows.map(
     (row, idx): RealAptComplex => ({
       id: `${idx}:${String(row[0] ?? '')}`,
@@ -179,6 +180,9 @@ export async function loadApts(
       avgPrice: Number(row[9]) || 0,
       tradeCount: Number(row[10]) || 0,
       fresh: row[14] === 1,
+      latestMoved: row[14] === 2,
+      keptWhy: payload.reasons?.[Number(row[15] ?? -1)] ?? '',
+      mixedCount: Math.max(0, -(identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0)),
       jeonse: positive(row[11]),
       jeonseRate: positive(row[12]),
       households: positive(row[13]),
@@ -188,7 +192,8 @@ export async function loadApts(
   await nextTask();
   fillMissingRegionKeys(geojson, new Set(apts.map((a) => a.region)));
   const invalid = await findInvalidCoordinates(apts, districts, nextTask);
-  for (const a of apts) a.coordUsable = !invalid.has(a.id);
+  // 어느 단지인지 주소로 정해지지 않은 줄은 추정 점도 찍지 않는다. 목록과 검색으로는 열린다.
+  for (const a of apts) a.coordUsable = !invalid.has(a.id) && identity[`${a.region}|${a.dong}|${a.name}`] === undefined;
   const through: TradeCoverage['through'] = {}, official: TradeCoverage['official'] = {};
   for (const a of apts) if (a.latestDate > (through[a.region] ?? '')) through[a.region] = a.latestDate;
   for (const [region, c] of Object.entries(payload.coverage ?? {})) {
@@ -200,37 +205,6 @@ export async function loadApts(
   return { apts, tradeDate: latestDay((old.length ? old : Object.keys(through)).map((r) => through[r])), trades: { through, official } };
 }
 
-/** 실시간 자료. 화면을 막지 않고 뒤에서 받으며, 하나도 못 받으면 null (스냅샷 유지). */
-export async function loadLive(geojson: GeoJSON.FeatureCollection, snapshot: SnapshotPayload): Promise<CoreDataset | null> {
-  // 줄어들거나 형식이 다른 응답은 버리고 저장본을 쓴다. 일부만 온 자료를 전부인 것처럼 보이지 않는다.
-  const get = async <T>(path: string, valid: (row: T) => boolean, atLeast = 1): Promise<T[] | null> => {
-    try {
-      const res = await fetch(`${LIVE_API_BASE}${path}`, { signal: AbortSignal.timeout(10_000) });
-      if (!res.ok) return null;
-      const json = (await res.json()) as { results?: T[] };
-      return Array.isArray(json.results) && json.results.length >= atLeast && json.results.every((r) => r && valid(r)) ? json.results : null;
-    } catch {
-      return null;
-    }
-  };
-  const [regions, dev, cyk, weights] = await Promise.all([
-    get<RawRegion>('/api/regions', (r) => typeof r.region === 'string', snapshot.regions.length),
-    get<DevelopmentProject>('/api/development', (d) => Boolean(d.region && d.project_name), snapshot.development?.length),
-    get<CheongyakItem>('/api/cheongyak?limit=1000', (c) => typeof c.pblanc_name === 'string'),
-    get<WeightRow>('/api/evaluation/weights', () => true),
-  ]);
-  const hits = [regions, dev, cyk, weights].filter(Boolean).length;
-  if (!hits) return null;
-  return buildCore(geojson, snapshot, {
-    regionsRaw: regions ?? snapshot.regions,
-    devRaw: dev ?? snapshot.development ?? [],
-    cykRaw: deduplicateCheongyak(cyk ?? snapshot.cheongyak ?? []),
-    weightsRaw: weights ?? snapshot.weights ?? [],
-    sourceMode: hits === 4 ? 'live' : 'hybrid',
-    fetchedAt: hits === 4 ? new Date().toISOString() : snapshot.fetchedAt,
-  });
-}
-
 function buildCore(
   geojson: GeoJSON.FeatureCollection,
   snapshot: SnapshotPayload,
@@ -239,11 +213,10 @@ function buildCore(
     devRaw: DevelopmentProject[];
     cykRaw: CheongyakItem[];
     weightsRaw: WeightRow[];
-    sourceMode: CoreDataset['sourceMode'];
     fetchedAt: string;
   }
 ): CoreDataset {
-  const { regionsRaw, devRaw, cykRaw, weightsRaw, sourceMode, fetchedAt } = raw;
+  const { regionsRaw, devRaw, cykRaw, weightsRaw, fetchedAt } = raw;
   const monthlyMap: Record<string, RegionMonthlyBundle> = snapshot.monthly || {};
 
   // Build centroid + code lookup from GeoJSON features
@@ -345,7 +318,6 @@ function buildCore(
   rankRegions(enriched);
 
   return {
-    sourceMode,
     fetchedAt,
     regions: enriched,
     development: devRaw,
@@ -356,28 +328,6 @@ function buildCore(
     scoreDate: latestDay(enriched.map((r) => r.scoredAt)),
     cheongyakEnd: latestDay(cykRaw.map((c) => c.pblanc_end || '')),
   };
-}
-
-export async function fetchLiveRegionDetail(
-  regionName: string
-): Promise<{ monthly: MonthlyStat[]; development: DevelopmentProject[]; cheongyak: CheongyakItem[] } | null> {
-  try {
-    const res = await fetch(`${LIVE_API_BASE}/api/regions/${encodeURIComponent(regionName)}`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const monthly: MonthlyStat[] = Array.isArray(data.monthly_stats)
-      ? [...data.monthly_stats].sort((a, b) =>
-          String(a.year_month).localeCompare(String(b.year_month))
-        )
-      : [];
-    return {
-      monthly,
-      development: (Array.isArray(data.development) ? data.development : []),
-      cheongyak: deduplicateCheongyak(Array.isArray(data.cheongyak) ? data.cheongyak : []),
-    };
-  } catch {
-    return null;
-  }
 }
 
 export function applyWeightSimulation(

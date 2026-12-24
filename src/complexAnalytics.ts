@@ -64,7 +64,8 @@ export function analyzeComplexBenchmark(
   districtReport: DistrictReport | undefined,
   analysis: NearbyAnalysis | null
 ): ComplexBenchmark {
-  const sameRegion = allApts.filter((a) => a.region === target.region);
+  // 여러 단지가 합쳐진 줄은 한 단지의 값이 아니므로 비교에 넣지 않는다
+  const sameRegion = allApts.filter((a) => a.region === target.region && !a.mixedCount);
   const sameDong = sameRegion.filter((a) => a.dong === target.dong);
 
   const targetPrice = refPriceOf(target);

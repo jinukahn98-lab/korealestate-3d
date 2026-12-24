@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
+import { audit, SIZES } from './layout.mjs';
 
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -101,7 +102,7 @@ const withoutPoints = (() => {
   return sized('apt-addresses.json', d);
 })();
 
-async function open({ before = null, mobile = false, live = 'real', raw = false, points = false } = {}) {
+async function open({ before = null, mobile = false, raw = false, points = false } = {}) {
   const browser = await launch();
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
@@ -123,11 +124,9 @@ async function open({ before = null, mobile = false, live = 'real', raw = false,
     if (page.rv.mode === 'one' && /front_/.test(r.request().url())) return r.abort('failed');
     return r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': page.rv.mode === 'cors' ? 'https://other.example' : '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#3b7a57"/></svg>' });
   });
-  if (typeof live === 'function') await page.route(/workers\.dev\/api\//, (r) => {
-    const path = new URL(r.request().url()).pathname, results = live(path);
-    return results ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: Array.isArray(results) ? { results } : results }) : r.fulfill({ status: 404 });
-  });
-  if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
+  // 원본 서버의 API 는 한 번에 DB 를 5천 행 넘게 읽는다. 시험은 절대 부르지 않고, 앱이 부르면 실패로 본다.
+  page.serverCalls = [];
+  await page.route(/kr-realestate\.joark-stock\.workers\.dev/, (r) => { page.serverCalls.push(r.request().url()); return r.abort(); });
   if (!points) await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints }));
   if (before) await before(page);
   if (raw) return page;
@@ -167,7 +166,22 @@ const picked = (page) => page.evaluate(() => {
     pins: pins.length, label: pins[0]?.innerText ?? '', at: ll ? [ll.lat, ll.lng] : null, off: mid ? Math.hypot(mid[0] - want[0], mid[1] - want[1]) : null,
     outline: m.getSource('picked-outline')?.serialize().data.features?.length ?? 0, top: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button')?.id, size: [b.width, b.height, b.left, b.right, b.top, b.bottom], cam: [m.getCenter().lng, m.getCenter().lat, m.getZoom(), m.getBearing(), m.getPitch()].map((v) => +v.toFixed(5)) };
 });
-const still = (page) => page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 15000 }).then(() => page.waitForTimeout(400));
+// 카메라가 멎은 뒤에도 지도 조각은 잠깐 더 온다. 조각까지 다 온 뒤를 '멎었다'고 본다.
+const still = (page) => page.waitForFunction(() => !window.__map.isMoving() && window.__map.areTilesLoaded(), null, { timeout: 20000 }).then(() => page.waitForTimeout(400));
+/** 창 크기·목록·상세 창의 모든 조합에서 아래쪽 안내가 겹치거나 가려지지 않는지 */
+async function auditAll(page, sizes, label) {
+  const out = [];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const panel of [true, false]) for (const peek of [false, true]) {
+      await page.evaluate(([panel, peek]) => { if (document.getElementById('left-panel').classList.contains('collapsed') === panel) document.getElementById('btn-panel-toggle').click(); if (document.body.classList.contains('drawer-peek') !== peek) document.getElementById('btn-drawer-peek').click(); }, [panel, peek]);
+      await page.waitForTimeout(60); const r = await audit(page);
+      if (r.bad.length || r.hits !== 15) out.push([width, height, panel, peek, r.hits, ...r.bad.slice(0, 3)].join(' '));
+    }
+  }
+  ok(!out.length, `${label}: ${out.length}가지에서 겹침`, out);
+}
+const noMotion = (page) => page.addStyleTag({ content: '*{transition:none!important}' });
 const goAway = async (page) => { await page.evaluate(() => window.__map.jumpTo({ center: [126.65, 37.62], zoom: 11.2, bearing: 135, pitch: 20 })); await still(page); };
 const rvState = (page, want, timeout = 15000) => page.waitForFunction((w) => document.getElementById('kakao-roadview-stage')?.dataset.state === w, want, { timeout });
 const rv = (page) => page.evaluate(() => {
@@ -225,19 +239,17 @@ async function expectHidden(page) {
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
 const SNAPSHOT = JSON.parse(readFileSync(new URL('../../public/data/snapshot.json', import.meta.url), 'utf8'));
-/** 원본이 오늘 다시 계산하고 중복도 고친 경우. 강동구는 값이 빠져 있다. */
-const refreshed = (path) => path !== '/api/regions' ? null : SNAPSHOT.regions.map((r) => {
-  const factors = JSON.parse(r.factors);
-  if (factors['개발호재'].value === '8건') factors['개발호재'].value = '1건';
-  const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
-  return { ...r, factors: JSON.stringify(factors), scored_at: now };
-});
-/** 월간 시세의 마지막 달을 지난달로 바꾸고 지역 코드도 고쳐진 저장본 */
-const freshMonths = (page) => {
-  const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(0); const month = d.toISOString().slice(0, 7);
-  const snap = structuredClone(SNAPSHOT); snap.miscoded = {}; delete snap.survey; for (const r of snap.regions) snap.monthly[r.region] ??= structuredClone(snap.monthly['경기도 파주시']); for (const m of Object.values(snap.monthly)) if (m.latest) m.latest.year_month = month;
+/** 원본이 오늘 다시 계산하고 중복도 고친 저장본. months 면 월간 시세의 마지막 달도 지난달로 바꾸고 지역 코드도 고친다 */
+const refreshed = (months) => (page) => {
+  const snap = structuredClone(SNAPSHOT), now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  for (const r of snap.regions) { const f = JSON.parse(r.factors); if (f['개발호재'].value === '8건') f['개발호재'].value = '1건'; Object.assign(r, { factors: JSON.stringify(f), scored_at: now }); }
+  if (months) {
+    const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(0); const month = d.toISOString().slice(0, 7);
+    snap.miscoded = {}; delete snap.survey; for (const r of snap.regions) snap.monthly[r.region] ??= structuredClone(snap.monthly['경기도 파주시']); for (const m of Object.values(snap.monthly)) if (m.latest) m.latest.year_month = month;
+  }
   return page.route('**/data/snapshot.json', (r) => r.fulfill({ contentType: 'application/json', body: sized('snapshot.json', snap) }));
 };
+const visibleBox = (page, sel) => page.evaluate((q) => getComputedStyle(document.querySelector(q)).visibility !== 'hidden', sel);
 const visible = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, sel);
 const regionTab = (page, sel) => page.evaluate((q) => { document.querySelector('.tab-item[data-tab="ranking"]').click(); if (q) document.querySelector(q).click(); return document.getElementById('region-list').innerText; }, sel);
 const OPINION = /강력매수|매수|매도|관망|저평가|고평가|강력추천|신뢰구간|신뢰도 (높음|보통|낮음)/;
@@ -269,25 +281,26 @@ const tests = {
     await page.waitForFunction(() => !document.body.classList.contains('score-hold'), null, { timeout: 15000 });
     const list = await regionTab(page, '#metric-bar [data-metric="score"]'); ok(/^1\n/.test(list) && /강력매수/.test(list) && await visible(page, '#grade-chips') && await visible(page, '.tab-item[data-tab="sim"]'), '의견이 돌아오지 않음', list.slice(0, 200));
     ok((await page.evaluate(() => document.getElementById('score-note').innerText)) === '', '안내가 남음');
-  }, { opt: { live: refreshed, before: freshMonths } }),
+  }, { opt: { before: refreshed(true) } }),
   '지역 점수: 점수만 새로 계산되고 월간 시세가 오래되면 계속 숨김': Object.assign(async (page) => {
     await page.waitForFunction(() => /계산/.test(document.getElementById('source-pill').title) && !/2026-06-23/.test(document.getElementById('source-pill').title), null, { timeout: 15000 });
     const list = await regionTab(page); ok(!OPINION.test(list) && await page.evaluate(() => document.body.classList.contains('score-hold') && !document.querySelector('#region-list .r-rank')), '의견·순위가 보임', list.slice(0, 200));
-  }, { opt: { live: refreshed } }),
-  '지역 자료: 다른 지역 거래였던 곳은 비우고 이유를, 서버 값이 와도 덮어쓰지 않음': Object.assign(async (page) => {
+  }, { opt: { before: refreshed(false) } }),
+  '지역 자료: 다른 지역 거래였던 곳은 비우고 이유를 적음': Object.assign(async (page) => {
     await page.waitForFunction(() => /계산/.test(document.getElementById('source-pill').title) && !/2026-06-23/.test(document.getElementById('source-pill').title), null, { timeout: 15000 });
     const open = async (name) => { await regionTab(page); await page.evaluate((n) => document.querySelector(`.region-row[data-region="${n}"]`).click(), name); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n, name); await page.waitForTimeout(500); return page.evaluate(() => { document.getElementById('score-history').open = true; return document.getElementById('drawer-content').innerText; }); };
     const a = await open('경기도 화성시');
-    ok(/월간 실거래 자료가 없습니다/.test(a) && /경기도 파주시 거래로 계산/.test(a) && /평균 매매 \(월 미상\)\s*—/.test(a) && !/99\.99/.test(a), '화성시', a.slice(0, 700));
+    ok(/월간 실거래 자료가 없습니다/.test(a) && /경기도 파주시 거래로 계산/.test(a) && /평균 매매 \(월 미상\)\s*—/.test(a), '화성시', a.slice(0, 700));
     ok(/한국부동산원 통계\s*2026-11/.test(a) && /6\.67억/.test(a) && /아파트 매매 \(2026-10\)\s*1,090건/.test(a) && /직접 비교하거나 잇지 않습니다/.test(a), '화성시 통계', a.slice(0, 900));
     await shot(page, 'r9-hwaseong');
     const b = await open('경기도 파주시'); ok(/4\.18억/.test(b) && /248건/.test(b) && /일부만 수집/.test(b) && /경기도 의왕시 거래로 계산/.test(b), '파주시', b.slice(0, 700)); await shot(page, 'r9-paju');
     const c = await open('인천광역시 서구'); ok(/공표되지 않|이어지는 값이 없/.test(c), '인천 서구', c.slice(0, 900));
-  }, { opt: { live: (path) => refreshed(path) ?? (path.startsWith('/api/regions/') ? { monthly_stats: [{ year_month: '2026-12', avg_price: 99.99, trade_count: 9 }], development: [], cheongyak: [] } : null) } }),
+  }, { opt: { before: refreshed(false) } }),
   '단지 거래: 출처와 기준일을 단지마다, 바꾸지 않은 곳과 멈춘 곳을 구분': async (page) => {
     const note = async (...a) => { await pick(page, ...a); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n, a[0], { timeout: 20000 }); return page.evaluate(() => document.querySelector('.complex-hero').innerText); };
-    const a = await note('은마', '대치동', '강남구'); ok(/최근 실거래 \(2026-12-08\)/.test(a) && /28\.10억/.test(a) && /203건/.test(a) && /서울시 부동산 실거래가/.test(a) && /2026-12-24 신고분, 취소 제외/.test(a), '갱신한 단지', a); await shot(page, 'r9-eunma');
-    const b = await note('성원대치2단지아파트', '개포동', '강남구'); ok(/2026-06-27/.test(b) && /맞지 않아 새 값으로 바꾸지 않았습니다/.test(b), '유지한 단지', b);
+    const a = await note('은마', '대치동', '강남구'); ok(/최근 실거래 \(2026-12-08\)/.test(a) && /28\.10억/.test(a) && /202건/.test(a) && /서울시 부동산 실거래가/.test(a) && /2026-12-24 신고분, 취소 제외/.test(a), '갱신한 단지', a); await shot(page, 'r9-eunma');
+    const b = await note('성원대치2단지아파트', '개포동', '강남구'); ok(/2026-06-27/.test(b) && /맞지 않아 새 값으로 바꾸지 않았습니다 \(.+\)/.test(b), '유지한 단지와 이유', b);
+    const l = await note('갤러리아팰리스', '잠실동', '송파구'); ok(/2026-12-04/.test(l) && /30\.00억/.test(l) && /최근 실거래만/.test(l) && /거래 수는 앞서 모은 집계 그대로입니다 \(.+\)/.test(l), '최근 거래만 옮긴 단지', l); await shot(page, 'r10-latest-only');
     const c = await note('광교중흥에스클래스', '원천동', '영통구'); ok(/수집이 멈춰 그 뒤 거래는 없습니다/.test(c) && /2024년 ~ 2026-07-\d\d/.test(c), '멈춘 지역', c);
     const pill = await page.evaluate(() => [document.getElementById('source-pill').innerText, document.getElementById('source-pill').title]); ok(/2026-07-23/.test(pill[0]) && /서울 2026-12-23까지/.test(pill[1]), '전체 기준일', pill);
   },
@@ -638,10 +651,56 @@ const tests = {
     });
     ok(r.hidden === 0 && r.shown === 78, '기둥 수', r); ok(r.n.set === 0 && r.n.ids.length && r.n.ids.every((k) => k <= 2), '전체를 다시 보냄', r); ok(Math.abs(r.grow - 1.15) < 0.01, '굵기', r);
   },
-  '실시간 서버가 멈춰도 먼저 뜨고 기준일 경고 유지': async (page) => {
+  '같은 이름 여러 단지: 카드·검색·상세에서 합산이라고 밝히고 비교하지 않음': async (page) => {
+    for (const [name, dong, gu, n, count] of [['다성이즈빌', '길동', '강동구', 6, 28], ['남광아파트', '화곡동', '강서구', 2, 36]]) {
+      await pick(page, name, dong, gu); await page.waitForFunction((v) => document.getElementById('d-title').innerText === v, name); await settle(page, '한 곳으로 표시하지 않습니다');
+      const d = await page.evaluate(() => ({ card: document.querySelector('.complex-card.selected')?.innerText, hero: document.querySelector('.complex-hero').innerText, eye: document.getElementById('d-eyebrow').innerText, bench: document.getElementById('complex-benchmark-host').innerText, rows: document.querySelectorAll('.peer-row, .bench-box').length }));
+      ok(d.card.includes(`같은 이름 ${n}곳 합산`) && d.card.includes(`${count}건`), '카드', d.card); ok(d.eye.includes(`${count}건 (같은 이름 ${n}곳 합산)`), '제목 줄', d.eye);
+      ok(d.hero.includes(`단지가 ${n}곳`) && /한 단지의 시세가 아닙니다/.test(d.hero) && d.hero.includes(`${n}곳 합산 평균`) && d.hero.includes(`${n}곳 중 가장 최근 거래`) && d.hero.includes(`${n}곳 합산 거래량`) && !/단지 평균\(|준공/.test(d.hero), '상세', d.hero);
+      ok(!d.rows && /비교하지 않습니다/.test(d.bench), '비교표가 있음', d.bench); await expectHidden(page); if (n === 6) await shot(page, 'r10-mixed');
+    }
+    await page.keyboard.press('Meta+k'); await page.fill('#gs-input', '다성이즈빌'); await page.waitForFunction(() => /같은 이름 6곳 합산/.test(document.getElementById('gs-body').innerText), null, { timeout: 8000 });
+  },
+  '주소록에 없는 단지: 추정 점을 찍지 않고 지도를 옮기지 않음': async (page) => {
+    const cam = () => page.evaluate(() => { const m = window.__map; return [m.getCenter().lng, m.getCenter().lat, m.getZoom()].map((v) => +v.toFixed(5)); });
+    await still(page); const a = await cam();
+    await pick(page, '더클래시', '아현동', '마포구'); await settle(page, '찾지 못해'); await still(page);
+    ok(JSON.stringify(await cam()) === JSON.stringify(a), '지도가 움직임', [a, await cam()]); await expectHidden(page);
+    ok(/165건/.test(await page.evaluate(() => document.querySelector('.complex-hero').innerText)), '거래 값');
+    const n = await page.evaluate(async () => { const d = await window.__map.getSource('sudogwon-apts').getData(); const all = d.features ?? []; return { all: all.length, bad: all.filter((f) => ['더클래시|아현동', '다성이즈빌|길동', '남광아파트|화곡동'].includes(`${f.properties.name}|${f.properties.dong}`)).length }; });
+    ok(n.all > 12000 && n.bad === 0, '추정 점이 남음', n);
+  },
+  '아래쪽 안내 배치: 창 크기 18가지 × 목록 × 상세 창에서 겹침 없음': async (page) => {
+    await noMotion(page);
+    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '항목만 더한 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
+      await page.setViewportSize({ width: 1360, height: 860 }); await pick(page, name, dong, gu); await settle(page, word); await still(page);
+      await auditAll(page, SIZES, `${name} 단지 지도`);
+      await page.evaluate(() => window.__map.jumpTo({ center: [127.0, 37.55], zoom: 9.2 })); await page.waitForTimeout(500); await auditAll(page, SIZES, `${name} 지역 지도`);
+    }
+    await page.evaluate(() => { document.getElementById('map-alert').classList.remove('hidden'); document.getElementById('map-alert').textContent = '지도 일부를 불러오지 못했습니다. 다시 시도'; });
+    await auditAll(page, SIZES, '지도 알림이 함께 뜬 때');
+    // 키보드 초점 표시와 눌림
+    await page.setViewportSize({ width: 1360, height: 860 }); await pick(page, '은마', '대치동', '강남구'); await settle(page); await page.evaluate(() => { document.getElementById('map-alert').classList.add('hidden'); window.__map.jumpTo({ center: [127.0, 37.55], zoom: 9.2 }); });
+    await page.waitForTimeout(500); await page.locator('#btn-return-picked').focus(); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+    const f = await page.evaluate(() => { const e = document.activeElement, c = getComputedStyle(e); return { id: e.id, w: c.outlineWidth, s: c.outlineStyle }; }); ok(f.id === 'btn-return-picked' && f.s === 'solid' && f.w === '3px', '초점 표시', f);
+    await shot(page, 'r10-dock-region'); const b = await page.locator('#btn-return-picked').boundingBox();
+    await page.mouse.click(b.x + b.width * 0.9, b.y + b.height * 0.5); await still(page); const k = await picked(page); ok(k.off < 12 && near(k.at, EUNMA), '오른쪽 끝을 눌러 돌아오기', k);
+  },
+  '지도가 늦을 때만 받는 중이라고 알리고 실패라 하지 않음': async (page) => {
+    const seen = () => page.evaluate(() => ({ text: document.getElementById('map-loading').innerText, shown: document.getElementById('map-loading').getClientRects().length > 0, alert: !document.getElementById('map-alert').classList.contains('hidden') }));
+    await still(page); await page.evaluate(() => { window.__said = 0; new MutationObserver(() => { if (document.getElementById('map-loading').textContent) { window.__said++; window.__saidAt = performance.now(); } }).observe(document.getElementById('map-loading'), { childList: true }); });
+    let hold = 0; await page.route(/tiles\.openfreemap\.org\/planet\/.*\.pbf/, async (r) => { if (hold) await new Promise((d) => setTimeout(d, hold)); return r.continue().catch(() => {}); });
+    // 이미 받은 자리로 되돌아가면 바로 뜨므로 알리지 않는다
+    await page.evaluate(() => window.__map.panBy([300, 0], { duration: 0 })); await still(page); await page.waitForFunction(() => !document.getElementById('map-loading').textContent); await page.evaluate(() => { window.__said = 0; window.__map.panBy([-300, 0], { duration: 0 }); });
+    const quick = await page.evaluate(async () => { const t = performance.now(); while (!window.__map.areTilesLoaded()) await new Promise((d) => setTimeout(d, 20)); return performance.now() - t; }); await page.waitForTimeout(1900); ok(quick < 1400 && await page.evaluate(() => window.__said) === 0, '빨리 왔는데 알림', quick);
+    hold = 4000; await page.evaluate(() => { window.__jumped = performance.now(); window.__map.jumpTo({ center: [127.38, 36.35], zoom: 14 }); });
+    await page.waitForFunction(() => document.getElementById('map-loading').innerText.includes('더 받는 중'), null, { timeout: 5000 }); let s = await seen(); ok(s.shown && !s.alert, '받는 중', s); const wait = await page.evaluate(() => window.__saidAt - window.__jumped); ok(wait >= 1400, '너무 일찍 알림', wait); await shot(page, 'r10-loading');
+    hold = 0; await page.waitForFunction(() => !document.getElementById('map-loading').textContent, null, { timeout: 25000 }); s = await seen(); ok(!s.shown && !s.alert, '다 온 뒤', s);
+  },
+  '원본 서버 없이 저장본만으로 뜨고 받은 날과 기준일을 밝힘': async (page) => {
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 });
     const r = await page.evaluate(() => ({ pill: document.getElementById('source-pill').innerText, title: document.getElementById('source-pill').title, stale: document.getElementById('source-pill').classList.contains('snapshot'), chart: performance.getEntriesByType('resource').some((e) => /charts-/.test(e.name)) }));
-    ok(r.pill.includes('2026-07-23') && r.stale && r.title.includes('저장된 자료'), '기준일·출처', r); ok(!r.chart, '차트를 미리 받음');
+    ok(r.pill.includes('2026-07-23') && r.stale && /2026-12-23에 받아 둔 저장본/.test(r.title) && /점수: 2026-06-23/.test(r.title), '기준일·출처', r); ok(!r.chart, '차트를 미리 받음');
     await page.waitForFunction(() => window.__map?.getLayer('sigungu-fill'), null, { timeout: 60000 });
     await page.evaluate(() => document.querySelector('#panel-tabs [data-tab="ranking"]').click()); await page.locator('.region-row').first().evaluate((e) => e.click());
     await page.waitForFunction(() => performance.getEntriesByType('resource').some((e) => /charts-/.test(e.name)), null, { timeout: 20000 });
@@ -654,7 +713,7 @@ const tests = {
     await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 });
   },
 };
-tests['실시간 서버가 멈춰도 먼저 뜨고 기준일 경고 유지'].opt = { raw: true, live: 'hang' };
+tests['원본 서버 없이 저장본만으로 뜨고 받은 날과 기준일을 밝힘'].opt = { raw: true };
 for (const n of ['단지 자료 실패 → 다시 시도', '첫 자료가 두 번 끊겨도 스스로 뜸', '첫 자료를 끝내 못 받으면 이유와 다시 시도', '프로그램 파일이 끊기면 두 번 새로고침 뒤 안내', '배경 지도가 끊기면 다시 받고, 안 되면 안내', '지도 타일이 끊기면 그 타일만 다시 받고, 안 되면 안내']) tests[n].opt = { raw: true };
 const dev = (page) => page.evaluate(async () => {
   const m = window.__map, src = m.getSource('development-focus'), fs = src ? (await src.getData()).features : [];
@@ -709,6 +768,14 @@ Object.assign(tests, {
   },
 });
 const mobileTests = {
+  '모바일 아래쪽 안내 배치: 세로·가로, 목록과 상세 창 모두 겹침 없음': async (page) => {
+    await noMotion(page); const sizes = SIZES.filter(([w]) => w <= 844);
+    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '항목만 더한 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
+      await page.setViewportSize({ width: 375, height: 812 }); await pick(page, name, dong, gu); await settle(page, word); await auditAll(page, sizes, name);
+    }
+    await page.setViewportSize({ width: 375, height: 812 }); await page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); }); await page.waitForTimeout(100); await shot(page, 'r10-m-panel');
+    ok(!(await visibleBox(page, '#detail-drawer')), '목록과 상세 창이 함께 보임'); await page.setViewportSize({ width: 667, height: 375 }); await page.evaluate(() => { document.getElementById('btn-panel-close')?.click(); }); await page.waitForTimeout(100); await shot(page, 'r10-m-landscape');
+  },
   '모바일 호재: 설명과 지도': async (page) => {
     await devTab(page); await pickDev(page, 'gtx-c', '경기도 수원시'); const s = await dev(page);
     const v = await page.evaluate(() => { const m = window.__map, p = m.project([127.0, 37.266]), d = document.getElementById('detail-drawer').getBoundingClientRect(); return { y: p.y, x: p.x, top: d.top, panel: document.getElementById('left-panel').classList.contains('collapsed'), wide: document.documentElement.scrollWidth, chip: document.querySelector('#drawer-content .dev-chip').getBoundingClientRect().height, dark: document.getElementById('btn-darklight').getBoundingClientRect().bottom, presets: [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '반포·압구정').getBoundingClientRect().top }; });
@@ -756,7 +823,7 @@ async function worker() {
   for (let job; (job = jobs.shift()); ) {
     const [name, fn, opt] = job; const t0 = Date.now(); let page;
     try {
-      page = await open(opt); await fn(page); ok(!page.errors.length, '페이지 오류', page.errors);
+      page = await open(opt); await fn(page); ok(!page.errors.length, '페이지 오류', page.errors); ok(!page.serverCalls.length, '원본 서버를 부름', page.serverCalls);
       console.log(`통과 ${name} (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
     } catch (e) { failed++; console.log(`실패 ${name}: ${e.message.split('\n')[0]}`); if (page) await shot(page, `fail-${failed}`); }
     await page?.context().browser().close();

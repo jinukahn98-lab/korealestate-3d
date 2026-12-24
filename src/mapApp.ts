@@ -69,6 +69,7 @@ export interface MapCallbacks {
   /** 확정 위치 둘레 3D 건물의 근거. 선택이 바뀌면 null */
   onBuildingBasis: (basis: BuildingBasis | null) => void;
   onZoomChange: (zoom: number, isComplexView: boolean) => void;
+  onMapLoading?: (on: boolean) => void;
   onBasemapState?: (state: 'retrying' | 'failed' | 'partial' | 'ok', retry: () => void) => void;
 }
 
@@ -224,6 +225,7 @@ export class MapApp {
     this.createComplexMarkers();
 
     this.keepBasemap();
+    this.watchTiles();
     this.map.on('style.load', () => {
       tidyBaseLabels(this.map);
       this.applyLighting();
@@ -269,6 +271,18 @@ export class MapApp {
 
     if (this.lite) this.lowerResolutionWhenSlow();
     this.bindInteractions();
+  }
+
+  /** 움직임이 멎고도 지도 조각이 오래 안 오면 '받는 중'이라고만 알린다. 실패 여부는 keepBasemap 이 따로 가린다. */
+  private watchTiles(): void {
+    let timer = 0, shown = false;
+    const show = (on: boolean) => { if (on !== shown) { shown = on; this.cb.onMapLoading?.(on); } };
+    const pending = () => this.basemapReady && !this.map.areTilesLoaded();
+    this.map.on('moveend', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => show(pending()), 1500);
+    });
+    this.map.on('render', () => { if (shown && !pending()) show(false); });
   }
 
   private basemapReady = false;

@@ -1,6 +1,5 @@
 import type { CameraPreset, CorridorDef, GradeKey, MetricKey, TimeOfDay } from './types';
 
-export const LIVE_API_BASE = 'https://kr-realestate.joark-stock.workers.dev';
 
 /**
  * OpenFreeMap vector tile styles hosted on Cloudflare (free, no API key).

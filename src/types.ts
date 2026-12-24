@@ -241,6 +241,12 @@ export interface RealAptComplex {
   tradeCount: number;
   /** 공식 파일로 새로 계산했는지. 아니면 앞 집계 그대로다 */
   fresh: boolean;
+  /** 앞 집계를 둔 채 최근 거래만 공식 파일에서 옮겼는지 */
+  latestMoved: boolean;
+  /** 새로 계산하지 않은 이유. 공식 파일이 아직 없는 지역은 빈칸 */
+  keptWhy: string;
+  /** 같은 동·같은 이름의 여러 단지 거래가 이 한 줄에 섞여 있으면 그 단지 수, 아니면 0 */
+  mixedCount: number;
   /** 전세 거래·세대수는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
   jeonse: number | null;
   jeonseRate: number | null;

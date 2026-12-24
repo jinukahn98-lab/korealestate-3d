@@ -1,7 +1,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { FLAGSHIP_COMPLEXES } from './complexes';
-import { loadApts, loadCore, loadLive, loadReports } from './data';
+import { loadApts, loadCore, loadReports } from './data';
 import { failureText } from './dataset';
 import { loadAddressBook } from './addressBook';
 import { kakaoGeocoder, kakaoProvider, osmGeocoder, osmProvider } from './locationProviders';
@@ -32,7 +32,7 @@ async function bootstrap(): Promise<void> {
   let started = false;
   try {
     // 1) 묶음 스냅샷만으로 지도와 화면을 먼저 띄운다.
-    const { core, geojson, districts, snapshot } = await loadCore({
+    const { core, geojson, districts } = await loadCore({
       onRetry: (n, of) => {
         const sub = overlay.querySelector('.loading-sub');
         if (sub) sub.textContent = `전송이 끊겨 다시 받는 중 (${n}/${of})`;
@@ -82,6 +82,7 @@ async function bootstrap(): Promise<void> {
         onUpdateAnalysis: (analysis) => ui?.updateNearbyAnalysis(analysis),
         onPicked: (place) => ui?.showPicked(place),
         onBuildingBasis: (basis) => ui?.showBuildingBasis(basis),
+        onMapLoading: (on) => ui?.setMapLoading(on),
         onBasemapState: (state, retry) => ui?.setBasemapState(state, retry),
         onZoomChange: (zoom, isComplexView) => ui?.setZoomMode(zoom, isComplexView),
       }
@@ -121,7 +122,6 @@ async function bootstrap(): Promise<void> {
         view.setReportsFailed();
       })
     );
-    void loadLive(geojson, snapshot).then((live) => live && view.setCore(live));
   } catch (err) {
     console.error('Failed to bootstrap K-RE 3D:', err);
     // 자료를 받기 전이면 그 자리에서 다시 시작하고, 지도를 만들다 실패했으면 새로고침한다.
