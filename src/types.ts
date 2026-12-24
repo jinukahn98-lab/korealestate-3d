@@ -24,6 +24,8 @@ export interface MonthlyStat {
 export interface RegionMonthlyBundle {
   latest: MonthlyStat;
   history: MonthlyStat[];
+  /** 이 달부터는 수집이 멈춰 거래가 덜 모였다 (YYYY-MM) */
+  partialFrom?: string;
 }
 
 export interface DevelopmentProject {
@@ -106,12 +108,36 @@ export interface MonthlySource {
   partialMonth: string | null;
 }
 
+/** 한국부동산원 통계. 실거래 평균과 조사 방법이 달라 섞지 않는다. 배열은 months 와 같은 순서이고 억 단위다. */
+export interface OfficialSurvey {
+  name: string;
+  url: string;
+  tradesName: string;
+  tradesUrl: string;
+  license: string;
+  date: string;
+  months: string[];
+  tradesMonth: string;
+  regions: Record<string, { price: (number | null)[]; jeonse: (number | null)[]; rate: number | null; trades: (number | null)[] }>;
+}
+
+/** 단지 거래를 어느 날까지 모았는지 */
+export interface TradeCoverage {
+  /** 지역별 마지막 계약일 */
+  through: Record<string, string>;
+  /** 공식 파일로 새로 계산한 지역의 출처와 받은 날 */
+  official: Record<string, { name: string; url: string; date: string }>;
+}
+
 export interface SnapshotPayload {
   fetchedAt: string;
   source: string;
   regions: RawRegion[];
   monthly: Record<string, RegionMonthlyBundle>;
   monthlySource?: MonthlySource;
+  /** 원본 서버가 다른 지역의 거래를 모은 곳 { 원본이 붙인 이름: 실제 지역 } */
+  miscoded?: Record<string, string>;
+  survey?: OfficialSurvey;
   development: DevelopmentProject[];
   cheongyak: CheongyakItem[];
   weights: WeightRow[];
@@ -130,6 +156,8 @@ export interface RegionQuality {
   /** 중복을 합친 고유 사업 수 */
   devUnique: number;
   devInflated: boolean;
+  /** 점수에 들어간 거래가 실제로는 어느 지역 것이었는지. 제대로 모았으면 null */
+  tradesFrom: string | null;
   /** 월간 시세의 마지막 달 (YYYY-MM) */
   month: string;
   monthlyStale: boolean;
@@ -167,6 +195,8 @@ export interface EnrichedRegion {
   scoredAt: string;
   monthlyLatest: MonthlyStat | null;
   monthlyHistory: MonthlyStat[];
+  /** 마지막 달의 거래가 덜 모였는지 */
+  monthlyPartial: boolean;
   priceChange6m: number | null;
   devProjects: DevelopmentProject[];
   devCount: number;
@@ -209,6 +239,8 @@ export interface RealAptComplex {
   latestDate: string;
   avgPrice: number;
   tradeCount: number;
+  /** 공식 파일로 새로 계산했는지. 아니면 앞 집계 그대로다 */
+  fresh: boolean;
   /** 전세 거래·세대수는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
   jeonse: number | null;
   jeonseRate: number | null;

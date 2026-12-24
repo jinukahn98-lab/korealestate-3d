@@ -125,7 +125,7 @@ async function open({ before = null, mobile = false, live = 'real', raw = false,
   });
   if (typeof live === 'function') await page.route(/workers\.dev\/api\//, (r) => {
     const path = new URL(r.request().url()).pathname, results = live(path);
-    return results ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { results } }) : r.fulfill({ status: 404 });
+    return results ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: Array.isArray(results) ? { results } : results }) : r.fulfill({ status: 404 });
   });
   if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
   if (!points) await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints }));
@@ -232,10 +232,10 @@ const refreshed = (path) => path !== '/api/regions' ? null : SNAPSHOT.regions.ma
   const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   return { ...r, factors: JSON.stringify(factors), scored_at: now };
 });
-/** 월간 시세의 마지막 달도 지난달로 바꾼 저장본 */
+/** 월간 시세의 마지막 달을 지난달로 바꾸고 지역 코드도 고쳐진 저장본 */
 const freshMonths = (page) => {
   const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(0); const month = d.toISOString().slice(0, 7);
-  const snap = structuredClone(SNAPSHOT); for (const m of Object.values(snap.monthly)) if (m.latest) m.latest.year_month = month;
+  const snap = structuredClone(SNAPSHOT); snap.miscoded = {}; delete snap.survey; for (const r of snap.regions) snap.monthly[r.region] ??= structuredClone(snap.monthly['경기도 파주시']); for (const m of Object.values(snap.monthly)) if (m.latest) m.latest.year_month = month;
   return page.route('**/data/snapshot.json', (r) => r.fulfill({ contentType: 'application/json', body: sized('snapshot.json', snap) }));
 };
 const visible = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, sel);
@@ -256,7 +256,7 @@ const tests = {
     await page.evaluate(() => document.getElementById('btn-score-history').click()); ok(!/90\.8점/.test(await page.evaluate(() => document.getElementById('region-list').innerText)), '돌아가기');
     ok(!(await visible(page, '#grade-chips')) && !(await visible(page, '.tab-item[data-tab="sim"]')), '등급 필터·가중치가 보임');
     const note = await page.evaluate(() => document.getElementById('score-note').innerText);
-    ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-11 25곳/.test(note) && /2026-05 29곳/.test(note) && /서울 25개 구는\s+서울시 부동산 실거래가/.test(note) && /2026-12-24 기준/.test(note) && /2026-11은 신고 기한이 남아/.test(note), '기준일·중복·시세 범위 안내', note);
+    ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-11 25곳/.test(note) && /2026-05 25곳/.test(note) && /자료 없음 6곳/.test(note) && /12개 지역은 다른 지역의 거래/.test(note) && /서울 25개 구는\s+서울시 부동산 실거래가/.test(note) && /2026-12-24 기준/.test(note) && /2026-11은 신고 기한이 남아/.test(note), '기준일·중복·시세 범위 안내', note);
     await shot(page, 'score-hold');
     await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 강남구"]').click());
     await page.waitForSelector('#region-quality');
@@ -274,6 +274,28 @@ const tests = {
     await page.waitForFunction(() => /계산/.test(document.getElementById('source-pill').title) && !/2026-06-23/.test(document.getElementById('source-pill').title), null, { timeout: 15000 });
     const list = await regionTab(page); ok(!OPINION.test(list) && await page.evaluate(() => document.body.classList.contains('score-hold') && !document.querySelector('#region-list .r-rank')), '의견·순위가 보임', list.slice(0, 200));
   }, { opt: { live: refreshed } }),
+  '지역 자료: 다른 지역 거래였던 곳은 비우고 이유를, 서버 값이 와도 덮어쓰지 않음': Object.assign(async (page) => {
+    await page.waitForFunction(() => /계산/.test(document.getElementById('source-pill').title) && !/2026-06-23/.test(document.getElementById('source-pill').title), null, { timeout: 15000 });
+    const open = async (name) => { await regionTab(page); await page.evaluate((n) => document.querySelector(`.region-row[data-region="${n}"]`).click(), name); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n, name); await page.waitForTimeout(500); return page.evaluate(() => { document.getElementById('score-history').open = true; return document.getElementById('drawer-content').innerText; }); };
+    const a = await open('경기도 화성시');
+    ok(/월간 실거래 자료가 없습니다/.test(a) && /경기도 파주시 거래로 계산/.test(a) && /평균 매매 \(월 미상\)\s*—/.test(a) && !/99\.99/.test(a), '화성시', a.slice(0, 700));
+    ok(/한국부동산원 통계\s*2026-11/.test(a) && /6\.67억/.test(a) && /아파트 매매 \(2026-10\)\s*1,090건/.test(a) && /직접 비교하거나 잇지 않습니다/.test(a), '화성시 통계', a.slice(0, 900));
+    await shot(page, 'r9-hwaseong');
+    const b = await open('경기도 파주시'); ok(/4\.18억/.test(b) && /248건/.test(b) && /일부만 수집/.test(b) && /경기도 의왕시 거래로 계산/.test(b), '파주시', b.slice(0, 700)); await shot(page, 'r9-paju');
+    const c = await open('인천광역시 서구'); ok(/공표되지 않|이어지는 값이 없/.test(c), '인천 서구', c.slice(0, 900));
+  }, { opt: { live: (path) => refreshed(path) ?? (path.startsWith('/api/regions/') ? { monthly_stats: [{ year_month: '2026-12', avg_price: 99.99, trade_count: 9 }], development: [], cheongyak: [] } : null) } }),
+  '단지 거래: 출처와 기준일을 단지마다, 바꾸지 않은 곳과 멈춘 곳을 구분': async (page) => {
+    const note = async (...a) => { await pick(page, ...a); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n, a[0], { timeout: 20000 }); return page.evaluate(() => document.querySelector('.complex-hero').innerText); };
+    const a = await note('은마', '대치동', '강남구'); ok(/최근 실거래 \(2026-12-08\)/.test(a) && /28\.10억/.test(a) && /203건/.test(a) && /서울시 부동산 실거래가/.test(a) && /2026-12-24 신고분, 취소 제외/.test(a), '갱신한 단지', a); await shot(page, 'r9-eunma');
+    const b = await note('성원대치2단지아파트', '개포동', '강남구'); ok(/2026-06-27/.test(b) && /맞지 않아 새 값으로 바꾸지 않았습니다/.test(b), '유지한 단지', b);
+    const c = await note('광교중흥에스클래스', '원천동', '영통구'); ok(/수집이 멈춰 그 뒤 거래는 없습니다/.test(c) && /2024년 ~ 2026-07-\d\d/.test(c), '멈춘 지역', c);
+    const pill = await page.evaluate(() => [document.getElementById('source-pill').innerText, document.getElementById('source-pill').title]); ok(/2026-07-23/.test(pill[0]) && /서울 2026-12-23까지/.test(pill[1]), '전체 기준일', pill);
+  },
+  '단지 목록: 세는 기간이 다른 지역이 섞이면 거래량순에 알림': async (page) => {
+    const label = (sel) => page.evaluate((q) => { document.querySelector('.tab-item[data-tab="complex"]').click(); if (q) document.querySelector(q).click(); return document.getElementById('apt-count-label').innerText; }, sel);
+    ok(/거래량을 그대로 견줄 수 없습니다/.test(await label()), '알림 없음'); await shot(page, 'r9-list');
+    ok(!/견줄 수/.test(await label('[data-sort="price"]')), '가격순에도 알림');
+  },
   '단지: 빈 값은 비우고, 신뢰도·저평가·등급 없음, 건물 높이 근거': async (page) => {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
     await page.waitForFunction(() => document.getElementById('building-basis')?.innerText.includes('OpenStreetMap'), null, { timeout: 20000 });
@@ -729,7 +751,7 @@ const mobileTests = {
 
 const jobs = [...Object.entries(tests).map(([n, f]) => [n, f, f.opt ?? {}]), ...Object.entries(mobileTests).map((t) => [...t, { mobile: true }])]
   .filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').some((k) => n.includes(k)));
-let failed = 0;
+let failed = 0; const selected = [...jobs];
 async function worker() {
   for (let job; (job = jobs.shift()); ) {
     const [name, fn, opt] = job; const t0 = Date.now(); let page;
@@ -741,4 +763,5 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: Number(process.env.WORKERS) || 1 }, worker));
-console.log(failed ? `${failed}개 실패` : '모두 통과'); process.exit(failed ? 1 : 0);
+if (!selected.length) { console.log('ONLY 에 맞는 시험이 없음'); failed = 1; }
+console.log(failed ? `${failed}개 실패` : `${selected.length}개 모두 통과`); process.exit(failed ? 1 : 0);

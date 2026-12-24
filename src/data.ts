@@ -15,6 +15,8 @@ import type {
   RawRegion,
   RealAptComplex,
   MonthlySource,
+  OfficialSurvey,
+  TradeCoverage,
   RegionMonthlyBundle,
   SnapshotPayload,
   WeightRow,
@@ -31,6 +33,7 @@ export interface CoreDataset {
   scoreDate: string;
   cheongyakEnd: string;
   monthlySource?: MonthlySource;
+  survey?: OfficialSurvey;
 }
 
 export interface CoreBundle {
@@ -158,8 +161,8 @@ export async function loadApts(
   geojson: GeoJSON.FeatureCollection,
   districts: DistrictIndex,
   opts: DatasetOptions = {}
-): Promise<{ apts: RealAptComplex[]; tradeDate: string }> {
-  const payload = await fetchDataset<{ rows: (string | number)[][] }>('sudogwon-apts.json', CHECKS.apts, opts);
+): Promise<{ apts: RealAptComplex[]; tradeDate: string; trades: TradeCoverage }> {
+  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official'] }>('sudogwon-apts.json', CHECKS.apts, opts);
   await nextTask();
   const apts = payload.rows.map(
     (row, idx): RealAptComplex => ({
@@ -175,6 +178,7 @@ export async function loadApts(
       latestDate: String(row[8] ?? ''),
       avgPrice: Number(row[9]) || 0,
       tradeCount: Number(row[10]) || 0,
+      fresh: row[14] === 1,
       jeonse: positive(row[11]),
       jeonseRate: positive(row[12]),
       households: positive(row[13]),
@@ -185,7 +189,15 @@ export async function loadApts(
   fillMissingRegionKeys(geojson, new Set(apts.map((a) => a.region)));
   const invalid = await findInvalidCoordinates(apts, districts, nextTask);
   for (const a of apts) a.coordUsable = !invalid.has(a.id);
-  return { apts, tradeDate: latestDay(apts.map((a) => a.latestDate)) };
+  const through: TradeCoverage['through'] = {}, official: TradeCoverage['official'] = {};
+  for (const a of apts) if (a.latestDate > (through[a.region] ?? '')) through[a.region] = a.latestDate;
+  for (const [region, c] of Object.entries(payload.coverage ?? {})) {
+    through[region] = c.through;
+    if (payload.sources?.[c.source]) official[region] = payload.sources[c.source];
+  }
+  // 새로 계산하지 않은 지역 가운데 가장 늦은 날을 전체 기준일로 적는다. 갱신된 지역의 날짜로 덮어쓰지 않는다.
+  const old = Object.keys(through).filter((r) => !official[r]);
+  return { apts, tradeDate: latestDay((old.length ? old : Object.keys(through)).map((r) => through[r])), trades: { through, official } };
 }
 
 /** 실시간 자료. 화면을 막지 않고 뒤에서 받으며, 하나도 못 받으면 null (스냅샷 유지). */
@@ -291,6 +303,7 @@ function buildCore(
         factors,
         projects: rawProjects,
         month: latest?.year_month || '',
+        tradesFrom: snapshot.miscoded?.[r.region] ?? null,
       });
       const gradeKey = quality.reliable ? gradeKeyFromRaw(r.grade, baseScore ?? undefined) : 'hold';
 
@@ -317,6 +330,7 @@ function buildCore(
         scoredAt: r.scored_at || '',
         monthlyLatest: latest,
         monthlyHistory: history,
+        monthlyPartial: Boolean(latest && mBundle?.partialFrom && latest.year_month >= mBundle.partialFrom),
         priceChange6m,
         devProjects,
         devCount: devProjects.length,
@@ -325,7 +339,7 @@ function buildCore(
         avgPrice: positive(latest?.avg_price),
         jeonseRate: positive(latest?.jeonse_rate),
         tradeCount: latest?.trade_count ?? null,
-        momentumPct: parsePct(momFactor?.value),
+        momentumPct: quality.tradesFrom ? null : parsePct(momFactor?.value),
       };
     });
   rankRegions(enriched);
@@ -338,6 +352,7 @@ function buildCore(
     cheongyak: cykRaw,
     weights: weightsRaw,
     monthlySource: snapshot.monthlySource,
+    survey: snapshot.survey,
     scoreDate: latestDay(enriched.map((r) => r.scoredAt)),
     cheongyakEnd: latestDay(cykRaw.map((c) => c.pblanc_end || '')),
   };

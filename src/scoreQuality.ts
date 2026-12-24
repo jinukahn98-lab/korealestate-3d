@@ -22,13 +22,17 @@ export function assessRegion(
     factors: Record<string, RawFactor>;
     projects: DevelopmentProject[];
     month: string;
+    /** 원본이 다른 지역의 거래로 점수를 냈으면 그 지역 */
+    tradesFrom?: string | null;
   },
   today = todayKst()
 ): RegionQuality {
   const { score, factors, projects, month } = input;
   const scoreDate = input.scoredAt.slice(0, 10);
   const reasons: string[] = [];
+  const tradesFrom = input.tradesFrom ?? null;
   if (score == null) reasons.push('점수가 자료에 없음');
+  if (tradesFrom) reasons.push(`원본 서버가 ${tradesFrom} 거래로 계산한 점수`);
   if (!scoreDate) reasons.push('점수 계산일 미상');
   else if (isStale(scoreDate, today)) reasons.push(`점수 계산일 ${scoreDate}, 45일 넘게 지남`);
 
@@ -50,6 +54,7 @@ export function assessRegion(
     devCounted,
     devUnique,
     devInflated,
+    tradesFrom,
     month,
     monthlyStale,
   };

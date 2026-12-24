@@ -1,6 +1,6 @@
 /**
  * 성능 측정. 같은 화면 크기·카메라·마우스 경로로 여러 빌드를 번갈아 잰다. Chrome 은 한 번에 하나만 띄운다.
- * 사용: node tests/perf/measure.mjs 이름=dist경로 [이름=dist경로 ...]   (RUNS=3 MOBILE=1)
+ * 사용: node tests/perf/measure.mjs 이름=dist경로 [이름=dist경로 ...]   (RUNS=3 MOBILE=1 SLOW=1)
  */
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -25,7 +25,7 @@ function instrument() {
   const poll = () => {
     const m = window.__map, now = performance.now();
     if (!t.districts && m?.getLayer?.('sigungu-fill')) t.districts = now;
-    if (!t.apts && document.querySelector('.complex-card[data-apt-id]')) t.apts = now;
+    if (!t.apts && /까지/.test(document.getElementById('source-pill')?.textContent)) t.apts = now;
     if (!t.overlay && document.getElementById('loading-overlay')?.classList.contains('done')) t.overlay = now;
     if (!(t.districts && t.apts && t.overlay)) requestAnimationFrame(poll);
   };
@@ -72,13 +72,15 @@ for (let run = 0; run < runs; run++) {
     const ctx = await browser.newContext(mobile ? { viewport: { width: 375, height: 812 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: { width: 1360, height: 860 } });
     const page = await ctx.newPage(); await page.addInitScript(instrument);
     const cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable');
+    // SLOW: 10Mbps·지연 60ms
+    if (process.env.SLOW) { await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 1.25e6, uploadThroughput: 1.25e6 }); }
     const cpu = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
     await page.goto(servers[b].resolvedUrls.local[0]);
     await page.waitForFunction(() => window.__t.load && window.__t.apts, null, { timeout: 90000 }).catch(() => {});
     await page.waitForTimeout(1500);
     const start = await page.evaluate(() => ({ ...window.__t, fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, startLongMs: window.__long.reduce((a, x) => a + x[1], 0), canvasPx: window.__map.getCanvas().width * window.__map.getCanvas().height, dom: document.querySelectorAll('*').length }));
     const c0 = await cpu(); const row = { ...start, startScriptMs: c0.ScriptDuration * 1000 };
-    const scenes = mobile ? {} : {
+    const scenes = mobile || process.env.SLOW ? {} : {
       macro: [{ center: [127.0, 37.5], zoom: 9.3, pitch: 0, bearing: 0 }, 240, false],
       close: [{ center: [127.0653, 37.4974], zoom: 14, pitch: 0, bearing: 0 }, 240, false],
       towers: [{ center: [127.0, 37.5], zoom: 9.3, pitch: 45, bearing: 0 }, 240, true],

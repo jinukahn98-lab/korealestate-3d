@@ -2573,3 +2573,11 @@ body.drawer-peek .drawer-content { display: none; }
   body.drawer-open .maplibregl-ctrl-bottom-left { bottom: 50vh; bottom: 50dvh; }
   body.drawer-peek .maplibregl-ctrl-bottom-left { bottom: 84px; }
 }
+
+/* 부동산원 통계: 실거래 값과 다른 자료임이 보이게 테두리로 묶는다 */
+.survey-box { border: 1px dashed var(--glass-border); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.survey-box .sv-date { color: var(--text-muted); font-weight: 500; }
+.survey-box .sv-note { font-size: 11px; line-height: 1.5; color: var(--text-muted); word-break: keep-all; }
+.survey-box a, .real-apt-note a { color: var(--accent); text-decoration: underline; }
+.apt-count-label { flex-wrap: wrap; }
+.apt-count-label .count-note { flex-basis: 100%; font-size: 11px; line-height: 1.45; word-break: keep-all; }

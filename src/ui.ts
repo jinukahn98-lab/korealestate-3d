@@ -67,6 +67,8 @@ import type {
   LayerToggles,
   MetricKey,
   MonthlySource,
+  OfficialSurvey,
+  TradeCoverage,
   MonthlyStat,
   RealAptComplex,
   TimeOfDay,
@@ -118,6 +120,8 @@ export interface UIState {
   fetchedAt: string;
   dataDates: DataDates;
   monthlySource?: MonthlySource;
+  survey?: OfficialSurvey;
+  trades: TradeCoverage;
 }
 
 type PanelTab = 'complex' | 'ranking' | 'dev' | 'cyk' | 'sim';
@@ -237,6 +241,7 @@ export class MapUI {
       sudogwonApts: [],
       districtReports: {},
       dataDates: { trade: '', score: '', cheongyakEnd: '' },
+      trades: { through: {}, official: {} },
       ...this.coreState(core),
     };
     this.state.dataDates = { trade: '', score: core.scoreDate, cheongyakEnd: core.cheongyakEnd };
@@ -254,8 +259,8 @@ export class MapUI {
     this.bindEvents();
   }
 
-  private coreState({ regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource }: CoreDataset) {
-    return { regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource };
+  private coreState({ regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource, survey }: CoreDataset) {
+    return { regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource, survey };
   }
 
   private get searchEngine(): UnifiedSearchEngine {
@@ -294,10 +299,11 @@ export class MapUI {
     this.renderComplexList();
   }
 
-  public setApts(apts: RealAptComplex[], tradeDate: string): void {
+  public setApts(apts: RealAptComplex[], tradeDate: string, trades: TradeCoverage): void {
     this.aptsStatus = 'ready';
     this.state.sudogwonApts = apts;
     this.state.dataDates.trade = tradeDate;
+    this.state.trades = trades;
     this.aptsByRegion.clear();
     this.aptsSorted.clear();
     for (const a of apts) {
@@ -399,8 +405,8 @@ export class MapUI {
   /** 월간 시세가 어느 달까지 있는지: '2026-05 42곳, …' */
   private monthCoverage(): string {
     const counts = new Map<string, number>();
-    for (const r of this.state.regions) counts.set(r.quality.month || '없음', (counts.get(r.quality.month || '없음') ?? 0) + 1);
-    return [...counts].sort((a, b) => b[0].localeCompare(a[0])).map(([m, n]) => `${m} ${n}곳`).join(', ');
+    for (const r of this.state.regions) counts.set(r.quality.month, (counts.get(r.quality.month) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[0].localeCompare(a[0])).map(([m, n]) => `${m || '자료 없음'} ${n}곳`).join(', ');
   }
 
   /** 점수를 믿을 수 없으면 등급 필터와 가중치 실험을 감추고 이유를 적는다. */
@@ -423,12 +429,14 @@ export class MapUI {
       document.querySelectorAll<HTMLElement>('#grade-chips .chip').forEach((c) => c.classList.toggle('active', c.dataset.grade === 'all'));
     }
     const inflated = this.state.regions.filter((r) => r.quality.devInflated).length;
-    const staleMonths = this.state.regions.filter((r) => r.quality.monthlyStale).length;
+    const staleMonths = this.state.regions.filter((r) => r.quality.month && r.quality.monthlyStale).length;
+    const misplaced = this.state.regions.filter((r) => r.quality.tradesFrom).length;
+    const wrongNote = misplaced ? ` ${misplaced}개 지역은 다른 지역의 거래로 계산한 점수입니다.` : '';
     document.getElementById('score-note')!.innerHTML = ok
       ? ''
       : this.scoreHistoryOpen
-        ? `<strong>과거 기록입니다. 지금의 순위나 투자 의견이 아닙니다.</strong> ${esc(this.state.dataDates.score || '계산일 미상')}에 kr-realestate 서버(ScorerV3)가 계산한 값입니다${inflated ? `. ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 부풀어 있습니다` : ''}. 순위 없이 이름순으로 보입니다.`
-      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. ${staleMonths ? `월간 시세도 ${staleMonths}개 지역이 45일 넘게 지나 순위를 매기지 않고 이름순으로 보입니다: ` : '월간 시세: '}${esc(this.monthCoverage())}.${this.seoulNote()}`;
+        ? `<strong>과거 기록입니다. 지금의 순위나 투자 의견이 아닙니다.</strong> ${esc(this.state.dataDates.score || '계산일 미상')}에 kr-realestate 서버(ScorerV3)가 계산한 값입니다${inflated ? `. ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 부풀어 있습니다` : ''}.${wrongNote} 순위 없이 이름순으로 보입니다.`
+      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}.${wrongNote} ${staleMonths ? `월간 시세도 ${staleMonths}개 지역이 45일 넘게 지나 순위를 매기지 않고 이름순으로 보입니다: ` : '월간 시세: '}${esc(this.monthCoverage())}.${this.seoulNote()}`;
   }
 
   /** 서울 월간 시세의 공식 출처와 아직 덜 신고된 달 */
@@ -438,15 +446,48 @@ export class MapUI {
     return ` 서울 25개 구는 <a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.name)}</a>(${esc(m.date)} 기준)로 계산했습니다${m.partialMonth ? `. ${esc(m.partialMonth)}은 신고 기한이 남아 건수가 늘 수 있습니다` : ''}.`;
   }
 
+  /** 공식 파일로 새로 계산한 지역의 마지막 계약일 */
+  private freshThrough(): string {
+    const { through, official } = this.state.trades;
+    return Object.keys(official).map((r) => through[r]).sort().at(-1) ?? '';
+  }
+
+  /** 단지 거래를 어디서 어느 날까지 모았는지 */
+  private tradeBasis(a: RealAptComplex): string {
+    const src = this.state.trades.official[a.region], through = this.state.trades.through[a.region] || '미상';
+    if (src && a.fresh) return `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a> 집계 (2024년 ~ ${esc(src.date)} 신고분, 취소 제외). 최근 한 달 계약은 신고 기한이 남아 늘 수 있습니다.`;
+    if (src) return `앞서 모은 국토부 실거래 집계입니다. ${esc(src.date)} 공식 파일과 거래가 맞지 않아 새 값으로 바꾸지 않았습니다. 그 뒤 거래가 빠졌을 수 있습니다.`;
+    return `국토부 실거래 집계 (2024년 ~ ${esc(through)}). 수집이 멈춰 그 뒤 거래는 없습니다.`;
+  }
+
+  /** 부동산원 통계. 실거래 평균과 정의가 달라 따로 보여 준다. */
+  private surveyHtml(region: string): string {
+    const s = this.state.survey, v = s?.regions[region];
+    if (!s) return '';
+    const price = v?.price.at(-1), year = v?.price.at(-13), n = v?.trades[s.months.indexOf(s.tradesMonth)];
+    const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+    if (price == null && n == null) return `<div class="data-note" data-survey>한국부동산원 통계에도 이 지역 이름으로 이어지는 값이 없습니다.</div>`;
+    return `<section class="survey-box" data-survey aria-label="한국부동산원 통계">
+      <div class="section-title"><span>한국부동산원 통계</span><span class="sv-date">${esc(price != null ? s.months.at(-1)! : s.tradesMonth)}</span></div>
+      <div class="kpi-grid-4">
+        <div class="kpi-box"><div class="kb-label">조사 평균 매매</div><div class="kb-val">${fmt(price ?? null, 2, '억')}</div></div>
+        <div class="kpi-box"><div class="kb-label">조사 평균 전세</div><div class="kb-val">${fmt(v?.jeonse.at(-1) ?? null, 2, '억')}</div></div>
+        <div class="kpi-box"><div class="kb-label">1년 전 조사 평균</div><div class="kb-val">${fmt(year ?? null, 2, '억')}</div></div>
+        <div class="kpi-box"><div class="kb-label">아파트 매매 (${esc(s.tradesMonth)})</div><div class="kb-val">${fmt(n ?? null, 0, '건')}</div></div>
+      </div>
+      <div class="sv-note">${price != null ? `${link(s.url, '표본 아파트를 조사한 평균')}이라 실거래 평균과 직접 비교하거나 잇지 않습니다. 부동산원도 참고용으로만 쓰라고 안내합니다. ` : '이 지역의 평균가격은 공표되지 않습니다. '}매매 건수는 ${link(s.tradesUrl, '부동산거래현황')}입니다. ${esc(s.date)} 받음.</div>
+    </section>`;
+  }
+
   private renderSourcePill(): void {
     const pill = document.getElementById('source-pill')!;
     const { trade, score, cheongyakEnd } = this.state.dataDates;
     pill.innerHTML = trade
-      ? `<span class="sp-wide">실거래 </span>${esc(trade)}<span class="sp-wide">까지</span>`
+      ? `${this.freshThrough() ? `<span class="sp-wide">서울 ${esc(this.freshThrough().slice(5))} · 그 외 </span>` : '<span class="sp-wide">실거래 </span>'}${esc(trade)}<span class="sp-wide">까지</span>`
       : this.aptsStatus === 'loading' ? '기준일 확인 중' : '기준일 미상';
     pill.classList.toggle('snapshot', this.aptsStatus !== 'loading' && isStale(trade));
     pill.title = [
-      `실거래: ${trade || '미상'}까지`,
+      `실거래: ${this.freshThrough() ? `서울 ${this.freshThrough()}까지(서울시 공식 파일), 경기·인천은 지역마다 다르며 가장 늦은 곳이 ` : ''}${trade || '미상'}까지`,
       `지역 점수: ${score || '미상'} 계산${this.scoresReliable() ? '' : ' (의견 표시 안 함)'}`,
       `월간 시세: ${this.monthCoverage()}`,
       `수집 청약 공고: 마지막 마감 ${cheongyakEnd || '미상'}`,
@@ -933,8 +974,10 @@ export class MapUI {
     if (countEl) {
       const total = this.state.sudogwonApts.length.toLocaleString('ko-KR');
       const matched = filtered.length.toLocaleString('ko-KR');
+      const official = this.state.trades.official;
+      const mixed = this.aptSort === 'trades' && filtered.some((a) => official[a.region]) && filtered.some((a) => !official[a.region]);
       const scope = this.aptRegionFilter ? `${esc(this.shortRegionLabel(this.aptRegionFilter))} 단지` : '검색결과';
-      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>`;
+      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">서울은 최근까지, 경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}`;
     }
 
     if (!shown.length) {
@@ -1647,7 +1690,8 @@ export class MapUI {
     fetchLiveRegionDetail(r.region).then((live) => {
       if (!live || this.selectedRegion !== r) return;
       // 서버의 월간 자료가 저장본보다 오래됐으면 쓰지 않는다
-      const newer = (live.monthly.at(-1)?.year_month ?? '') > (r.monthlyHistory.at(-1)?.year_month ?? '');
+      // 서버의 지역 코드가 틀린 곳은 서버의 월간 자료도 다른 지역 것이다
+      const newer = !r.quality.tradesFrom && (live.monthly.at(-1)?.year_month ?? '') > (r.monthlyHistory.at(-1)?.year_month ?? '');
       if (newer) r.monthlyHistory = live.monthly;
       if (live.development.length) r.devProjects = uniqueProjects(live.development);
       if (live.cheongyak.length) r.cheongyakItems = live.cheongyak;
@@ -2452,7 +2496,7 @@ export class MapUI {
             <div class="kb-val">${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · ${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
-        <div class="real-apt-note">국토부 실거래 집계 (2024년 ~ ${esc(this.state.dataDates.trade || '미상')}) · 전세·세대수·층수는 자료에 없으면 비워 둡니다.</div>
+        <div class="real-apt-note">${this.tradeBasis(realApt)} 전세·세대수·층수는 자료에 없으면 비워 둡니다.</div>
       </div>`
       : '';
 
@@ -2507,7 +2551,7 @@ export class MapUI {
              </div>`
           : '';
         this.stopRoadview();
-        content.innerHTML = `${dongChipsHtml}${this.renderRegionAptsSectionHtml(this.unscoredRegionName, this.aptDongFilter)}${this.renderRelatedRegionItemsHtml(this.unscoredRegionName)}`;
+        content.innerHTML = `${this.surveyHtml(this.unscoredRegionName)}${dongChipsHtml}${this.renderRegionAptsSectionHtml(this.unscoredRegionName, this.aptDongFilter)}${this.renderRelatedRegionItemsHtml(this.unscoredRegionName)}`;
         this.bindRegionDrawerLinks(content, this.unscoredRegionName);
         return;
       }
@@ -2629,8 +2673,11 @@ export class MapUI {
         <div class="kpi-box"><div class="kb-label">평균 매매 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.avgPrice, 2, '억')}</div></div>
         <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${fmt(r.jeonseRate, 1, '%')}</div></div>
         <div class="kpi-box"><div class="kb-label">가격 모멘텀 (${esc(r.quality.scoreDate.slice(2) || '미상')})</div><div class="kb-val">${momentum}</div></div>
-        <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')}${r.quality.month === this.state.monthlySource?.partialMonth ? ', 신고 중' : ''})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
+        <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')}${r.quality.month === this.state.monthlySource?.partialMonth ? ', 신고 중' : r.monthlyPartial ? ', 일부만 수집' : ''})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
       </div>
+      ${r.monthlyLatest ? '' : `<div class="data-note" id="monthly-missing"><strong>이 지역의 월간 실거래 자료가 없습니다.</strong> 원본 서버가 이 이름으로 모은 값은 ${esc(r.quality.tradesFrom ?? '다른 지역')} 거래여서 그곳으로 옮겼습니다.</div>`}
+
+      ${this.surveyHtml(r.region)}
 
       ${regionAptsHtml}
 
@@ -2648,7 +2695,7 @@ export class MapUI {
       ${r.rank != null ? factorsSection : `<details class="macro-details" id="score-history">
         <summary><span>과거 점수 기록 (${esc(r.quality.scoreDate || '계산일 미상')})</span></summary>
         <div class="macro-details-body">
-          <div class="data-note">당시 kr-realestate 서버(ScorerV3)가 계산한 ${fmt(r.score, 1, '점')}입니다. 지금의 순위나 투자 의견이 아닙니다.</div>
+          <div class="data-note">당시 kr-realestate 서버(ScorerV3)가 계산한 ${fmt(r.score, 1, '점')}입니다. 지금의 순위나 투자 의견이 아닙니다.${r.quality.tradesFrom ? ` <strong>원본의 지역 코드가 틀려 ${esc(r.quality.tradesFrom)} 거래로 계산했습니다.</strong>` : ''}</div>
           ${factorsSection}
         </div>
       </details>`}

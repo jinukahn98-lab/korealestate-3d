@@ -3,35 +3,10 @@
  * 계산은 원본 서버와 같다: 그 달 계약한 아파트의 매매가 평균·건수, 전세 보증금 평균, 둘의 비율. 취소된 매매는 뺀다.
  * 사용: node scripts/build-seoul-monthly.mjs asof=2026-12-24 last=2026-11 trades=<csv>,<csv> rents=<csv>,<csv>
  */
-import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { eachRow, readArgs, readJson, writeJson } from './csv.mjs';
 
-const args = Object.fromEntries(process.argv.slice(2).map((a) => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)]; }));
+const args = readArgs();
 const months = Array.from({ length: 12 }, (_, i) => { const [y, m] = args.last.split('-').map(Number); return new Date(Date.UTC(y, m - 12 + i, 1)).toISOString().slice(0, 7); });
-
-/** 따옴표가 있는 칸과 없는 칸이 섞인 한 줄을 나눈다. */
-const split = (line) => Array.from(line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g), (m) => (m[1] ?? m[2]).replace(/""/g, '"'));
-
-async function eachRow(file, cols, use) {
-  const p = spawn('iconv', ['-f', 'CP949', '-t', 'UTF-8', file]);
-  const done = new Promise((ok, no) => p.on('close', (c) => (c ? no(new Error(`${file}: 글자 변환 실패`)) : ok())));
-  let head = null, at = [];
-  for await (const line of createInterface({ input: p.stdout })) {
-    const cells = split(line.replace(/\r$/, ''));
-    if (!head) {
-      // 연도별 압축 파일은 칸 이름의 띄어쓰기가 다르다
-      head = cells.map((c) => (c === '전월세구분' ? '전월세 구분' : c));
-      const missing = cols.filter((c) => !head.includes(c));
-      if (missing.length) throw new Error(`${file}: 없는 칸 ${missing}`);
-      at = cols.map((c) => [c, head.indexOf(c)]);
-      continue;
-    }
-    if (cells.length !== head.length) throw new Error(`${file}: 칸 수가 다른 줄 ${line.slice(0, 80)}`);
-    use(Object.fromEntries(at.map(([c, i]) => [c, cells[i]])));
-  }
-  await done;
-}
 
 const sums = new Map();
 const add = (gu, day, kind, man) => {
@@ -46,10 +21,10 @@ for (const f of args.trades.split(',')) await eachRow(f, ['자치구명', '계�
 });
 for (const f of args.rents.split(',')) await eachRow(f, ['자치구명', '계약일', '전월세 구분', '보증금(만원)', '건물용도'], (r) => {
   if (r['건물용도'] === '아파트' && r['전월세 구분'] === '전세' && Number(r['보증금(만원)']) > 0) add(r['자치구명'], r['계약일'], '전세', Number(r['보증금(만원)']));
-});
+}, { '전월세 구분': ['전월세구분'] });
 
 const url = new URL('../public/data/snapshot.json', import.meta.url);
-const snap = JSON.parse(readFileSync(url, 'utf8'));
+const snap = readJson(url);
 const r2 = (v) => Math.round(v * 100) / 100;
 const seoul = Object.keys(snap.monthly).filter((k) => k.startsWith('서울특별시 '));
 if (seoul.length !== 25) throw new Error(`서울 구가 ${seoul.length}개`);
@@ -82,5 +57,5 @@ snap.monthlySource = {
   rentUrl: 'https://data.seoul.go.kr/dataList/OA-21276/S/1/datasetView.do', license: '이용허락범위 제한 없음', date: args.asof,
   partialMonth: args.asof < deadline ? args.last : null,
 };
-writeFileSync(url, JSON.stringify(snap));
+writeJson(url, snap);
 console.log(snap.monthlySource, snap.monthly['서울특별시 강남구'].history.slice(-3));

@@ -4,11 +4,36 @@ type Polygon = Ring[];
 
 const M_PER_LAT = 111320;
 
-function inRing(x: number, y: number, ring: Ring): boolean {
-  let inside = false;
+/** 변을 위도 띠로 나눠 둔 고리. 한 점을 볼 때 그 위도를 지나는 변만 확인한다. */
+interface Bands { min: number; step: number; edges: number[][] }
+const BANDS = 64;
+const bandCache = new WeakMap<Ring, Bands>();
+
+function bandsOf(ring: Ring): Bands {
+  let b = bandCache.get(ring);
+  if (b) return b;
+  let min = Infinity, max = -Infinity;
+  for (const p of ring) { if (p[1] < min) min = p[1]; if (p[1] > max) max = p[1]; }
+  const step = (max - min) / BANDS || 1;
+  const at = (y: number) => Math.min(BANDS - 1, Math.floor((y - min) / step));
+  const edges: number[][] = Array.from({ length: BANDS }, () => []);
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i];
-    const [bx, by] = ring[j];
+    const y0 = ring[i][1], y1 = ring[j][1];
+    if (y0 === y1) continue;
+    for (let k = at(Math.min(y0, y1)); k <= at(Math.max(y0, y1)); k++) edges[k].push(ring[i][0], y0, ring[j][0], y1);
+  }
+  bandCache.set(ring, (b = { min, step, edges }));
+  return b;
+}
+
+export function inRing(x: number, y: number, ring: Ring): boolean {
+  const { min, step, edges } = bandsOf(ring);
+  if (y < min) return false;
+  // 고리보다 북쪽이면 마지막 띠의 변이 모두 걸러져 밖이 된다
+  const band = edges[Math.min(BANDS - 1, Math.floor((y - min) / step))];
+  let inside = false;
+  for (let i = 0; i < band.length; i += 4) {
+    const ax = band[i], ay = band[i + 1], bx = band[i + 2], by = band[i + 3];
     if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
   }
   return inside;

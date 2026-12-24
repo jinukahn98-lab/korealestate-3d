@@ -97,7 +97,7 @@ describe('점수 기준일', () => {
   it('원본이 새로 계산되고 중복이 없으면 의견이 다시 나온다', async () => {
     vi.useFakeTimers({ now: new Date('2026-06-30T00:00:00Z'), toFake: ['Date'] });
     const { regions } = await load();
-    expect(regions.filter((r) => r.quality.reliable)).toHaveLength(66);
+    expect(regions.filter((r) => r.quality.reliable)).toHaveLength(55); // 다른 지역 거래로 계산한 12곳도 뺀다
     expect(regions.find((r) => r.region === '서울특별시 강남구')!.gradeKey).toBe('hold');
   });
 });

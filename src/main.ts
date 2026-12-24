@@ -41,6 +41,11 @@ async function bootstrap(): Promise<void> {
     started = true;
     let ui: MapUI | null = null;
 
+    // 지도를 만드는 동안 단지 자료를 받아 둔다. 첫 화면 자료를 다 받은 뒤라 서로 늦추지 않는다.
+    const requestApts = () => loadApts(geojson, districts, { onRetry: (n, of) => ui?.setAptsStatus('loading', undefined, `전송이 끊겨 다시 받는 중 (${n}/${of})`) });
+    let firstApts: ReturnType<typeof loadApts> | null = requestApts();
+    firstApts.catch(() => {});
+
     // 같은 동의 단지 이름은 부분 일치를 막는 데 필요하므로, 단지 자료가 올 때까지 기다린다.
     let setNames!: (names: Map<string, string[]> | null) => void;
     const namesReady = new Promise<Map<string, string[]> | null>((r) => (setNames = r));
@@ -92,7 +97,7 @@ async function bootstrap(): Promise<void> {
     const fillApts = async () => {
       view.setAptsStatus('loading');
       try {
-        const { apts, tradeDate } = await loadApts(geojson, districts, { onRetry: (n, of) => view.setAptsStatus('loading', undefined, `전송이 끊겨 다시 받는 중 (${n}/${of})`) });
+        const { apts, tradeDate, trades } = await (firstApts ?? requestApts());
         const names = new Map<string, string[]>();
         for (const a of apts) {
           const key = `${a.region}|${a.dong}`;
@@ -102,8 +107,9 @@ async function bootstrap(): Promise<void> {
         }
         setNames(names);
         mapApp.setApts(apts);
-        view.setApts(apts, tradeDate);
+        view.setApts(apts, tradeDate, trades);
       } catch (err) {
+        firstApts = null;
         console.warn('단지 자료를 불러오지 못했습니다.', err);
         setNames(null);
         view.setAptsStatus('failed', () => void fillApts(), failureText(err));
