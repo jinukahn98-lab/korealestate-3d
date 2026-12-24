@@ -103,6 +103,10 @@ async function open({ mobile = false, live = 'real', raw = false, points = false
     page.osm.calls++;
     return page.osm.mode === 'fail' ? r.abort() : r.fulfill({ json: [] });
   });
+  if (typeof live === 'function') await page.route(/workers\.dev\/api\//, (r) => {
+    const path = new URL(r.request().url()).pathname, results = live(path);
+    return results ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { results } }) : r.fulfill({ status: 404 });
+  });
   if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
   if (!points) await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints }));
   if (raw) return page;
@@ -140,6 +144,7 @@ const state = (page) => page.evaluate(() => {
   return {
     title: text('d-title'), eyebrow: text('d-eyebrow'), open: document.body.classList.contains('drawer-open'),
     val: text('valuation-host'), near: text('nearby-analysis-host'), rv: text('roadview-host'), bench: text('complex-benchmark-host'),
+    basis: text('building-basis'), detail: m.getSource('building-detail')?.serialize().data.features?.length ?? 0,
     amenities: document.querySelectorAll('.amenity-row').length,
     links: [...document.querySelectorAll('#roadview-host a')].map((a) => decodeURIComponent(a.href)),
     pano: document.getElementById('kakao-roadview-stage')?.dataset.pano?.split(',').map(Number) ?? null,
@@ -149,7 +154,7 @@ const state = (page) => page.evaluate(() => {
     panos: window.__qa.panos,
   };
 });
-const settle = (page, what = '/ 100') =>
+const settle = (page, what = '항목만 더한 값') =>
   page.waitForFunction((w) => document.getElementById('valuation-host')?.innerText.includes(w), what, { timeout: 60000 });
 const ringCenter = (page) => page.evaluate(() => {
   const d = window.__map.getSource('analysis-rings').serialize().data;
@@ -172,7 +177,8 @@ async function expectResolved(page, at) {
 }
 async function expectHidden(page) {
   const s = await state(page);
-  ok(!/\/ 100/.test(s.val + s.near), '점수가 보임', s.val); ok(!/적정가[^·]*\d+(\.\d+)?억/.test(s.val), '적정가가 보임', s.val);
+  ok(!/\/ (90|100)/.test(s.val + s.near), '점수가 보임', s.val); ok(!/\d(\.\d+)?\s*억/.test(s.val), '참고 가격이 보임', s.val);
+  ok(s.basis === '' && s.detail === 0, '3D 건물 근거가 남음', [s.basis, s.detail]);
   ok(s.amenities === 0, '시설이 보임'); ok(!s.pano, '로드뷰가 보임'); ok(!s.pin, '핀이 보임'); ok(s.rings === 0, '원이 보임');
   ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)), '좌표 링크가 보임', s.links);
   ok(!/역세권|초품아/.test(s.bench), '입지 판단이 보임', s.bench);
@@ -180,7 +186,56 @@ async function expectHidden(page) {
 }
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
+const SNAPSHOT = JSON.parse(readFileSync(new URL('../../public/data/snapshot.json', import.meta.url), 'utf8'));
+/** 원본이 오늘 다시 계산하고 중복도 고친 경우. 강동구는 값이 빠져 있다. */
+const refreshed = (path) => path !== '/api/regions' ? null : SNAPSHOT.regions.map((r) => {
+  const factors = JSON.parse(r.factors);
+  if (factors['개발호재'].value === '8건') factors['개발호재'].value = '1건';
+  const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+  return { ...r, factors: JSON.stringify(factors), scored_at: now };
+});
+const visible = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, sel);
+const regionTab = (page) => page.evaluate(() => { document.querySelector('.tab-item[data-tab="ranking"]').click(); document.querySelector('#metric-bar [data-metric="score"]').click(); return document.getElementById('region-list').innerText; });
+const OPINION = /강력매수|매수|매도|관망|저평가|고평가|강력추천|신뢰구간|신뢰도 (높음|보통|낮음)/;
+
 const tests = {
+  '지역 점수: 오래되고 중복 집계된 값에는 의견 없이 이유만': async (page) => {
+    const list = await regionTab(page);
+    ok(/90\.8점/.test(list) && !OPINION.test(list), '목록에 의견이 보임', list.slice(0, 200));
+    ok(!(await visible(page, '#grade-chips')) && !(await visible(page, '.tab-item[data-tab="sim"]')), '등급 필터·가중치가 보임');
+    const note = await page.evaluate(() => document.getElementById('score-note').innerText);
+    ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-05 42곳/.test(note), '기준일·중복·시세 범위 안내', note);
+    await shot(page, 'score-hold');
+    await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 강남구"]').click());
+    await page.waitForSelector('#region-quality');
+    const d = await page.evaluate(() => ({ why: document.getElementById('region-quality').innerText, all: document.getElementById('drawer-content').innerText, eye: document.getElementById('d-eyebrow').innerText, kpi: document.getElementById('brand-kpis').innerText }));
+    ok(/8건으로 셌지만 고유 사업은 1건/.test(d.why) && /고유 1건 \(8건으로 중복 집계\)/.test(d.all), '중복 설명', d.why);
+    ok(/판단 보류/.test(d.all) && !/강력매수|✅|🔥/.test(d.all) && !/RANK/.test(d.eye), '상세에 의견·순위가 보임', d.eye); ok(/개발 사업 12/.test(d.kpi), '고유 사업 수', d.kpi);
+    await shot(page, 'score-hold-region');
+  },
+  '지역 점수: 원본이 고쳐지면 의견이 다시 나옴': Object.assign(async (page) => {
+    await page.waitForFunction(() => !document.body.classList.contains('score-hold'), null, { timeout: 15000 });
+    const list = await regionTab(page); ok(/강력매수/.test(list) && await visible(page, '#grade-chips') && await visible(page, '.tab-item[data-tab="sim"]'), '의견이 돌아오지 않음', list.slice(0, 200));
+    ok((await page.evaluate(() => document.getElementById('score-note').innerText)) === '', '안내가 남음');
+  }, { opt: { live: refreshed } }),
+  '단지: 빈 값은 비우고, 신뢰도·저평가·등급 없음, 건물 높이 근거': async (page) => {
+    await pick(page, '은마', '대치동', '강남구'); await settle(page);
+    await page.waitForFunction(() => document.getElementById('building-basis')?.innerText.includes('OpenStreetMap'), null, { timeout: 20000 });
+    const s = await state(page);
+    ok(!/강력추천|\(매수 유리\)|고평가|신뢰구간|등급 ·/.test(s.val) && /검증 안 됨/.test(s.val), '의견·신뢰도가 보임', s.val.slice(0, 300));
+    ok(/층수 \(자료 없음\)/.test(s.val) && /세대수 \(자료 없음\)/.test(s.val) && /세대수 미상 · 층수 미상/.test(s.val) && /\/ 90/.test(s.val), '빈 값 처리', s.val.slice(0, 400));
+    ok(/5m로 낮게|높이는 기록된 높이나 층수를 환산/.test(s.basis) && s.detail > 50, '건물 근거', [s.basis, s.detail]);
+    const layers = await page.evaluate(() => { const m = window.__map; return { pattern: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-pattern'), op: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-opacity'), base: !!m.getLayer('building-detail') }; });
+    ok(!layers.pattern && layers.op === 1 && layers.base, '외벽 무늬', layers);
+    await page.evaluate(() => document.querySelector('[data-bcolor="heatmap"]').click());
+    ok(await page.evaluate(() => window.__map.getLayoutProperty('building-detail', 'visibility')) === 'none', '높이 색에서는 층선 숨김');
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(900);
+    ok((await state(page)).detail === 0, '닫은 뒤 층선이 남음');
+  },
+  '청약: 오래된 자료라 지난 공고라고 밝힘': async (page) => {
+    const t = await page.evaluate(() => { document.querySelector('.tab-item[data-tab="cyk"]').click(); return document.getElementById('cyk-list').innerText; });
+    ok(/오래된 청약 자료/.test(t) && /2026-07-30/.test(t) && !/접수\/집계중|접수 기간|\b0세대/.test(t), '청약 안내', t.slice(0, 300));
+  },
   '아크로리버파크: 확정 위치로 모두 표시': async (page) => {
     await pick(page, '아크로리버파크', '반포동', '서초구');
     await expectResolved(page, ACRO); await page.waitForTimeout(1200); await shot(page, 'acro');
@@ -267,7 +322,7 @@ const tests = {
     await page.route(url, (r) => r.abort());
     await pick(page, '은마', '대치동', '강남구'); await settle(page, '주변 시설을 불러오지 못해');
     await page.waitForFunction(() => document.getElementById('kakao-roadview-stage')?.dataset.pano);
-    const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/\/ 100/.test(s.val), '점수가 보임'); ok(s.amenities === 0, '시설이 보임');
+    const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/\/ (90|100)/.test(s.val), '점수가 보임'); ok(s.amenities === 0, '시설이 보임');
     await page.unroute(url); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click());
     await expectResolved(page, EUNMA);
   },
@@ -286,7 +341,7 @@ const tests = {
   },
   '대표 핀: 확정된 동안만 원, 닫으면 사라짐': async (page) => {
     await page.evaluate(() => { window.__qa.hold = true; [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')).click(); });
-    await page.waitForTimeout(1500); let s = await state(page); ok(s.rings === 0 && !s.pano && !/\/ 100/.test(s.val), '확인 전에 표시됨', s.val);
+    await page.waitForTimeout(1500); let s = await state(page); ok(s.rings === 0 && !s.pano && !/\/ (90|100)/.test(s.val), '확인 전에 표시됨', s.val);
     await page.evaluate(() => { window.__qa.hold = false; window.__qa.held.forEach(([, f]) => f()); });
     await settle(page);
     await page.waitForFunction(() => window.__map.queryRenderedFeatures({ layers: ['complex-halos-fill'] }).length && window.__map.queryRenderedFeatures({ layers: ['analysis-rings-fill'] }).length && ['complex-halos-fill', 'analysis-rings-fill'].every((id) => window.__map.getLayoutProperty(id, 'visibility') !== 'none'), null, { timeout: 30000 });

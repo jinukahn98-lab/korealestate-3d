@@ -9,6 +9,7 @@ const GRADE_COLORS = {
   buy: GRADE_STYLES.buy.color,
   watch: GRADE_STYLES.watch.color,
   sell: GRADE_STYLES.sell.color,
+  hold: GRADE_STYLES.hold.color,
 };
 
 const CATEGORY_COLORS: Record<FlagshipComplex['category'], string> = {
@@ -81,7 +82,7 @@ export class Native3DLayers {
   private map: maplibregl.Map | null = null;
   private regions: EnrichedRegion[];
   private complexes: FlagshipComplex[];
-  private currentMetric: MetricKey = 'score';
+  private currentMetric: MetricKey = 'price';
   private gradeFilter = 'all';
   private selectedRegion: string | null = null;
   private hoveredRegion: string | null = null;

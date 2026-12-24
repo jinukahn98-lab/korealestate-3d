@@ -1,20 +1,12 @@
 /**
- * K-RE 3D Standalone Fair Value Engine (3-방식 앙상블 적정가 산출 로직)
+ * 단지 참고 가격 계산 (검증되지 않은 가정 모음)
  *
- * Pure, framework-free TypeScript module so it can also be ported directly
- * to a Cloudflare Worker endpoint (e.g. GET /api/valuation) without changes.
+ * 세 방식은 독립된 추정이 아니다. 방식 2는 72%가 방식 1의 값이고, 방식 3은 방식 1에 추세를 곱한 값이다.
+ * 그래서 방식끼리 비슷하다는 사실로 신뢰도나 구간을 만들지 않고, 실제 매매가와 맞춰 본 적도 없으므로
+ * 저평가·고평가나 매수 의견도 내지 않는다.
  *
- * Method 1: 비교사례 헤도닉법 (Comparative Sales / Log-Additive Hedonic, 45%)
- *   - Anchor: actual dong average price (district reports) or gu average price (CF Worker)
- *   - Korean apartment age U-curve (신축 프리미엄 -> 감가 -> 재건축 J-curve option value)
- *   - Logarithmic household liquidity curve, floor/view curve, area elasticity (59/84/114㎡)
- *
- * Method 2: 수익환원·금리민감법 (Implied Rent Capitalization / Jeonse Floor, 30%)
- *   - Derives implied annual rent from district jeonse deposit & conversion rate (전월세전환율)
- *   - Gordon-style capitalization: P = AnnualRent / max(capFloor, r_rate + riskPrem - g_growth)
- *
- * Method 3: 모멘텀·수급 보정법 (Trend & Supply/Demand Adjustment, 25%)
- *   - Uses actual 12-month transaction price slope (damped), KB수급지수, 공급리스크, 개발호재
+ * 세대수·층수·전세·면적이 자료에 없으면 그 항목을 계산에서 빼고 omitted 에 적는다. 평균이나 기본값으로 채우지 않는다.
+ * 오래됐거나 중복 집계된 지역 점수(RegionQuality)도 쓰지 않는다.
  */
 
 import type { NearbyAnalysis } from './geoAnalysis';
@@ -50,26 +42,23 @@ export interface FairValueOutput {
   hasData: boolean;
   basePriceLabel: string;
   basePriceEok: number;
-  refAreaSqm: number;
-  targetAreaSqm: number;
+  /** 기준가의 면적. 모르면 null 이고 면적 환산을 하지 않는다 */
+  refAreaSqm: number | null;
+  targetAreaSqm: number | null;
   interestRatePct: number;
   fairPriceEok: number;
-  fairLowEok: number;
-  fairHighEok: number;
-  dispersionPct: number; // cross-model spread (std dev / mean)
-  confidence: 'high' | 'medium' | 'low';
-  confidenceLabel: string;
   premiumVsBasePct: number;
-  estPyeongPriceMan: number;
-  estJeonseEok: number;
-  estGapEok: number;
-  jeonseRatePct: number;
-  impliedCapRatePct: number;
+  estPyeongPriceMan: number | null;
+  estJeonseEok: number | null;
+  estGapEok: number | null;
+  jeonseRatePct: number | null;
+  impliedCapRatePct: number | null;
   methods: MethodResult[];
   hedonicBreakdown: HedonicBreakdownItem[];
-  verdict: {
-    status: 'undervalued' | 'fair' | 'overvalued';
-    label: string;
+  /** 계산에서 뺀 항목과 이유 */
+  omitted: string[];
+  /** 비교 가격과의 차이. 판정이 아니다 */
+  comparison: {
     gapPct: number;
     compareLabel: string;
     comparePriceEok: number;
@@ -99,7 +88,7 @@ function parseSqm(s: string | undefined): number | null {
 function koreanAgeAdjustment(
   ageYears: number | null,
   category: FlagshipComplex['category'] | undefined,
-  districtScore: number
+  districtScore: number | null
 ): { logAdj: number; reason: string } {
   if (ageYears == null) return { logAdj: 0, reason: '연식 미상' };
   if (ageYears <= 5) return { logAdj: 0.11, reason: `신축 ${ageYears}년차` };
@@ -108,7 +97,8 @@ function koreanAgeAdjustment(
   if (ageYears <= 29) return { logAdj: -0.02 - ((ageYears - 18) / 11) * 0.06, reason: `구축 ${ageYears}년차` };
 
   // 30+ years: 재건축 J-curve option value depends heavily on land tier &사업성
-  const isPrimeReconstruct = category === 'reconstruct' || districtScore >= 78;
+  if (districtScore == null && category !== 'reconstruct') return { logAdj: 0, reason: '재건축 여부 미상' };
+  const isPrimeReconstruct = category === 'reconstruct' || (districtScore ?? 0) >= 78;
   if (isPrimeReconstruct) {
     const rebound = Math.min(0.11, 0.03 + (ageYears - 30) * 0.0045);
     return { logAdj: rebound, reason: `${ageYears}년차 재건축 옵션` };
@@ -131,7 +121,8 @@ function areaPriceScale(targetSqm: number, refSqm: number, isPrime: boolean): nu
 /**
  * Compute damped annualized recent price slope from 12-month monthly history.
  */
-function computeRecentTrendPct(region: EnrichedRegion | null): number {
+function computeRecentTrendPct(region: EnrichedRegion | null): number | null {
+  if (!region || region.quality.monthlyStale) return null;
   const hist = region?.monthlyHistory || [];
   if (hist.length >= 6) {
     const sorted = [...hist].sort((a, b) => a.year_month.localeCompare(b.year_month));
@@ -142,7 +133,7 @@ function computeRecentTrendPct(region: EnrichedRegion | null): number {
       return clamp(chg6m, -10, 14);
     }
   }
-  return clamp((region?.momentumPct ?? 0) * 0.6, -8, 12);
+  return null;
 }
 
 export function calculateFairValue(
@@ -174,23 +165,20 @@ export function calculateFairValue(
   const dongPrice = parseEok(dongRow?.avgPrice);
   const realAvgPrice = realApt && realApt.avgPrice > 0 ? realApt.avgPrice : null;
   const realLatestPrice = realApt && realApt.latestPrice > 0 ? realApt.latestPrice : null;
-  const guPrice = region && region.avgPrice > 0 ? region.avgPrice : null;
+  const guPrice = region?.avgPrice ?? null;
+  const officialScore = region?.quality.reliable ? region.score : null;
+  const omitted: string[] = [];
   const rawBasePrice = realAvgPrice ?? dongPrice ?? realLatestPrice ?? guPrice ?? 0;
 
   const dongAvgArea = parseSqm(dongRow?.avgArea);
   // Note: realApt.avgPrice spans all traded unit sizes, so its anchor area is the dong typical area (clamped 59~115㎡),
   // NOT latestArea (which could be a 39㎡ studio or a 179㎡ penthouse outlier).
-  const refAreaSqm = Math.round(
-    realAvgPrice
-      ? clamp(dongAvgArea ?? 84, 59, 115)
-      : realApt?.latestArea && realApt.latestArea > 15
-        ? realApt.latestArea
-        : (dongAvgArea ?? 84)
-  );
-  const latestUnitAreaSqm =
-    realApt?.latestArea && realApt.latestArea > 15 ? realApt.latestArea : refAreaSqm;
-  const targetAreaSqm = Math.round(options.targetAreaSqm ?? refAreaSqm);
-  const isPrime = (region?.score ?? 0) >= 80 || complex?.category === 'luxury' || complex?.category === 'landmark';
+  const latestUnitAreaSqm = realApt?.latestArea && realApt.latestArea > 15 ? realApt.latestArea : null;
+  const refArea = realAvgPrice || dongPrice ? dongAvgArea : realLatestPrice ? latestUnitAreaSqm : null;
+  const refAreaSqm = refArea == null ? null : Math.round(realAvgPrice ? clamp(refArea, 59, 115) : refArea);
+  const targetAreaSqm = refAreaSqm == null ? null : Math.round(options.targetAreaSqm ?? refAreaSqm);
+  if (refAreaSqm == null) omitted.push('면적 환산 (기준가의 면적 자료 없음)');
+  const isPrime = (officialScore ?? 0) >= 80 || complex?.category === 'luxury' || complex?.category === 'landmark';
 
   if (rawBasePrice <= 0) {
     return {
@@ -201,25 +189,21 @@ export function calculateFairValue(
       targetAreaSqm,
       interestRatePct,
       fairPriceEok: 0,
-      fairLowEok: 0,
-      fairHighEok: 0,
-      dispersionPct: 0,
-      confidence: 'low',
-      confidenceLabel: '데이터 부족',
       premiumVsBasePct: 0,
-      estPyeongPriceMan: 0,
-      estJeonseEok: 0,
-      estGapEok: 0,
-      jeonseRatePct: 0,
-      impliedCapRatePct: 0,
+      estPyeongPriceMan: null,
+      estJeonseEok: null,
+      estGapEok: null,
+      jeonseRatePct: null,
+      impliedCapRatePct: null,
       methods: [],
       hedonicBreakdown: [],
-      verdict: null,
+      omitted,
+      comparison: null,
     };
   }
 
   // Normalize anchor price to target exclusive area (㎡)
-  const areaMult = areaPriceScale(targetAreaSqm, refAreaSqm, isPrime);
+  const areaMult = targetAreaSqm != null && refAreaSqm != null ? areaPriceScale(targetAreaSqm, refAreaSqm, isPrime) : 1;
   const basePriceEok = rawBasePrice * areaMult;
   const basePriceLabel = realAvgPrice
     ? '단지 실거래 평균'
@@ -229,9 +213,10 @@ export function calculateFairValue(
         ? `${region.shortName} 평균`
         : '지역 평균';
 
-  const floors = complex ? complex.maxFloors : Math.max(1, input.estFloors ?? 15);
-  const rawHouseholds = complex?.households ?? (realApt?.households && realApt.households > 0 ? realApt.households : null);
-  const households = rawHouseholds != null && rawHouseholds > 0 ? rawHouseholds : null;
+  const floors = complex?.maxFloors ?? input.estFloors ?? null;
+  const households = complex?.households ?? realApt?.households ?? null;
+  if (floors == null) omitted.push('층수 (자료 없음)');
+  if (households == null) omitted.push('세대수 (자료 없음)');
   const builtYear = complex?.builtYear || (realApt?.buildYear && realApt.buildYear > 1950 ? realApt.buildYear : 0);
   const ageYears = builtYear > 1950 ? Math.max(0, 2026 - builtYear) : null;
   const loc = analysis.scores;
@@ -271,7 +256,8 @@ export function calculateFairValue(
   });
 
   // (e) Age U-curve (신축 -> 감가 -> 재건축 J-curve)
-  const ageRes = koreanAgeAdjustment(ageYears, complex?.category, region?.score ?? 65);
+  const ageRes = koreanAgeAdjustment(ageYears, complex?.category, officialScore);
+  if (ageYears == null || /미상$/.test(ageRes.reason)) omitted.push(`연식 보정 (${ageRes.reason})`);
   const ageLogAdj = ageRes.logAdj * (realAvgPrice ? 0.45 : 1.0);
   if (Math.abs(ageLogAdj) >= 0.005) {
     totalLog += ageLogAdj;
@@ -282,7 +268,7 @@ export function calculateFairValue(
     });
   }
 
-  // (f) Household liquidity (log scale) — or tradeCount proxy when households unavailable
+  // (f) Household liquidity (log scale), and recorded trade volume when households are unknown
   if (households != null && households > 0) {
     const scaleLog =
       complex?.category === 'luxury' && households < 1000
@@ -310,8 +296,10 @@ export function calculateFairValue(
 
   // (g) Floor / view premium
   let floorLog = 0;
-  let floorReason = `${floors}층`;
-  if (floors >= 45) {
+  let floorReason = '';
+  if (floors == null) {
+    // 층수를 모르면 보정하지 않는다.
+  } else if (floors >= 45) {
     floorLog = 0.075;
     floorReason = `${floors}층 초고층 조망`;
   } else if (floors >= 28) {
@@ -347,23 +335,21 @@ export function calculateFairValue(
   // ------------------------------------------------------------------
   // Method 2: 수익환원·금리민감법 (Implied Rent Capitalization)
   // ------------------------------------------------------------------
-  const realJeonseRate = realApt && realApt.jeonseRate >= 15 && realApt.jeonseRate <= 110 ? realApt.jeonseRate : null;
-  const jeonseRatePct = clamp(
-    realJeonseRate ?? (region?.jeonseRate && region.jeonseRate > 0 ? region.jeonseRate : 52),
-    24,
-    88
-  );
+  const realJeonseRate =
+    realApt?.jeonseRate != null && realApt.jeonseRate >= 15 && realApt.jeonseRate <= 110 ? realApt.jeonseRate : null;
+  const guJeonseRate = region && !region.quality.monthlyStale ? region.jeonseRate : null;
+  const knownJeonseRate = realJeonseRate ?? guJeonseRate;
+  const jeonseRatePct = knownJeonseRate == null ? null : clamp(knownJeonseRate, 24, 88);
   // Higher-grade complexes command stronger jeonse retention relative to gu average
-  const jeonseBase = basePriceEok * (jeonseRatePct / 100) * Math.exp(clamp(totalLog * 0.42, -0.08, 0.14));
+  const jeonseBase = jeonseRatePct == null ? null : basePriceEok * (jeonseRatePct / 100) * Math.exp(clamp(totalLog * 0.42, -0.08, 0.14));
 
   // Sticky market conversion rate (전월세전환율 moves slowly vs benchmark rates: ~0.22x slope)
   const conversionRatePct = clamp(4.55 + (interestRatePct - 3.8) * 0.22, 3.8, 5.4);
-  const impliedAnnualRentEok = jeonseBase * (conversionRatePct / 100);
 
   // Expected long-term nominal growth (g) driven by location + ScorerV3 + prime tier
   const trend6m = computeRecentTrendPct(region);
   const expGrowthPct = clamp(
-    0.85 + (loc.total - 60) * 0.02 + (isPrime ? 0.5 : 0) + trend6m * 0.05,
+    0.85 + (loc.total - 60) * 0.02 + (isPrime ? 0.5 : 0) + (trend6m ?? 0) * 0.05,
     0.4,
     2.6
   );
@@ -375,92 +361,87 @@ export function calculateFairValue(
 
   // Blend Gordon capitalized price with anchor-preserving rate elasticity (strictly decreasing in r)
   const rateAnchorElasticity = Math.exp(-0.085 * (interestRatePct - 3.8));
-  const rawGordon = impliedAnnualRentEok / (impliedCapRatePct / 100);
-  const incomePrice = clamp(rawGordon * 0.28 + hedonicPrice * rateAnchorElasticity * 0.72, basePriceEok * 0.62, basePriceEok * 1.65);
+  const incomePrice =
+    jeonseBase == null
+      ? null
+      : clamp(
+          ((jeonseBase * conversionRatePct) / impliedCapRatePct) * 0.28 + hedonicPrice * rateAnchorElasticity * 0.72,
+          basePriceEok * 0.62,
+          basePriceEok * 1.65
+        );
+  if (incomePrice == null) omitted.push('전세 환산 방식 (쓸 수 있는 전세 자료 없음)');
 
   // ------------------------------------------------------------------
   // Method 3: 모멘텀·수급 보정법 (Recent 12m Trend + KB수급지수 + 개발호재)
   // ------------------------------------------------------------------
-  const kbSupplyRaw = parseFloat(String(region?.factors?.['KB수급지수']?.value ?? '100').replace(/[^0-9.]/g, '')) || 100;
-  const kbAdj = clamp((kbSupplyRaw - 100) * 0.0008, -0.03, 0.038);
-  const devScoreRaw = Number(region?.factors?.['개발호재']?.score ?? 4);
-  const devAdj = clamp((devScoreRaw - 4) * 0.006, -0.015, 0.025);
-  const trendAdj = clamp(trend6m * 0.0032, -0.035, 0.048);
-  const momPrice = hedonicPrice * Math.exp(kbAdj + devAdj + trendAdj);
+  const factorOf = (key: string, field: 'score' | 'value'): number | null => {
+    if (!region?.quality.reliable) return null;
+    const n = parseFloat(String(region.factors[key]?.[field] ?? '').replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) ? n : null;
+  };
+  const kbSupply = factorOf('KB수급지수', 'value');
+  const devScore = factorOf('개발호재', 'score');
+  if (region && !region.quality.reliable) omitted.push('KB수급·개발호재 (지역 점수 자료가 오래됐거나 중복 집계됨)');
+  if (region?.quality.monthlyStale) omitted.push(`최근 추세 (월간 시세가 ${region.quality.month || '미상'}까지)`);
+  const hasMomentum = trend6m != null || kbSupply != null || devScore != null;
+  const momPrice = hasMomentum
+    ? hedonicPrice *
+      Math.exp(
+        (kbSupply == null ? 0 : clamp((kbSupply - 100) * 0.0008, -0.03, 0.038)) +
+          (devScore == null ? 0 : clamp((devScore - 4) * 0.006, -0.015, 0.025)) +
+          (trend6m == null ? 0 : clamp(trend6m * 0.0032, -0.035, 0.048))
+      )
+    : null;
 
-  // ------------------------------------------------------------------
-  // Weighted 3-Method Ensemble & Dispersion Confidence
-  // ------------------------------------------------------------------
-  const fairPriceRaw = hedonicPrice * wH + incomePrice * wI + momPrice * wM;
+  // 쓸 수 있는 방식만 남기고 비중을 다시 100% 로 맞춘다.
+  const used = [
+    { key: 'hedonic' as const, label: '단지·입지 보정', price: hedonicPrice, w: wH, summary: '기준가에 역·학교·연식 등 가정치를 곱함' },
+    {
+      key: 'income' as const,
+      label: '전세 환산',
+      price: incomePrice,
+      w: wI,
+      summary: `환산율 ${conversionRatePct.toFixed(1)}% · 자본환원율 ${impliedCapRatePct.toFixed(2)}% 가정 · 72%는 위 값`,
+    },
+    {
+      key: 'momentum' as const,
+      label: '추세 보정',
+      price: momPrice,
+      w: wM,
+      summary: ['위 값에 곱함', trend6m == null ? '' : `추세 ${trend6m >= 0 ? '+' : ''}${trend6m.toFixed(1)}%`, kbSupply == null ? '' : `KB수급 ${kbSupply.toFixed(0)}`]
+        .filter(Boolean)
+        .join(' · '),
+    },
+  ].filter((m): m is typeof m & { price: number } => m.price != null && m.w > 0);
+  const usedWeight = used.reduce((acc, m) => acc + m.w, 0) || 1;
+  const fairPriceRaw = used.length ? used.reduce((acc, m) => acc + m.price * m.w, 0) / usedWeight : hedonicPrice;
   const fairPriceEok = Math.round(fairPriceRaw * 10) / 10;
+  const methods: MethodResult[] = used.map((m) => ({
+    key: m.key,
+    label: m.label,
+    priceEok: Math.round(m.price * 10) / 10,
+    weightPct: Math.round((m.w / usedWeight) * 100),
+    diffFromBasePct: Math.round(((m.price - basePriceEok) / basePriceEok) * 1000) / 10,
+    summary: m.summary,
+  }));
 
-  const mean = (hedonicPrice + incomePrice + momPrice) / 3;
-  const variance =
-    (Math.pow(hedonicPrice - mean, 2) + Math.pow(incomePrice - mean, 2) + Math.pow(momPrice - mean, 2)) / 3;
-  const dispersionPct = Math.round((Math.sqrt(variance) / Math.max(0.1, mean)) * 1000) / 10;
-
-  // Dynamic confidence band from cross-model spread (min ±4%, max ±11%)
-  const bandFrac = clamp(Math.max(0.045, (dispersionPct / 100) * 1.15), 0.045, 0.11);
-  const fairLowEok = Math.round(fairPriceRaw * (1 - bandFrac) * 10) / 10;
-  const fairHighEok = Math.round(fairPriceRaw * (1 + bandFrac) * 10) / 10;
-
-  const confidence: FairValueOutput['confidence'] =
-    dispersionPct <= 4.5 ? 'high' : dispersionPct <= 8.5 ? 'medium' : 'low';
-  const confidenceLabel =
-    confidence === 'high' ? '높음 (모델 일치)' : confidence === 'medium' ? '보통' : '낮음 (변동성 주의)';
-
-  const methods: MethodResult[] = [
-    {
-      key: 'hedonic',
-      label: '비교사례 헤도닉',
-      priceEok: Math.round(hedonicPrice * 10) / 10,
-      weightPct: Math.round(wH * 100),
-      diffFromBasePct: Math.round(((hedonicPrice - basePriceEok) / basePriceEok) * 1000) / 10,
-      summary: `입지·연식U커브·규모·층수 로그 보정`,
-    },
-    {
-      key: 'income',
-      label: '수익환원 (금리민감)',
-      priceEok: Math.round(incomePrice * 10) / 10,
-      weightPct: Math.round(wI * 100),
-      diffFromBasePct: Math.round(((incomePrice - basePriceEok) / basePriceEok) * 1000) / 10,
-      summary: `전월세전환율 ${conversionRatePct.toFixed(1)}% · 캡레이트 ${impliedCapRatePct.toFixed(2)}%`,
-    },
-    {
-      key: 'momentum',
-      label: '모멘텀·수급 보정',
-      priceEok: Math.round(momPrice * 10) / 10,
-      weightPct: Math.round(wM * 100),
-      diffFromBasePct: Math.round(((momPrice - basePriceEok) / basePriceEok) * 1000) / 10,
-      summary: `추세 ${trend6m >= 0 ? '+' : ''}${trend6m.toFixed(1)}% · KB수급 ${kbSupplyRaw.toFixed(0)}`,
-    },
-  ];
-
-  const refPyeong = Math.max(5, targetAreaSqm / 3.3058);
-  const estPyeongPriceMan = Math.round((fairPriceEok * 10000) / refPyeong);
-  const estJeonseEok = Math.round(jeonseBase * 10) / 10;
-  const estGapEok = Math.round((fairPriceEok - estJeonseEok) * 10) / 10;
+  const estPyeongPriceMan = targetAreaSqm == null ? null : Math.round((fairPriceEok * 10000) / Math.max(5, targetAreaSqm / 3.3058));
+  const estJeonseEok = jeonseBase == null ? null : Math.round(jeonseBase * 10) / 10;
+  const estGapEok = estJeonseEok == null ? null : Math.round((fairPriceEok - estJeonseEok) * 10) / 10;
   const premiumVsBasePct = Math.round(((fairPriceEok - basePriceEok) / basePriceEok) * 1000) / 10;
 
-  // Valuation verdict vs user-entered asking price (or latest real transaction normalized to targetAreaSqm)
+  // 비교 가격: 입력한 호가, 없으면 같은 면적으로 환산할 수 있는 최근 실거래
   const asking = options.askingPriceEok && options.askingPriceEok > 0 ? options.askingPriceEok : null;
-  const realLatestScaled = realLatestPrice
-    ? realLatestPrice * areaPriceScale(targetAreaSqm, latestUnitAreaSqm, isPrime)
-    : null;
-  const comparePrice = asking ?? realLatestScaled ?? basePriceEok;
+  const latestScaled =
+    realLatestPrice && latestUnitAreaSqm != null && targetAreaSqm != null
+      ? realLatestPrice * areaPriceScale(targetAreaSqm, latestUnitAreaSqm, isPrime)
+      : null;
+  const comparePrice = asking ?? latestScaled;
   const compareLabel = asking
-    ? '입력 호가'
-    : realLatestScaled
-      ? Math.abs(targetAreaSqm - latestUnitAreaSqm) >= 5
-        ? `최근 실거래(${Math.round(latestUnitAreaSqm)}→${targetAreaSqm}㎡ 환산)`
-        : '최근 실거래'
-      : basePriceLabel;
-  // Positive gapPct means comparePrice is MORE expensive than fairPrice; negative means undervalued!
-  const gapPct = Math.round(((comparePrice - fairPriceEok) / fairPriceEok) * 1000) / 10;
-  const status: 'undervalued' | 'fair' | 'overvalued' =
-    gapPct <= -4.0 ? 'undervalued' : gapPct >= 4.0 ? 'overvalued' : 'fair';
-  const verdictLabel =
-    status === 'undervalued' ? '저평가 (매수 유리)' : status === 'overvalued' ? '고평가 (신중 접근)' : '적정 범위 내';
+    ? '입력한 호가'
+    : latestUnitAreaSqm != null && targetAreaSqm != null && Math.abs(targetAreaSqm - latestUnitAreaSqm) >= 5
+      ? `최근 실거래(${Math.round(latestUnitAreaSqm)}→${targetAreaSqm}㎡ 환산)`
+      : '최근 실거래';
 
   return {
     hasData: true,
@@ -470,25 +451,22 @@ export function calculateFairValue(
     targetAreaSqm,
     interestRatePct,
     fairPriceEok,
-    fairLowEok,
-    fairHighEok,
-    dispersionPct,
-    confidence,
-    confidenceLabel,
     premiumVsBasePct,
     estPyeongPriceMan,
     estJeonseEok,
     estGapEok,
-    jeonseRatePct: Math.round(jeonseRatePct * 10) / 10,
-    impliedCapRatePct: Math.round(impliedCapRatePct * 100) / 100,
+    jeonseRatePct: jeonseRatePct == null ? null : Math.round(jeonseRatePct * 10) / 10,
+    impliedCapRatePct: jeonseBase == null ? null : Math.round(impliedCapRatePct * 100) / 100,
     methods,
     hedonicBreakdown: breakdown,
-    verdict: {
-      status,
-      label: verdictLabel,
-      gapPct,
-      compareLabel,
-      comparePriceEok: Math.round(comparePrice * 10) / 10,
-    },
+    omitted,
+    comparison:
+      comparePrice == null
+        ? null
+        : {
+            gapPct: Math.round(((comparePrice - fairPriceEok) / fairPriceEok) * 1000) / 10,
+            compareLabel,
+            comparePriceEok: Math.round(comparePrice * 10) / 10,
+          },
   };
 }

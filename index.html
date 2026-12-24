@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>K-RE 3D · 실제 아파트 단지 3D 투자 지도</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Crect x='6' y='15' width='5' height='11' rx='2' fill='%2338bdf8'/%3E%3Crect x='13.5' y='6' width='5' height='20' rx='2' fill='%23ff4d6d'/%3E%3Crect x='21' y='11' width='5' height='15' rx='2' fill='%2310e8a5'/%3E%3C/svg%3E" />
-  <meta name="description" content="OpenFreeMap 실제 3D 아파트 건물 + 순수 MapLibre WebGL + Cloudflare Worker 연동 한국 부동산 3D 투자 지도" />
+  <meta name="description" content="OpenStreetMap 외곽 기반 3D 건물 + 순수 MapLibre WebGL + Cloudflare Worker 연동 한국 부동산 3D 투자 지도" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <link rel="preload" href="./data/korea-sigungu.geojson" as="fetch" crossorigin />
@@ -21,7 +21,7 @@
     <div class="loading-card">
       <div class="loading-spinner"></div>
       <div class="loading-title">K-RE 3D 단지 지도 불러오는 중</div>
-      <div class="loading-sub">실제 3D 건물 · 대표 단지 좌표 · 지역 점수</div>
+      <div class="loading-sub">3D 건물 · 대표 단지 좌표 · 지역 시세</div>
     </div>
   </div>
 
@@ -111,12 +111,13 @@
         <input id="region-search" type="search" placeholder="지역 검색 (예: 강남, 분당, 해운대…)" autocomplete="off" />
       </div>
       <div class="metric-mini-row" id="metric-bar">
-        <button class="chip active" data-metric="score">점수</button>
-        <button class="chip" data-metric="price">매매가</button>
+        <button class="chip active" data-metric="price">매매가</button>
         <button class="chip" data-metric="jeonse">전세가율</button>
         <button class="chip" data-metric="momentum">모멘텀</button>
         <button class="chip" data-metric="volume">거래량</button>
+        <button class="chip" data-metric="score">과거 점수</button>
       </div>
+      <div class="data-note" id="score-note"></div>
       <div class="grade-chips" id="grade-chips">
         <button class="chip active" data-grade="all">전체</button>
         <button class="chip" data-grade="strong_buy"><span class="cdot" style="--c:#ff4d6d"></span>강력</button>
@@ -187,8 +188,8 @@
       </div>
       <input id="sun-slider" class="sim-range" type="range" min="0" max="360" step="5" value="145" />
       <div class="color-mode-row" id="color-mode-row">
-        <button class="layer-chip active" data-bcolor="architectural">건축 실사</button>
-        <button class="layer-chip" data-bcolor="heatmap">높이 히트맵</button>
+        <button class="layer-chip active" data-bcolor="architectural">무채색</button>
+        <button class="layer-chip" data-bcolor="heatmap">높이 색</button>
       </div>
     </div>
 
@@ -227,7 +228,7 @@
 
   <!-- ============== LEGEND ============== -->
   <div id="map-legend" class="map-legend glass">
-    <div class="legend-title" id="legend-title">실제 건물 높이 (m)</div>
+    <div class="legend-title" id="legend-title">건물 높이 (m)</div>
     <div id="legend-body" class="legend-body"></div>
     <div class="legend-gtx" id="legend-gtx">
       <span><i style="background:#22d3ee"></i>GTX-A</span>

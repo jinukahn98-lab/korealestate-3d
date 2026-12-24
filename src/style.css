@@ -1224,17 +1224,6 @@ html, body {
   background: linear-gradient(135deg, rgba(148, 163, 184, 0.1), transparent);
   margin-bottom: 8px;
 }
-.cs-grade {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  font-weight: 900;
-  flex-shrink: 0;
-}
 .cs-num {
   font-size: 28px;
   font-weight: 900;
@@ -1353,10 +1342,6 @@ html, body {
 .cf-detail { font-size: 9.8px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ============== 3-Method Fair Value Engine UI ============== */
-.conf-dot { font-weight: 700; }
-.conf-dot.high { color: #10b981; }
-.conf-dot.mid { color: #f59e0b; }
-.conf-dot.low { color: #f43f5e; }
 
 .fv-verdict {
   display: flex;
@@ -1369,12 +1354,6 @@ html, body {
   font-size: 11px;
   border: 1px solid var(--glass-border);
 }
-.fv-verdict.undervalued { color: #059669; background: rgba(16, 185, 129, 0.13); border-color: rgba(16, 185, 129, 0.35); }
-.fv-verdict.fair { color: #0284c7; background: rgba(14, 165, 233, 0.12); border-color: rgba(14, 165, 233, 0.34); }
-.fv-verdict.overvalued { color: #e11d48; background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.34); }
-:root[data-theme='dark'] .fv-verdict.undervalued { color: #34d399; }
-:root[data-theme='dark'] .fv-verdict.fair { color: #38bdf8; }
-:root[data-theme='dark'] .fv-verdict.overvalued { color: #fb7185; }
 
 .fv-methods {
   display: flex;
@@ -2486,3 +2465,9 @@ html, body {
 @media (max-width: 820px) { .dev-chip { min-height: 40px; padding: 8px 14px; } }
 /* 좁은 화면에서 상단 줄이 넘쳐 다크 버튼이 다른 버튼과 겹치지 않게 한다. */
 @media (max-width: 430px) { #mode-pill { display: none; } }
+
+/* 점수를 믿을 수 없을 때: 의견 필터와 가중치 실험을 감춘다 */
+.score-hold #grade-chips,
+.score-hold .tab-item[data-tab='sim'] { display: none; }
+#score-note:empty { display: none; }
+#building-basis:empty { display: none; }

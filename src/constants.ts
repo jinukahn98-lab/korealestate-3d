@@ -26,47 +26,43 @@ export const LIGHTING_MOODS: Record<
     fogColor: string;
     highColor: string;
     horizonBlend: number;
-    buildingOpacity: number;
   }
 > = {
   day: {
     label: '주간',
     icon: '☀',
     basemap: BASEMAPS.day,
-    lightColor: '#fff8ec',
-    lightIntensity: 0.62,
+    lightColor: '#ffffff',
+    lightIntensity: 0.24,
     polar: 48,
     defaultAzimuth: 145,
     fogColor: 'rgba(219, 234, 254, 0.72)',
     highColor: '#60a5fa',
     horizonBlend: 0.14,
-    buildingOpacity: 0.94,
   },
   sunset: {
     label: '노을',
     icon: '◐',
     basemap: BASEMAPS.sunset,
-    lightColor: '#ff9d5c',
-    lightIntensity: 0.78,
+    lightColor: '#ffd9bd',
+    lightIntensity: 0.28,
     polar: 72,
     defaultAzimuth: 252,
     fogColor: 'rgba(253, 186, 116, 0.45)',
     highColor: '#6366f1',
     horizonBlend: 0.18,
-    buildingOpacity: 0.94,
   },
   night: {
     label: '야경',
     icon: '☾',
     basemap: BASEMAPS.night,
-    lightColor: '#7dd3fc',
-    lightIntensity: 0.56,
+    lightColor: '#dbe7f3',
+    lightIntensity: 0.25,
     polar: 42,
     defaultAzimuth: 205,
     fogColor: 'rgba(11, 18, 36, 0.78)',
     highColor: '#0f172a',
     horizonBlend: 0.16,
-    buildingOpacity: 0.92,
   },
 };
 
@@ -109,6 +105,15 @@ export const GRADE_STYLES: Record<
     bg: 'rgba(167, 139, 250, 0.14)',
     border: 'rgba(167, 139, 250, 0.40)',
     emoji: '⚠️',
+  },
+  hold: {
+    label: '판단 보류',
+    short: '보류',
+    color: '#7c8797',
+    glow: '#a3adba',
+    bg: 'rgba(124, 135, 151, 0.14)',
+    border: 'rgba(124, 135, 151, 0.40)',
+    emoji: '',
   },
 };
 

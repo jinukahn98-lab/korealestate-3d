@@ -5,7 +5,7 @@ export interface RawFactor {
 
 export interface RawRegion {
   region: string;
-  total_score: number;
+  total_score: number | null;
   grade: string;
   factors: string | Record<string, RawFactor>;
   version: string;
@@ -106,7 +106,23 @@ export interface SnapshotPayload {
   weights: WeightRow[];
 }
 
-export type GradeKey = 'strong_buy' | 'buy' | 'watch' | 'sell';
+/** hold: 점수가 오래됐거나 잘못 집계돼 의견을 내지 않는다 */
+export type GradeKey = 'strong_buy' | 'buy' | 'watch' | 'sell' | 'hold';
+
+export interface RegionQuality {
+  /** 원본 점수와 의견을 지금 써도 되는지 */
+  reliable: boolean;
+  reasons: string[];
+  scoreDate: string;
+  /** 점수 계산 때 센 개발호재 건수 (없으면 null) */
+  devCounted: number | null;
+  /** 중복을 합친 고유 사업 수 */
+  devUnique: number;
+  devInflated: boolean;
+  /** 월간 시세의 마지막 달 (YYYY-MM) */
+  month: string;
+  monthlyStale: boolean;
+}
 
 export type MetricKey =
   | 'score'
@@ -126,8 +142,9 @@ export interface EnrichedRegion {
   code: string;
   lng: number;
   lat: number;
-  baseScore: number;
-  score: number;
+  baseScore: number | null;
+  score: number | null;
+  quality: RegionQuality;
   scoreDelta: number;
   rank: number;
   gradeRaw: string;
@@ -143,11 +160,11 @@ export interface EnrichedRegion {
   devCount: number;
   devImpactSum: number;
   cheongyakItems: CheongyakItem[];
-  avgPrice: number;
-  jeonseRate: number;
-  tradeCount: number;
-  momentumPct: number;
-  momentumScore: number;
+  /** 아래 값은 자료에 없으면 null 이다. 0 이나 평균으로 채우지 않는다. */
+  avgPrice: number | null;
+  jeonseRate: number | null;
+  tradeCount: number | null;
+  momentumPct: number | null;
 }
 
 export interface CameraPreset {
@@ -176,13 +193,14 @@ export interface RealAptComplex {
   lat: number;
   buildYear: number;
   latestPrice: number;
-  latestArea: number;
+  latestArea: number | null;
   latestDate: string;
   avgPrice: number;
   tradeCount: number;
-  jeonse: number;
-  jeonseRate: number;
-  households: number;
+  /** 전세 거래·세대수는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
+  jeonse: number | null;
+  jeonseRate: number | null;
+  households: number | null;
   /** 동 단위 추정 좌표로라도 지도에 찍을 수 있는지. 단지의 확정 위치라는 뜻은 아니다. */
   coordUsable: boolean;
 }

@@ -1,3 +1,4 @@
+import { fmt } from './data';
 import type { Development } from './developments';
 import type {
   CheongyakItem,
@@ -176,7 +177,7 @@ export class UnifiedSearchEngine {
     // 1. Regions (scored + unscored apt-only regions)
     for (const r of regions) {
       const cnt = aptCountByRegion.get(r.region) || 0;
-      const avg = r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—';
+      const avg = fmt(r.avgPrice, 1, '억');
       pushEntry(
         {
           kind: 'region',
@@ -184,7 +185,7 @@ export class UnifiedSearchEngine {
           title: r.shortName,
           subtitle: `${r.province}${cnt > 0 ? ` · ${cnt}단지` : ''}`,
           badge: '지역',
-          meta: `${r.score.toFixed(1)}점 · ${avg}`,
+          meta: `평균 ${avg}`,
           regionName: r.region,
           score: 0,
           region: r,
@@ -192,7 +193,7 @@ export class UnifiedSearchEngine {
         },
         r.shortName,
         `${r.region} ${r.province}`,
-        140 + r.score * 0.4
+        170
       );
     }
     for (const [rName, cnt] of aptCountByRegion.entries()) {

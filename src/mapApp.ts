@@ -1,9 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import {
-  getFacadePatternExpression,
-  getRoofColorExpression,
-  installBuildingFacadeImages,
-} from './buildingTextures';
+import { BUILDING_FILTER, FLAT_FILTER, flatColor, buildingBasis, buildingPaint, detailFeatures, detailPaint, footprintsNear, type BuildingBasis } from './buildings';
 import {
   CAMERA_PRESETS,
   COMPLEX_ZOOM_THRESHOLD,
@@ -11,7 +7,7 @@ import {
   LIGHTING_MOODS,
 } from './constants';
 import { loadPoisAround, type PoiFeature } from './amenityTiles';
-import { colorForMetric, computeMetricBounds, getMetricNormalized } from './data';
+import { colorForMetric, computeMetricBounds, formatMetricValue, getMetricNormalized } from './data';
 import {
   AMENITY_META,
   classifySchool,
@@ -66,6 +62,8 @@ export interface MapCallbacks {
   onSelectRealApt: (apt: RealAptComplex | null, analysis: NearbyAnalysis | null) => void;
   onSelectBuilding: (ctx: PickedBuildingContext) => void;
   onUpdateAnalysis: (analysis: NearbyAnalysis) => void;
+  /** 확정 위치 둘레 3D 건물의 근거. 선택이 바뀌면 null */
+  onBuildingBasis: (basis: BuildingBasis | null) => void;
   onZoomChange: (zoom: number, isComplexView: boolean) => void;
 }
 
@@ -96,59 +94,8 @@ const GRADE_COLORS = {
   buy: GRADE_STYLES.buy.color,
   watch: GRADE_STYLES.watch.color,
   sell: GRADE_STYLES.sell.color,
+  hold: GRADE_STYLES.hold.color,
 };
-
-function architecturalBuildingColor(mood: TimeOfDay): maplibregl.ExpressionSpecification {
-  if (mood === 'night') {
-    return [
-      'coalesce',
-      ['get', 'colour'],
-      [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'render_height'], 12],
-        0, '#272a33',
-        18, '#283242',
-        45, '#2b3b54',
-        85, '#30496c',
-        140, '#3c6291',
-        240, '#4f7cb0',
-      ],
-    ];
-  }
-  if (mood === 'sunset') {
-    return [
-      'coalesce',
-      ['get', 'colour'],
-      [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'render_height'], 12],
-        0, '#e5d4c2',
-        18, '#ecdbc9',
-        45, '#f0e2d2',
-        85, '#edd9c6',
-        140, '#b5bfd0',
-        240, '#f3b784',
-      ],
-    ];
-  }
-  return [
-    'coalesce',
-    ['get', 'colour'],
-    [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['get', 'render_height'], 12],
-      0, '#e6dfd4',
-      18, '#ece6dc',
-      45, '#f0ece4',
-      85, '#eef1f6',
-      140, '#a6c1db',
-      240, '#89aecf',
-    ],
-  ];
-}
 
 const OVERLAY_LAYERS = ['analysis-rings-fill', 'analysis-rings-line', 'analysis-lines-layer'];
 const DEVELOPMENT_LAYERS = ['area', 'other', 'outline', 'line', 'minor', 'stop', 'stop-name'].map((k) => `development-${k}`);
@@ -171,7 +118,7 @@ export class MapApp {
   private regionByName = new Map<string, EnrichedRegion>();
   private regionBoundsMap = new Map<string, [[number, number], [number, number]]>();
   private baseGeojson: GeoJSON.FeatureCollection;
-  private currentMetric: MetricKey = 'score';
+  private currentMetric: MetricKey = 'price';
   private gradeFilter = 'all';
   private selectedName: string | null = null;
   private selectedComplexId: string | null = null;
@@ -186,6 +133,9 @@ export class MapApp {
   private analysisSeq = 0;
   private overlayGen = 0;
   private overlayAt = '';
+  /** 위치가 확정된 동안만 값이 있다 */
+  private detailAt: { lng: number; lat: number } | null = null;
+  private detailDrawn = false;
   private mood: TimeOfDay = 'day';
   private sunAzimuth = LIGHTING_MOODS.day.defaultAzimuth;
   private buildingColorMode: BuildingColorMode = 'architectural';
@@ -297,7 +247,10 @@ export class MapApp {
     this.map.on('zoomend', () => this.syncMarkerVisibility());
     this.map.on('moveend', () => this.syncMarkerVisibility());
 
-    this.map.on('idle', () => this.syncMarkerVisibility());
+    this.map.on('idle', () => {
+      this.syncMarkerVisibility();
+      this.drawBuildingDetail();
+    });
 
     if (this.lite) this.lowerResolutionWhenSlow();
     this.bindInteractions();
@@ -446,14 +399,7 @@ export class MapApp {
       type: 'FeatureCollection',
       features: this.regions.map((r) => {
         const aptCount = this.aptCountByRegion.get(r.region) || 0;
-        const metricTxt =
-          this.currentMetric === 'price' && r.avgPrice > 0
-            ? `${r.avgPrice.toFixed(1)}억`
-            : this.currentMetric === 'jeonse' && r.jeonseRate > 0
-              ? `${r.jeonseRate.toFixed(0)}%`
-              : this.currentMetric === 'momentum'
-                ? `${r.momentumPct > 0 ? '+' : ''}${r.momentumPct.toFixed(1)}%`
-                : `${r.score.toFixed(0)}점`;
+        const metricTxt = formatMetricValue(r, this.currentMetric);
         const sub = aptCount > 0 ? `${metricTxt} · ${aptCount}단지` : metricTxt;
         return {
           type: 'Feature',
@@ -494,7 +440,7 @@ export class MapApp {
               ['linear'],
               ['zoom'],
               10.5, REGION_FILL_OPACITY,
-              13.2, this.buildingColorMode === 'heatmap' ? 0.16 : 0.03,
+              13.2, this.buildingColorMode === 'heatmap' ? 0.16 : 0,
             ],
           },
         },
@@ -1054,95 +1000,94 @@ export class MapApp {
   }
 
   private installRealBuildings3D(): void {
-    for (const oldId of ['building-3d', 'real-buildings-3d', 'real-buildings-roof', 'real-buildings-outline']) {
+    for (const oldId of ['building', 'building-top', 'building-3d', 'real-buildings-flat', 'real-buildings-outline', 'real-buildings-3d', 'building-detail']) {
       if (this.map.getLayer(oldId)) this.map.removeLayer(oldId);
     }
     if (!this.map.getSource('openmaptiles')) return;
-
-    installBuildingFacadeImages(this.map, this.mood);
-
     const labelLayerId = this.findFirstLabelLayer();
-    const isDark = this.mood === 'night';
-    const isArch = this.buildingColorMode === 'architectural';
-    const vis = this.toggles.buildings3d ? 'visible' : 'none';
-
-    // 1. Subtle ground contact shadow outline around building footprints
+    const visibility = this.toggles.buildings3d ? 'visible' : 'none';
+    this.map.addLayer(
+      {
+        id: 'real-buildings-flat',
+        source: 'openmaptiles',
+        'source-layer': 'building',
+        type: 'fill',
+        minzoom: 13,
+        filter: FLAT_FILTER,
+        layout: { visibility },
+        paint: { 'fill-color': flatColor(this.mood), 'fill-antialias': false },
+      },
+      labelLayerId
+    );
+    // 가까이 볼 때만 땅과 만나는 선을 그린다.
     this.map.addLayer(
       {
         id: 'real-buildings-outline',
         source: 'openmaptiles',
         'source-layer': 'building',
         type: 'line',
-        minzoom: this.lite ? 15.5 : 13.0,
+        minzoom: this.lite ? 16 : 15,
         filter: ['!=', ['get', 'hide_3d'], true],
-        layout: { visibility: vis },
+        layout: { visibility },
         paint: {
-          'line-color': isDark ? 'rgba(2, 6, 23, 0.72)' : 'rgba(15, 23, 42, 0.22)',
-          'line-width': ['interpolate', ['linear'], ['zoom'], 13.0, 0.8, 15.5, 2.0],
-          'line-blur': 0.6,
+          'line-color': this.mood === 'night' ? 'rgba(2, 6, 23, 0.6)' : 'rgba(60, 60, 55, 0.22)',
+          'line-width': 1.2,
         },
       },
       labelLayerId
     );
-
-    // 2. Extruded building walls with procedural Korean architectural facade pattern
-    const wallPaint: maplibregl.FillExtrusionLayerSpecification['paint'] = {
-      'fill-extrusion-color': this.getBuildingColorExpression(),
-      'fill-extrusion-height': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        12.0, ['*', ['coalesce', ['get', 'render_height'], 12], 0.45],
-        13.2, ['coalesce', ['get', 'render_height'], 12],
-      ],
-      'fill-extrusion-base': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        12.0, 0,
-        13.2, ['coalesce', ['get', 'render_min_height'], 0],
-      ],
-      'fill-extrusion-opacity': isArch ? 0.98 : LIGHTING_MOODS[this.mood].buildingOpacity,
-      'fill-extrusion-vertical-gradient': true,
-    };
-    if (isArch) {
-      wallPaint['fill-extrusion-pattern'] = getFacadePatternExpression(this.mood);
-    }
-
     this.map.addLayer(
       {
         id: 'real-buildings-3d',
         source: 'openmaptiles',
         'source-layer': 'building',
         type: 'fill-extrusion',
-        minzoom: 12,
-        filter: ['!=', ['get', 'hide_3d'], true],
-        layout: { visibility: vis },
-        paint: wallPaint,
+        minzoom: 14,
+        filter: BUILDING_FILTER,
+        layout: { visibility },
+        paint: buildingPaint(this.buildingColorMode, this.mood),
       },
       labelLayerId
     );
-
-    // 3. Clean concrete/slate rooftop cap (prevents facade windows appearing on roofs)
+    if (!this.map.getSource('building-detail')) {
+      this.map.addSource('building-detail', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 });
+    }
     this.map.addLayer(
       {
-        id: 'real-buildings-roof',
-        source: 'openmaptiles',
-        'source-layer': 'building',
+        id: 'building-detail',
+        source: 'building-detail',
         type: 'fill-extrusion',
-        // 지붕은 건물을 한 번 더 그리는 단계라, 휴대폰에서는 가까이 볼 때만 그린다.
-        minzoom: this.lite ? 15 : 13.0,
-        filter: ['!=', ['get', 'hide_3d'], true],
-        layout: { visibility: isArch && this.toggles.buildings3d ? 'visible' : 'none' },
-        paint: {
-          'fill-extrusion-color': getRoofColorExpression(this.mood),
-          'fill-extrusion-base': ['-', ['coalesce', ['get', 'render_height'], 12], 0.05],
-          'fill-extrusion-height': ['+', ['coalesce', ['get', 'render_height'], 12], 0.45],
-          'fill-extrusion-opacity': 0.99,
-        },
+        minzoom: 14.5,
+        layout: { visibility: this.detailVisibility() },
+        paint: detailPaint(this.mood),
       },
       labelLayerId
     );
+    this.detailDrawn = false;
+  }
+
+  private detailVisibility(): 'visible' | 'none' {
+    return this.toggles.buildings3d && this.buildingColorMode === 'architectural' ? 'visible' : 'none';
+  }
+
+  /** 확정된 위치의 둘레 건물에만 층 간격 참고선을 그리고, 그 근거를 화면에 알린다. 타일이 다 온 뒤 한 번만 한다. */
+  private drawBuildingDetail(): void {
+    const at = this.detailAt;
+    if (!at || this.detailDrawn || this.map.getZoom() < 14 || !this.map.getBounds().contains([at.lng, at.lat])) return;
+    const source = this.map.getSource('building-detail') as maplibregl.GeoJSONSource | undefined;
+    if (!source) return;
+    this.detailDrawn = true;
+    const near = footprintsNear(this.map.querySourceFeatures('openmaptiles', { sourceLayer: 'building' }), at.lng, at.lat);
+    source.setData(detailFeatures(near, at.lng, at.lat));
+    this.cb.onBuildingBasis(buildingBasis(near, at.lng, at.lat));
+  }
+
+  private setDetailAt(at: { lng: number; lat: number } | null): void {
+    this.detailAt = at;
+    this.detailDrawn = false;
+    if (at) return;
+    (this.map.getSource('building-detail') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] });
+    this.cb.onBuildingBasis(null);
   }
 
   private installAnalysisOverlayLayers(): void {
@@ -1360,6 +1305,7 @@ export class MapApp {
 
   private cancelAnalysis(): void {
     this.analysisSeq++;
+    this.setDetailAt(null);
     this.analysisAbort?.abort();
     this.analysisAbort = null;
     this.analysisTarget = null;
@@ -1402,6 +1348,8 @@ export class MapApp {
   }
 
   private showResolvedPosition(loc: ConfirmedLocation, target: NonNullable<MapApp['analysisTarget']>): void {
+    this.setDetailAt({ lng: loc.lng, lat: loc.lat });
+    this.map.triggerRepaint();
     // 목록에서 고른 단지가 대표 단지와 같은 곳이면, 손으로 넣은 대표 핀 좌표도 함께 바로잡는다.
     const flagship = this.complexMarkers.find(({ complex: c }) =>
       target.flagshipId
@@ -1644,23 +1592,6 @@ export class MapApp {
     });
   }
 
-  private getBuildingColorExpression(): maplibregl.ExpressionSpecification {
-    if (this.buildingColorMode === 'heatmap') {
-      const isDark = this.mood === 'night';
-      return [
-        'interpolate',
-        ['linear'],
-        ['coalesce', ['get', 'render_height'], 12],
-        0, isDark ? '#1e293b' : '#cbd5e1',
-        20, '#38bdf8',
-        45, '#10e8a5',
-        75, '#facc15',
-        110, '#ff4d6d',
-      ];
-    }
-    return architecturalBuildingColor(this.mood);
-  }
-
   private applyLighting(): void {
     const m = LIGHTING_MOODS[this.mood];
     this.map.setLight({
@@ -1886,24 +1817,9 @@ export class MapApp {
 
   public setBuildingColorMode(mode: BuildingColorMode): void {
     this.buildingColorMode = mode;
-    const isArch = mode === 'architectural';
     if (this.map.getLayer('real-buildings-3d')) {
-      installBuildingFacadeImages(this.map, this.mood);
-      if (isArch) {
-        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-pattern', getFacadePatternExpression(this.mood));
-        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-opacity', 0.98);
-      } else {
-        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-pattern', undefined);
-        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-color', this.getBuildingColorExpression());
-        this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-opacity', LIGHTING_MOODS[this.mood].buildingOpacity);
-      }
-    }
-    if (this.map.getLayer('real-buildings-roof')) {
-      this.map.setLayoutProperty(
-        'real-buildings-roof',
-        'visibility',
-        isArch && this.toggles.buildings3d ? 'visible' : 'none'
-      );
+      this.map.setPaintProperty('real-buildings-3d', 'fill-extrusion-color', buildingPaint(mode, this.mood)['fill-extrusion-color']);
+      this.map.setLayoutProperty('building-detail', 'visibility', this.detailVisibility());
     }
     if (this.map.getLayer('sigungu-fill')) {
       this.map.setPaintProperty('sigungu-fill', 'fill-opacity', [
@@ -1911,7 +1827,7 @@ export class MapApp {
         ['linear'],
         ['zoom'],
         10.5, REGION_FILL_OPACITY,
-        13.2, mode === 'heatmap' ? 0.2 : 0.03,
+        13.2, mode === 'heatmap' ? 0.2 : 0,
       ]);
     }
   }
@@ -1954,9 +1870,11 @@ export class MapApp {
     if (this.map.getLayer('real-buildings-outline')) {
       this.map.setLayoutProperty('real-buildings-outline', 'visibility', this.toggles.buildings3d ? 'visible' : 'none');
     }
-    if (this.map.getLayer('real-buildings-roof')) {
-      const showRoof = this.toggles.buildings3d && this.buildingColorMode === 'architectural';
-      this.map.setLayoutProperty('real-buildings-roof', 'visibility', showRoof ? 'visible' : 'none');
+    if (this.map.getLayer('real-buildings-flat')) {
+      this.map.setLayoutProperty('real-buildings-flat', 'visibility', this.toggles.buildings3d ? 'visible' : 'none');
+    }
+    if (this.map.getLayer('building-detail')) {
+      this.map.setLayoutProperty('building-detail', 'visibility', this.detailVisibility());
     }
     if (this.map.getLayer('sigungu-fill')) {
       this.map.setLayoutProperty('sigungu-fill', 'visibility', this.toggles.boundaries ? 'visible' : 'none');

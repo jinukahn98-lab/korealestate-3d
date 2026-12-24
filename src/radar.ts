@@ -44,9 +44,11 @@ export function renderFactorRadarSvg(
   }).join('');
 
   const dataPts = RADAR_KEYS.map((key, i) => {
-    const score = Number(factors[key]?.score) || 0;
+    // 자료가 없는 항목은 가운데(0)에 두고 이름 뒤에 '없음'을 적는다.
+    const known = factors[key]?.score != null;
+    const score = known ? Number(factors[key].score) : 0;
     const max = FACTOR_MAX[key] || 10;
-    const ratio = Math.max(0.06, Math.min(1, score / max));
+    const ratio = Math.max(known ? 0.06 : 0, Math.min(1, score / max));
     return pt(i, ratio);
   });
   const poly = dataPts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
@@ -70,7 +72,7 @@ export function renderFactorRadarSvg(
             : key === '지역계층'
               ? '급지'
               : key;
-    return `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${labelCol}">${short}</text>`;
+    return `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${labelCol}">${short}${factors[key]?.score == null ? ' 없음' : ''}</text>`;
   }).join('');
 
   return `

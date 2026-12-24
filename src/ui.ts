@@ -14,7 +14,11 @@ import {
   formatMetricValue,
   getMetricNormalized,
   isCheongyakClosed,
+  todayKst,
   isStale,
+  fmt,
+  getMetricValue,
+  positive,
   type CoreDataset,
   type DataDates,
 } from './data';
@@ -44,7 +48,9 @@ import {
   type SearchCategory,
   type UnifiedSearchItem,
 } from './searchEngine';
+import { describeBasis, type BuildingBasis } from './buildings';
 import type { BuildingHoverInfo, MapApp, PickedBuildingContext } from './mapApp';
+import { uniqueProjects } from './scoreQuality';
 import type {
   BuildingColorMode,
   CheongyakItem,
@@ -75,6 +81,7 @@ const GRADE_COLORS = {
   buy: GRADE_STYLES.buy.color,
   watch: GRADE_STYLES.watch.color,
   sell: GRADE_STYLES.sell.color,
+  hold: GRADE_STYLES.hold.color,
 };
 
 const DEV_TYPE_LABEL: Record<string, string> = {
@@ -117,13 +124,15 @@ function renderPriceTrendChart(canvas: HTMLCanvasElement, ...args: [MonthlyStat[
 
 function cheongyakStatus(c: CheongyakItem): string {
   // 원자료의 경쟁률은 단위가 확인되지 않았고 보도된 결과와 크게 다른 값이 있어 표시하지 않는다.
-  return isCheongyakClosed(c) ? '마감 · 경쟁률 확인 필요' : '접수/집계중';
+  if (!c.pblanc_end) return '일정 미상';
+  if (isCheongyakClosed(c)) return '마감 · 경쟁률 확인 필요';
+  return c.pblanc_start && c.pblanc_start.slice(0, 10) > todayKst() ? '접수 예정' : '접수 기간';
 }
 
 export class MapUI {
   private mapApp: MapApp;
   private state: UIState;
-  private currentMetric: MetricKey = 'score';
+  private currentMetric: MetricKey = 'price';
   private gradeFilter = 'all';
   private searchQuery = '';
   private aptSearchQuery = '';
@@ -138,6 +147,7 @@ export class MapUI {
   private selectedComplex: FlagshipComplex | null = null;
   private selectedRealApt: RealAptComplex | null = null;
   private selectedBuilding: PickedBuildingContext | null = null;
+  private buildingBasis: BuildingBasis | null = null;
   private selectedBuildingMeta: ReverseGeocodeResult | null = null;
   private activeAnalysis: NearbyAnalysis | null = null;
   private amenityFilter: AmenityCategory | 'all' = 'all';
@@ -339,6 +349,34 @@ export class MapUI {
     }
   }
 
+  /** 모든 지역 점수를 지금 의견으로 써도 되는지. 하나라도 아니면 순위·의견이 섞여 틀리므로 모두 숨긴다. */
+  private scoresReliable(): boolean {
+    return this.state.regions.length > 0 && this.state.regions.every((r) => r.quality.reliable);
+  }
+
+  /** 월간 시세가 어느 달까지 있는지: '2026-05 42곳, …' */
+  private monthCoverage(): string {
+    const counts = new Map<string, number>();
+    for (const r of this.state.regions) counts.set(r.quality.month || '없음', (counts.get(r.quality.month || '없음') ?? 0) + 1);
+    return [...counts].sort((a, b) => b[0].localeCompare(a[0])).map(([m, n]) => `${m} ${n}곳`).join(', ');
+  }
+
+  /** 점수를 믿을 수 없으면 등급 필터와 가중치 실험을 감추고 이유를 적는다. */
+  private renderScoreState(): void {
+    const ok = this.scoresReliable();
+    document.body.classList.toggle('score-hold', !ok);
+    document.querySelector('#metric-bar [data-metric="score"]')!.textContent = ok ? '점수' : '과거 점수';
+    if (!ok && this.gradeFilter !== 'all') {
+      this.gradeFilter = 'all';
+      this.mapApp.setGradeFilter('all');
+      document.querySelectorAll<HTMLElement>('#grade-chips .chip').forEach((c) => c.classList.toggle('active', c.dataset.grade === 'all'));
+    }
+    const inflated = this.state.regions.filter((r) => r.quality.devInflated).length;
+    document.getElementById('score-note')!.innerHTML = ok
+      ? ''
+      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. 월간 시세: ${esc(this.monthCoverage())}.`;
+  }
+
   private renderSourcePill(): void {
     const pill = document.getElementById('source-pill')!;
     const { trade, score, cheongyakEnd } = this.state.dataDates;
@@ -348,7 +386,8 @@ export class MapUI {
     pill.classList.toggle('snapshot', this.aptsStatus !== 'loading' && isStale(trade));
     pill.title = [
       `실거래: ${trade || '미상'}까지`,
-      `지역 점수: ${score || '미상'} 계산`,
+      `지역 점수: ${score || '미상'} 계산${this.scoresReliable() ? '' : ' (의견 표시 안 함)'}`,
+      `월간 시세: ${this.monthCoverage()}`,
       `청약: 마지막 마감 ${cheongyakEnd || '미상'}`,
       this.state.sourceMode === 'snapshot' ? '서버에 연결하지 못해 저장된 자료를 표시 중' : '',
     ]
@@ -360,14 +399,14 @@ export class MapUI {
     if (this.isComplexView === isComplexView) return;
     this.isComplexView = isComplexView;
     const modePill = document.getElementById('mode-pill')!;
-    modePill.textContent = isComplexView ? '단지 3D' : '광역 스코어';
+    modePill.textContent = isComplexView ? '단지 3D' : '지역 지도';
     modePill.classList.toggle('macro', !isComplexView);
     this.renderLegend();
   }
 
   private renderKPIs(): void {
+    this.renderScoreState();
     const regs = this.state.regions;
-    const top = regs.reduce((a, b) => (b.score > a.score ? b : a), regs[0]);
     const el = document.getElementById('brand-kpis')!;
     const aptCount =
       this.aptsStatus === 'ready' ? `<strong>${this.state.sudogwonApts.length.toLocaleString('ko-KR')}</strong>단지`
@@ -377,7 +416,7 @@ export class MapUI {
       <span class="dot">·</span>
       <span>지역 <strong>${regs.length}</strong></span>
       <span class="dot">·</span>
-      <span>최고 <strong>${top ? top.score.toFixed(1) : '—'}</strong></span>
+      <span>개발 사업 <strong>${this.projects.length}</strong></span>
     `;
   }
 
@@ -692,7 +731,7 @@ export class MapUI {
     if (!list) {
       const value: Record<typeof this.aptSort, (a: RealAptComplex) => number> = {
         price: (a) => a.latestPrice || a.avgPrice,
-        jeonse: (a) => a.jeonseRate,
+        jeonse: (a) => a.jeonseRate ?? -1,
         year: (a) => a.buildYear,
         trades: (a) => a.tradeCount,
       };
@@ -819,7 +858,7 @@ export class MapUI {
         const shortReg = this.shortRegionLabel(a.region);
         const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
         const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '연식미상';
-        const jr = a.jeonseRate > 0 ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
+        const jr = a.jeonseRate != null ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
         return `
           <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0">
             <div class="mc-top">
@@ -830,7 +869,7 @@ export class MapUI {
               <span class="mc-tag">${a.tradeCount}건</span>
             </div>
             <div class="mc-meta">
-              <span>${a.latestArea.toFixed(0)}㎡${jr}</span>
+              <span>${fmt(a.latestArea, 0, '㎡')}${jr}</span>
               <strong style="color:var(--accent)">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
             </div>
           </div>`;
@@ -864,14 +903,7 @@ export class MapUI {
         if (!q) return true;
         return r.region.toLowerCase().includes(q) || r.shortName.toLowerCase().includes(q);
       })
-      .sort((a, b) => {
-        if (this.currentMetric === 'score') return b.score - a.score;
-        if (this.currentMetric === 'price') return b.avgPrice - a.avgPrice;
-        if (this.currentMetric === 'jeonse') return b.jeonseRate - a.jeonseRate;
-        if (this.currentMetric === 'momentum') return b.momentumPct - a.momentumPct;
-        if (this.currentMetric === 'volume') return b.tradeCount - a.tradeCount;
-        return b.devImpactSum - a.devImpactSum;
-      });
+      .sort((a, b) => (getMetricValue(b, this.currentMetric) ?? -Infinity) - (getMetricValue(a, this.currentMetric) ?? -Infinity));
 
     if (!filtered.length) {
       host.innerHTML = `<div style="padding:28px 12px;text-align:center;color:var(--text-muted);font-size:12px;">조건에 맞는 지역이 없습니다.</div>`;
@@ -897,14 +929,14 @@ export class MapUI {
               <span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>
               <div class="r-names">
                 <div class="r-name">${esc(r.shortName)}${aptCnt > 0 ? `<small class="r-apt-cnt">${aptCnt}단지</small>` : ''}</div>
-                <div class="r-sub">${esc(r.province)} · ${r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'} · 전세 ${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(0)}%` : '—'}</div>
+                <div class="r-sub">${esc(r.province)} · ${esc(r.quality.month || '월 미상')} · ${fmt(r.avgPrice, 1, '억')} · 전세 ${fmt(r.jeonseRate, 0, '%')}</div>
               </div>
             </div>
             <div class="r-right">
               <span class="r-metric" style="color:${metricColor}">${formatMetricValue(r, this.currentMetric)}</span>
               <div style="display:flex;align-items:center;gap:4px;">
                 ${deltaHtml}
-                <span class="r-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.short}</span>
+                ${r.quality.reliable ? `<span class="r-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.short}</span>` : ''}
               </div>
             </div>
           </button>`;
@@ -972,7 +1004,7 @@ export class MapUI {
     if (this.deferPane('dev')) return;
     const host = document.getElementById('dev-list')!;
     host.innerHTML = this.projects.length
-      ? this.projects.map((d) => this.devCard(d)).join('')
+      ? `<div class="data-note">고유 사업 ${this.projects.length}개입니다. 원자료 ${this.state.development.length}행에서 같은 사업의 반복을 합쳤습니다.</div>${this.projects.map((d) => this.devCard(d)).join('')}`
       : '<div class="data-note">호재 자료가 없습니다.</div>';
     this.bindDevButtons(host);
   }
@@ -1057,9 +1089,10 @@ export class MapUI {
     if (this.deferPane('cyk')) return;
     const host = document.getElementById('cyk-list')!;
     const items = this.state.cheongyak;
-    const noneOpen = items.every(isCheongyakClosed);
+    const end = this.state.dataDates.cheongyakEnd;
+    const noneOpen = isStale(end) || items.every(isCheongyakClosed);
     const notice = noneOpen
-      ? `<div class="data-note">접수 중인 공고가 자료에 없습니다. 마지막 마감일은 ${esc(this.state.dataDates.cheongyakEnd || '미상')}입니다.</div>`
+      ? `<div class="data-note">${isStale(end) ? '오래된 청약 자료입니다. ' : ''}마지막 마감일이 ${esc(end || '미상')}이라 지금 접수 중인 공고는 이 자료로 알 수 없습니다. 아래는 지난 공고입니다.</div>`
       : '';
     const ratioNote = '<div class="data-note">경쟁률은 원자료 값이 보도된 청약 결과와 맞지 않아 표시하지 않습니다. 청약홈에서 확인해 주세요.</div>';
     host.innerHTML = notice + ratioNote + items
@@ -1073,7 +1106,7 @@ export class MapUI {
                 <div class="mc-region">${esc(c.region)}</div>
                 <div class="mc-title">${esc(c.pblanc_name)}</div>
               </div>
-              <span class="mc-tag">${Number(c.total_supply || 0).toLocaleString('ko-KR')}세대</span>
+              <span class="mc-tag">${fmt(positive(c.total_supply), 0, '세대')}</span>
             </div>
             <div class="mc-meta">
               <span>${esc(c.pblanc_start || '—')} ~ ${esc((c.pblanc_end || '').slice(5))}</span>
@@ -1155,10 +1188,11 @@ export class MapUI {
 
     if (this.isComplexView) {
       if (this.buildingColorMode === 'heatmap') {
-        titleEl.textContent = '실제 건물 높이 (m)';
+        titleEl.textContent = '건물 높이 (m, 지도 기록 추정)';
         bodyEl.innerHTML = `
           <div class="legend-grad" style="background:linear-gradient(90deg,#38bdf8,#10e8a5,#facc15,#ff4d6d)"></div>
-          <div class="legend-minmax"><span>저층</span><span>60m</span><span>110m+</span></div>`;
+          <div class="legend-minmax"><span>저층</span><span>60m</span><span>110m+</span></div>
+          <div class="legend-minmax"><span>회색: 높이 기록 없음</span></div>`;
       } else {
         titleEl.textContent = `전체 입지 레이어 (${LIGHTING_MOODS[this.mood].label})`;
         bodyEl.innerHTML = `
@@ -1170,15 +1204,21 @@ export class MapUI {
             <span><i style="background:#f43f5e;border-radius:50%"></i>병원</span>
             <span><i style="background:#14b8a6;border-radius:50%"></i>문화</span>
             <span><i style="background:#eab308;border-radius:50%"></i>업무</span>
-          </div>`;
+          </div>
+          <div class="legend-minmax"><span>건물 높이는 지도 기록의 추정값 · 색은 실제 외벽색 아님</span></div>`;
       }
       gtxEl.style.display = 'none';
       return;
     }
 
     const meta = METRIC_META[this.currentMetric];
-    titleEl.textContent = `${meta.label} (${this.currentMetric === 'score' ? '등급 컬러' : meta.unit})`;
-    if (this.currentMetric === 'score') {
+    const held = this.currentMetric === 'score' && !this.scoresReliable();
+    titleEl.textContent = held
+      ? `과거 점수 (${this.state.dataDates.score || '계산일 미상'})`
+      : `${meta.label} (${this.currentMetric === 'score' ? '등급 컬러' : meta.unit})`;
+    if (held) {
+      bodyEl.innerHTML = '<div class="legend-minmax"><span>높이는 당시 점수입니다. 지금 의견이 아닙니다.</span></div>';
+    } else if (this.currentMetric === 'score') {
       const order: GradeKey[] = ['strong_buy', 'buy', 'watch', 'sell'];
       bodyEl.innerHTML = `<div class="legend-grades">${order
         .map((g) => `<span><i style="background:${GRADE_STYLES[g].color}"></i>${GRADE_STYLES[g].label}</span>`)
@@ -1199,17 +1239,18 @@ export class MapUI {
       return;
     }
     const gs = GRADE_STYLES[r.gradeKey];
-    const momSign = r.momentumPct > 0 ? '+' : '';
+    const momentum = formatMetricValue(r, 'momentum');
     if (this.tooltipKey !== `region:${r.region}`) {
       this.tooltipKey = `region:${r.region}`;
       this.tooltipEl.innerHTML = `
       <div class="tt-name">${esc(r.region)}</div>
-      <div class="tt-sub" style="color:${gs.color}">#${r.rank} · ${gs.emoji} ${gs.label} (${r.score.toFixed(1)}점)</div>
+      <div class="tt-sub" style="color:${gs.color}">${r.quality.reliable ? `#${r.rank} · ${gs.emoji} ${gs.label} (${fmt(r.score, 1, '점')})` : `과거 점수 ${fmt(r.score, 1, '점')} · ${esc(r.quality.scoreDate || '계산일 미상')}`}</div>
       <div class="tt-grid">
-        <span class="tt-k">평균 매매가</span><span class="tt-v">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(2)}억` : '—'}</span>
-        <span class="tt-k">전세가율</span><span class="tt-v">${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—'}</span>
-        <span class="tt-k">가격모멘텀</span><span class="tt-v">${momSign}${r.momentumPct.toFixed(1)}%</span>
-        <span class="tt-k">월 거래량</span><span class="tt-v">${Math.round(r.tradeCount).toLocaleString('ko-KR')}건</span>
+        <span class="tt-k">시세 기준</span><span class="tt-v">${esc(r.quality.month || '미상')}</span>
+        <span class="tt-k">평균 매매가</span><span class="tt-v">${fmt(r.avgPrice || null, 2, '억')}</span>
+        <span class="tt-k">전세가율</span><span class="tt-v">${fmt(r.jeonseRate, 1, '%')}</span>
+        <span class="tt-k">가격모멘텀</span><span class="tt-v">${momentum}</span>
+        <span class="tt-k">월 거래량</span><span class="tt-v">${fmt(r.tradeCount, 0, '건')}</span>
       </div>`;
     }
     this.positionTooltip(x, y);
@@ -1228,7 +1269,7 @@ export class MapUI {
       <div class="tt-grid">
         <span class="tt-k">건물 높이</span><span class="tt-v">${info.heightMeters}m</span>
         <span class="tt-k">추정 층수</span><span class="tt-v">약 ${info.estFloors}층</span>
-        ${r ? `<span class="tt-k">구 평균 매매</span><span class="tt-v">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</span>` : ''}
+        ${r ? `<span class="tt-k">구 평균 매매</span><span class="tt-v">${fmt(r.avgPrice || null, 1, '억')}</span>` : ''}
         ${r ? `<span class="tt-k">주변 학교</span><span class="tt-v">클릭해 확인</span>` : ''}
       </div>`;
     this.positionTooltip(x, y);
@@ -1246,9 +1287,9 @@ export class MapUI {
       <div class="tt-name">${esc(apt.name)}</div>
       <div class="tt-sub" style="color:var(--accent)">${esc(shortReg)} ${esc(apt.dong)}${apt.buildYear > 1950 ? ` · ${apt.buildYear}년` : ''}</div>
       <div class="tt-grid">
-        <span class="tt-k">최근 실거래</span><span class="tt-v">${apt.latestPrice > 0 ? `${apt.latestPrice.toFixed(2)}억 (${apt.latestArea.toFixed(0)}㎡)` : '—'}</span>
-        <span class="tt-k">평균(2024+)</span><span class="tt-v">${apt.avgPrice > 0 ? `${apt.avgPrice.toFixed(2)}억` : '—'}</span>
-        <span class="tt-k">전세가율</span><span class="tt-v">${apt.jeonseRate > 0 ? `${apt.jeonseRate.toFixed(1)}%` : '—'}</span>
+        <span class="tt-k">최근 실거래</span><span class="tt-v">${apt.latestPrice > 0 ? `${apt.latestPrice.toFixed(2)}억 (${fmt(apt.latestArea, 0, '㎡')})` : '—'}</span>
+        <span class="tt-k">평균(2024+)</span><span class="tt-v">${fmt(apt.avgPrice || null, 2, '억')}</span>
+        <span class="tt-k">전세가율</span><span class="tt-v">${fmt(apt.jeonseRate, 1, '%')}</span>
         <span class="tt-k">누적 거래량</span><span class="tt-v">${apt.tradeCount.toLocaleString('ko-KR')}건</span>
       </div>
       <div class="tt-sub">점 위치는 동 단위 추정입니다. 누르면 실제 위치를 확인합니다.</div>`;
@@ -1263,6 +1304,12 @@ export class MapUI {
     this.tooltipEl.style.left = `${tx}px`;
     this.tooltipEl.style.top = `${ty}px`;
     this.tooltipEl.classList.add('show');
+  }
+
+  public showBuildingBasis(basis: BuildingBasis | null): void {
+    this.buildingBasis = basis;
+    const el = document.getElementById('building-basis');
+    if (el) el.textContent = basis ? describeBasis(basis) : '';
   }
 
   public updateNearbyAnalysis(analysis: NearbyAnalysis): void {
@@ -1427,7 +1474,7 @@ export class MapUI {
     fetchLiveRegionDetail(r.region).then((live) => {
       if (!live || this.selectedRegion !== r) return;
       if (live.monthly.length) r.monthlyHistory = live.monthly;
-      if (live.development.length) r.devProjects = live.development;
+      if (live.development.length) r.devProjects = uniqueProjects(live.development);
       if (live.cheongyak.length) r.cheongyakItems = live.cheongyak;
       const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
       if (canvas && live.monthly.length) {
@@ -1436,7 +1483,7 @@ export class MapUI {
     });
   }
 
-  /** 위치와 주변 시설이 확정되기 전에는 점수·적정가 대신 이 안내를 보여 준다. */
+  /** 위치와 주변 시설이 확정되기 전에는 점수·참고 가격 대신 이 안내를 보여 준다. */
   private renderAnalysisWaitHtml(title: string, status: Exclude<AnalysisStatus, 'ready'>): string {
     const retry = '<button type="button" class="drawer-link-btn" data-retry-analysis>다시 시도</button>';
     const body = {
@@ -1673,7 +1720,7 @@ export class MapUI {
   }
 
   private renderValuationHtml(analysis: NearbyAnalysis): string {
-    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('단지 종합 점수 · 적정가', analysis.status);
+    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 참고 점수 · 참고 가격', analysis.status);
     const r = this.selectedRegion;
     const complex = this.selectedComplex;
     const realApt = this.selectedRealApt;
@@ -1699,12 +1746,15 @@ export class MapUI {
     );
 
     const fv = val.fairValue;
-    const confCls = fv.confidence === 'high' ? 'high' : fv.confidence === 'medium' ? 'mid' : 'low';
-    const verdictHtml = fv.verdict
-      ? `<div class="fv-verdict ${fv.verdict.status}">
-           <span>${esc(fv.verdict.compareLabel)} ${fv.verdict.comparePriceEok.toFixed(1)}억 대비</span>
-           <strong>${fv.verdict.gapPct >= 0 ? '+' : ''}${fv.verdict.gapPct.toFixed(1)}% · ${fv.verdict.label}</strong>
+    const cmp = fv.comparison;
+    const comparisonHtml = cmp
+      ? `<div class="fv-verdict">
+           <span>${esc(cmp.compareLabel)} ${cmp.comparePriceEok.toFixed(1)}억</span>
+           <strong>참고값과 ${cmp.gapPct >= 0 ? '+' : ''}${cmp.gapPct.toFixed(1)}% 차이</strong>
          </div>`
+      : '';
+    const omittedHtml = fv.omitted.length
+      ? `<div class="data-note" id="fv-omitted">계산에서 뺀 항목: ${fv.omitted.map(esc).join(' · ')}</div>`
       : '';
 
     const areaBtns = [
@@ -1712,7 +1762,7 @@ export class MapUI {
       { label: '59㎡', val: '59' },
       { label: '84㎡', val: '84' },
       { label: '114㎡', val: '114' },
-    ];
+    ].filter(() => fv.refAreaSqm != null);
 
     const fairCardHtml = fv.hasData
       ? `
@@ -1720,23 +1770,23 @@ export class MapUI {
         <div class="val-head">
           <div>
             <div class="val-kicker">
-              3-방식 앙상블 적정가
-              <span class="est-pill">참고치 · 실거래 아님</span>
+              모델 참고 가격
+              <span class="est-pill">검증 안 됨 · 실거래 아님</span>
             </div>
             <div class="val-price">${fv.fairPriceEok.toFixed(1)}<small>억</small>
               <span class="val-prem ${fv.premiumVsBasePct >= 0 ? 'pos' : 'neg'}">${fv.premiumVsBasePct >= 0 ? '+' : ''}${fv.premiumVsBasePct.toFixed(1)}%</span>
             </div>
             <div class="val-range">
-              신뢰구간 ${fv.fairLowEok.toFixed(1)}억 ~ ${fv.fairHighEok.toFixed(1)}억 ·
-              <span class="conf-dot ${confCls}">신뢰도 ${fv.confidenceLabel}</span>
+              ${esc(fv.basePriceLabel)} ${fv.basePriceEok.toFixed(1)}억에 가정치를 곱한 값입니다. 실제 매매가와 맞춰 본 적이 없어 신뢰도와 저평가 여부를 말할 수 없습니다.
             </div>
           </div>
         </div>
 
-        ${verdictHtml}
+        ${comparisonHtml}
+        ${omittedHtml}
 
-        <!-- 3-Method Comparison -->
         <div class="fv-methods">
+          <div class="fvm-sub">아래 값들은 서로 같은 입력을 쓰므로, 비슷하게 나와도 검증된 것이 아닙니다.</div>
           ${fv.methods
             .map(
               (m) => `
@@ -1772,9 +1822,9 @@ export class MapUI {
         </div>
 
         <div class="val-mini-grid">
-          <div class="val-mini"><span>전용 평당가(${fv.targetAreaSqm}㎡)</span><strong>${fv.estPyeongPriceMan.toLocaleString('ko-KR')}만</strong></div>
-          <div class="val-mini"><span>추정 전세가(${fv.jeonseRatePct}%)</span><strong>${fv.estJeonseEok.toFixed(1)}억</strong></div>
-          <div class="val-mini"><span>예상 갭(매-전)</span><strong>${fv.estGapEok.toFixed(1)}억</strong></div>
+          <div class="val-mini"><span>전용 평당가(${fmt(fv.targetAreaSqm, 0, '㎡')})</span><strong>${fmt(fv.estPyeongPriceMan, 0, '만')}</strong></div>
+          <div class="val-mini"><span>추정 전세가(${fmt(fv.jeonseRatePct, 1, '%')})</span><strong>${fmt(fv.estJeonseEok, 1, '억')}</strong></div>
+          <div class="val-mini"><span>예상 갭(매-전)</span><strong>${fmt(fv.estGapEok, 1, '억')}</strong></div>
         </div>
 
         ${
@@ -1793,18 +1843,18 @@ export class MapUI {
       </div>`
       : `
       <div class="val-card">
-        <div class="val-kicker">3-방식 앙상블 적정가</div>
+        <div class="val-kicker">모델 참고 가격</div>
         <div class="val-range">해당 지역의 실거래 기준가 데이터가 없어 점수만 표시합니다.</div>
       </div>`;
 
     const factorRowsHtml = val.factors
       .map((f) => {
-        const pct = Math.max(4, Math.min(100, (f.score / f.max) * 100));
+        const pct = f.score == null ? 0 : Math.max(4, Math.min(100, (f.score / f.max) * 100));
         return `
           <div class="cf-row">
             <div class="cf-top">
               <span class="cf-name">${esc(f.label)}</span>
-              <span class="cf-val"><strong>${f.score.toFixed(1)}</strong> / ${f.max}</span>
+              <span class="cf-val">${f.score == null ? '제외' : `<strong>${f.score.toFixed(1)}</strong> / ${f.max}`}</span>
             </div>
             <div class="cf-track"><i style="width:${pct.toFixed(1)}%;background:${f.color}"></i></div>
             <div class="cf-detail">${esc(f.detail)}</div>
@@ -1814,14 +1864,12 @@ export class MapUI {
 
     return `
       <div class="section-title">
-        <span>단지 종합 점수 · 적정가 엔진</span>
-        <span style="color:${val.gradeColor};font-weight:800">${val.grade}등급 · ${val.gradeLabel}</span>
+        <span>입지 참고 점수 · 참고 가격</span>
       </div>
-      <div class="cscore-hero" style="border-color:${val.gradeColor}55">
-        <div class="cs-grade" style="color:${val.gradeColor};background:${val.gradeBg};border-color:${val.gradeColor}66">${val.grade}</div>
+      <div class="cscore-hero">
         <div>
-          <div class="cs-num" style="color:${val.gradeColor}">${val.totalScore}<small>/ 100</small></div>
-          <div class="cs-sub">8대 팩터(입지·상품성·모멘텀) 통합 점수</div>
+          <div class="cs-num">${val.totalScore}<small>/ ${val.totalMax}</small></div>
+          <div class="cs-sub">자료가 있는 ${val.factors.filter((f) => f.score != null).length}개 항목만 더한 값입니다. 추천 등급이 아닙니다.</div>
         </div>
       </div>
       ${fairCardHtml}
@@ -1884,11 +1932,11 @@ export class MapUI {
               <button type="button" class="peer-row" data-peer-id="${esc(p.apt.id)}">
                 <div class="peer-main">
                   <span class="peer-name">${esc(p.apt.name)}</span>
-                  <span class="peer-meta">${esc(p.apt.dong)} · ${yr} · ${p.apt.latestArea.toFixed(0)}㎡ · ${p.apt.tradeCount}건</span>
+                  <span class="peer-meta">${esc(p.apt.dong)} · ${yr} · ${fmt(p.apt.latestArea, 0, '㎡')} · ${p.apt.tradeCount}건</span>
                 </div>
                 <div class="peer-nums">
                   <strong>${p.refPrice.toFixed(1)}억</strong>
-                  <span class="${diffCls}">${diffStr}${p.apt.jeonseRate > 0 ? ` · 전세 ${p.apt.jeonseRate.toFixed(0)}%` : ''}</span>
+                  <span class="${diffCls}">${diffStr}${p.apt.jeonseRate != null ? ` · 전세 ${p.apt.jeonseRate.toFixed(0)}%` : ''}</span>
                 </div>
               </button>`;
           })
@@ -1929,7 +1977,7 @@ export class MapUI {
             <strong>${b.realGapEok !== null ? `${b.realGapEok.toFixed(1)}억` : '—'}</strong>
           </div>
           <div class="bench-box">
-            <span>전세 하방 안전도</span>
+            <span>전세가율 구간</span>
             <strong>${esc(b.jeonseSafetyLabel)}</strong>
           </div>
         </div>
@@ -1974,7 +2022,7 @@ export class MapUI {
     if (!allApts.length) return '';
     const sorted = [...allApts].sort((a, b) => {
       if (this.regionAptSort === 'price') return (b.latestPrice || b.avgPrice) - (a.latestPrice || a.avgPrice);
-      if (this.regionAptSort === 'jeonse') return b.jeonseRate - a.jeonseRate;
+      if (this.regionAptSort === 'jeonse') return (b.jeonseRate ?? -1) - (a.jeonseRate ?? -1);
       return b.tradeCount - a.tradeCount;
     });
     const top = sorted.slice(0, 10);
@@ -2005,7 +2053,7 @@ export class MapUI {
             .map((a) => {
               const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
               const yr = a.buildYear > 1950 ? `${a.buildYear}년` : '';
-              const jr = a.jeonseRate > 0 ? `전세 ${a.jeonseRate.toFixed(0)}%` : '';
+              const jr = a.jeonseRate != null ? `전세 ${a.jeonseRate.toFixed(0)}%` : '';
               return `
                 <button type="button" class="mini-card region-apt-card" data-jump-apt-id="${esc(a.id)}">
                   <div class="mc-top">
@@ -2016,8 +2064,8 @@ export class MapUI {
                     <strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
                   </div>
                   <div class="mc-meta">
-                    <span>${a.latestArea.toFixed(0)}㎡${jr ? ` · ${jr}` : ''}</span>
-                    <span class="rac-cta">상세·적정가 ›</span>
+                    <span>${fmt(a.latestArea, 0, '㎡')}${jr ? ` · ${jr}` : ''}</span>
+                    <span class="rac-cta">상세 ›</span>
                   </div>
                 </button>`;
             })
@@ -2049,7 +2097,7 @@ export class MapUI {
            <div class="card-list">
              ${cyks.map((c) => `
                <div class="mini-card" style="cursor:default;padding:8px 10px">
-                 <div class="mc-top"><div class="mc-title" style="margin:0">${esc(c.pblanc_name)}</div><span class="mc-tag">${Number(c.total_supply || 0).toLocaleString('ko-KR')}세대</span></div>
+                 <div class="mc-top"><div class="mc-title" style="margin:0">${esc(c.pblanc_name)}</div><span class="mc-tag">${fmt(positive(c.total_supply), 0, '세대')}</span></div>
                  <div class="mc-meta" style="margin-top:3px"><span>${esc(c.pblanc_start || '—')} ~ ${esc((c.pblanc_end || '').slice(5))}</span><span>${esc(cheongyakStatus(c))}</span></div>
                </div>`).join('')}
            </div>
@@ -2157,7 +2205,7 @@ export class MapUI {
       document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건`;
       document.getElementById('d-title')!.textContent = realApt.name;
     } else if (r) {
-      document.getElementById('d-eyebrow')!.textContent = `RANK #${r.rank} · ${r.province} · ${r.version}`;
+      document.getElementById('d-eyebrow')!.textContent = r.quality.reliable ? `RANK #${r.rank} · ${r.province} · ${r.version}` : `${r.province} · 월간 시세 ${r.quality.month || '미상'} 기준`;
       document.getElementById('d-title')!.textContent = r.region;
     } else if (this.unscoredRegionName) {
       const cnt = this.getRegionApts(this.unscoredRegionName).length;
@@ -2188,7 +2236,7 @@ export class MapUI {
           <div class="kpi-box"><div class="kb-label">실제 건물 높이</div><div class="kb-val">${building.heightMeters}m</div></div>
           <div class="kpi-box"><div class="kb-label">추정 층수</div><div class="kb-val">약 ${building.estFloors}층</div></div>
           <div class="kpi-box"><div class="kb-label">도로명 / 동</div><div class="kb-val" id="picked-addr-val" style="font-size:12px">${esc(this.selectedBuildingMeta?.road || this.selectedBuildingMeta?.dong || '조회 중…')}</div></div>
-          <div class="kpi-box"><div class="kb-label">소속 구 평균가</div><div class="kb-val" style="color:var(--accent)">${r && r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</div></div>
+          <div class="kpi-box"><div class="kb-label">소속 구 평균가</div><div class="kb-val" style="color:var(--accent)">${r && fmt(r.avgPrice || null, 1, '억')}</div></div>
         </div>
       </div>`
       : '';
@@ -2199,22 +2247,22 @@ export class MapUI {
         <div class="ch-grid">
           <div class="kpi-box">
             <div class="kb-label">최근 실거래 (${esc(realApt.latestDate || '최신')})</div>
-            <div class="kb-val" style="color:var(--accent)">${realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${realApt.latestArea.toFixed(0)}㎡</small></div>
+            <div class="kb-val" style="color:var(--accent)">${realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${fmt(realApt.latestArea, 0, '㎡')}</small></div>
           </div>
           <div class="kpi-box">
             <div class="kb-label">단지 평균(2024+)</div>
-            <div class="kb-val">${realApt.avgPrice > 0 ? `${realApt.avgPrice.toFixed(2)}억` : '—'}</div>
+            <div class="kb-val">${fmt(realApt.avgPrice || null, 2, '억')}</div>
           </div>
           <div class="kpi-box">
             <div class="kb-label">전세 평균 / 전세가율</div>
-            <div class="kb-val">${realApt.jeonse > 0 ? `${realApt.jeonse.toFixed(1)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate > 0 ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
+            <div class="kb-val">${fmt(realApt.jeonse, 1, '억')} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate != null ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
           </div>
           <div class="kpi-box">
             <div class="kb-label">준공 / 거래량</div>
             <div class="kb-val">${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · ${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
-        <div class="real-apt-note">국토부 실거래 집계 (2024년 ~ ${esc(this.state.dataDates.trade || '미상')}) · 적정가는 모델 참고치이며 실거래가와 다를 수 있습니다.</div>
+        <div class="real-apt-note">국토부 실거래 집계 (2024년 ~ ${esc(this.state.dataDates.trade || '미상')}) · 전세·세대수·층수는 자료에 없으면 비워 둡니다.</div>
       </div>`
       : '';
 
@@ -2223,16 +2271,16 @@ export class MapUI {
       <div class="complex-hero">
         <div class="ch-summary">${esc(complex.summary)}</div>
         <div class="ch-grid">
-          <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '랜드마크'}</div></div>
+          <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '미상'}</div></div>
           <div class="kpi-box"><div class="kb-label">최고 층수</div><div class="kb-val">${complex.maxFloors}층</div></div>
           <div class="kpi-box"><div class="kb-label">준공</div><div class="kb-val">${complex.builtYear}년</div></div>
-          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${realApt.latestArea.toFixed(0)}㎡)` : `${esc(complex.dong)} 참고 평균`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—'}</div></div>
+          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${fmt(realApt.latestArea, 0, '㎡')})` : `${esc(complex.dong)} 참고 평균`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : fmt(r.avgPrice || null, 1, '억')}</div></div>
         </div>
       </div>`
       : '';
 
     const roadviewHtml = isComplexFocused
-      ? `<div class="roadview-card" id="roadview-host">${this.renderRoadviewHtml()}</div>`
+      ? `<div class="roadview-card" id="roadview-host">${this.renderRoadviewHtml()}</div><div class="data-note" id="building-basis">${this.buildingBasis ? esc(describeBasis(this.buildingBasis)) : ''}</div>`
       : '';
 
     const valuationHtml =
@@ -2341,16 +2389,19 @@ export class MapUI {
       </div>`
       : '';
 
-    const momSign = r.momentumPct > 0 ? '+' : '';
+    const momentum = formatMetricValue(r, 'momentum');
     const factorsHtml = Object.entries(r.factors)
       .map(([name, obj]) => {
-        const sc = Number(obj?.score) || 0;
+        const known = obj?.score != null && Number.isFinite(Number(obj.score));
+        const sc = known ? Number(obj.score) : 0;
         const max = FACTOR_MAX[name] || 10;
+        const inflated = name === '개발호재' && r.quality.devInflated;
+        const value = inflated ? `고유 ${r.quality.devUnique}건 (${r.quality.devCounted}건으로 중복 집계)` : String(obj?.value ?? '');
         const pct = Math.max(0, Math.min(100, (sc / max) * 100));
         const barCol = pct >= 75 ? '#10e8a5' : pct >= 45 ? '#38bdf8' : '#a78bfa';
         return `
           <div class="f-row">
-            <div class="f-top"><span class="f-name">${esc(name)}</span><span class="f-val">${esc(obj?.value ?? '')} · <strong>${sc.toFixed(1)}</strong>/${max}</span></div>
+            <div class="f-top"><span class="f-name">${esc(name)}</span><span class="f-val">${esc(value)} · <strong>${known ? sc.toFixed(1) : '자료 없음'}</strong>${known ? `/${max}` : ''}${inflated ? ' 과대' : ''}</span></div>
             <div class="f-track"><div class="f-fill" style="width:${pct.toFixed(1)}%;background:${barCol}"></div></div>
           </div>`;
       })
@@ -2365,17 +2416,18 @@ export class MapUI {
     const macroSectionInner = `
       <div class="hero-score" style="border-color:${gs.border}">
         <div>
-          <div class="hs-num" style="color:${gs.color}">${r.score.toFixed(1)}${deltaTag}</div>
-          <div class="hs-label">${esc(r.shortName)} ScorerV3 (${esc(r.scoredAt.slice(0, 10) || '최신')})</div>
+          <div class="hs-num" style="color:${gs.color}">${fmt(r.score, 1, '')}${deltaTag}</div>
+          <div class="hs-label">${esc(r.shortName)} ${r.quality.reliable ? 'ScorerV3' : '과거 점수'} (${esc(r.quality.scoreDate || '계산일 미상')})</div>
         </div>
         <span class="hs-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.emoji} ${gs.label}</span>
       </div>
+      ${r.quality.reliable ? '' : `<div class="data-note" id="region-quality">이 점수는 지금 의견으로 쓰지 마세요. ${r.quality.reasons.map(esc).join(' · ')}. 고친 점수는 원본 서버가 다시 계산해야 나옵니다.</div>`}
 
       <div class="kpi-grid-4">
-        <div class="kpi-box"><div class="kb-label">구 평균 매매</div><div class="kb-val">${r.avgPrice > 0 ? `${r.avgPrice.toFixed(2)}억` : '—'}</div></div>
-        <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—'}</div></div>
-        <div class="kpi-box"><div class="kb-label">가격 모멘텀</div><div class="kb-val" style="color:${r.momentumPct >= 0 ? '#10e8a5' : '#fb7185'}">${momSign}${r.momentumPct.toFixed(1)}%</div></div>
-        <div class="kpi-box"><div class="kb-label">월 거래량</div><div class="kb-val">${Math.round(r.tradeCount).toLocaleString('ko-KR')}건</div></div>
+        <div class="kpi-box"><div class="kb-label">평균 매매 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.avgPrice || null, 2, '억')}</div></div>
+        <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${fmt(r.jeonseRate, 1, '%')}</div></div>
+        <div class="kpi-box"><div class="kb-label">가격 모멘텀 (${esc(r.quality.scoreDate.slice(2) || '미상')})</div><div class="kb-val">${momentum}</div></div>
+        <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
       </div>
 
       ${regionAptsHtml}
@@ -2397,7 +2449,7 @@ export class MapUI {
       </div>
 
       <div>
-        <div class="section-title"><span>13개 팩터 세부 점수</span></div>
+        <div class="section-title"><span>13개 팩터 세부 점수</span><span style="font-weight:500;color:var(--text-muted)">${esc(r.quality.scoreDate || '계산일 미상')}</span></div>
         <div class="factor-list">${factorsHtml}</div>
       </div>
     `;
@@ -2406,7 +2458,7 @@ export class MapUI {
       ? `<details class="macro-details">
            <summary>
              <span>권역(${esc(r.shortName)}) 배경 지표 보기</span>
-             <strong style="color:${gs.color}">ScorerV3 ${r.score.toFixed(1)} · ${gs.label}</strong>
+             <strong style="color:${gs.color}">${r.quality.reliable ? `ScorerV3 ${fmt(r.score, 1, '')} · ${gs.label}` : `월간 시세 ${esc(r.quality.month || '미상')}`}</strong>
            </summary>
            <div class="macro-details-body">${macroSectionInner}</div>
          </details>`

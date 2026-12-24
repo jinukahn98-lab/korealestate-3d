@@ -1,5 +1,7 @@
 import { FACTOR_MAX, LIVE_API_BASE, SIMULATOR_FACTORS } from './constants';
+import { isStale, todayKst } from './dates';
 import { DistrictIndex, fillMissingRegionKeys, findInvalidCoordinates } from './districts';
+import { assessRegion, uniqueProjects } from './scoreQuality';
 import type {
   CheongyakItem,
   DevelopmentProject,
@@ -42,15 +44,7 @@ export interface DataDates {
   cheongyakEnd: string;
 }
 
-const STALE_DAYS = 45;
-
-export function todayKst(): string {
-  return new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-}
-
-export function isStale(date: string): boolean {
-  return !date || Date.parse(todayKst()) - Date.parse(date) > STALE_DAYS * 86400_000;
-}
+export { isStale, todayKst };
 
 export function isCheongyakClosed(c: CheongyakItem): boolean {
   return Boolean(c.pblanc_end) && c.pblanc_end.slice(0, 10) < todayKst();
@@ -79,7 +73,8 @@ export function gradeLabelFromKey(key: GradeKey): string {
   if (key === 'strong_buy') return '강력매수';
   if (key === 'buy') return '매수';
   if (key === 'watch') return '관망';
-  return '매도';
+  if (key === 'sell') return '매도';
+  return '판단 보류';
 }
 
 export function parseFactors(raw: RawRegion['factors']): Record<string, RawFactor> {
@@ -93,10 +88,15 @@ export function parseFactors(raw: RawRegion['factors']): Record<string, RawFacto
   }
 }
 
-function parsePct(val: string | number | undefined): number {
-  if (val == null) return 0;
-  const num = parseFloat(String(val).replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(num) ? num : 0;
+function parsePct(val: string | number | undefined): number | null {
+  const num = parseFloat(String(val ?? '').replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(num) ? num : null;
+}
+
+/** 원자료는 없는 값을 0 이나 빈칸으로 적는다. 0 이 될 수 없는 항목은 모두 '없음'으로 읽는다. */
+export function positive(val: unknown): number | null {
+  const num = Number(val);
+  return Number.isFinite(num) && num > 0 ? num : null;
 }
 
 function shortRegionName(full: string): string {
@@ -176,13 +176,13 @@ export async function loadApts(
       lat: Number(row[4]),
       buildYear: Number(row[5]) || 0,
       latestPrice: Number(row[6]) || 0,
-      latestArea: Number(row[7]) || 84,
+      latestArea: positive(row[7]),
       latestDate: String(row[8] ?? ''),
       avgPrice: Number(row[9]) || 0,
       tradeCount: Number(row[10]) || 0,
-      jeonse: Number(row[11]) || 0,
-      jeonseRate: Number(row[12]) || 0,
-      households: Number(row[13]) || 0,
+      jeonse: positive(row[11]),
+      jeonseRate: positive(row[12]),
+      households: positive(row[13]),
       coordUsable: false,
     })
   );
@@ -273,7 +273,8 @@ function buildCore(
       const mBundle = monthlyMap[r.region] || null;
       const latest = mBundle?.latest || null;
       const history = mBundle?.history || [];
-      const devProjects = (devByRegion.get(r.region) || []).sort(
+      const rawProjects = devByRegion.get(r.region) || [];
+      const devProjects = uniqueProjects(rawProjects).sort(
         (a, b) => (b.impact_score || 0) - (a.impact_score || 0)
       );
       const cykItems = cykByRegion.get(r.region) || [];
@@ -288,8 +289,15 @@ function buildCore(
       }
 
       const provRaw = r.region.split(/\s+/)[0] || '';
-      const baseScore = Number(r.total_score) || 0;
-      const gradeKey = gradeKeyFromRaw(r.grade, baseScore);
+      const baseScore = positive(r.total_score);
+      const quality = assessRegion({
+        score: baseScore,
+        scoredAt: r.scored_at || '',
+        factors,
+        projects: rawProjects,
+        month: latest?.year_month || '',
+      });
+      const gradeKey = quality.reliable ? gradeKeyFromRaw(r.grade, baseScore ?? undefined) : 'hold';
 
       const momFactor = factors['가격모멘텀'];
       const devImpactSum = devProjects.reduce((acc, d) => acc + (Number(d.impact_score) || 0), 0);
@@ -303,6 +311,7 @@ function buildCore(
         lat: geo?.lat ?? 37.5,
         baseScore,
         score: baseScore,
+        quality,
         scoreDelta: 0,
         rank: 0,
         gradeRaw: r.grade,
@@ -318,14 +327,13 @@ function buildCore(
         devCount: devProjects.length,
         devImpactSum,
         cheongyakItems: cykItems,
-        avgPrice: Number(latest?.avg_price) || 0,
-        jeonseRate: Number(latest?.jeonse_rate) || 0,
-        tradeCount: Number(latest?.trade_count) || 0,
+        avgPrice: positive(latest?.avg_price),
+        jeonseRate: positive(latest?.jeonse_rate),
+        tradeCount: latest?.trade_count ?? null,
         momentumPct: parsePct(momFactor?.value),
-        momentumScore: Number(momFactor?.score) || 0,
       };
     })
-    .sort((a, b) => b.baseScore - a.baseScore);
+    .sort((a, b) => (b.baseScore ?? -1) - (a.baseScore ?? -1));
 
   enriched.forEach((r, idx) => {
     r.rank = idx + 1;
@@ -372,10 +380,11 @@ export function applyWeightSimulation(
   const isDefault = SIMULATOR_FACTORS.every((f) => Math.abs((multipliers[f.key] ?? 1) - 1) < 0.01);
 
   for (const r of regions) {
-    if (isDefault) {
+    // 믿을 수 없는 점수는 가중치를 바꿔도 새 의견을 만들지 않는다.
+    if (isDefault || !r.quality.reliable || r.baseScore == null) {
       r.score = r.baseScore;
       r.scoreDelta = 0;
-      r.gradeKey = gradeKeyFromRaw(r.gradeRaw, r.baseScore);
+      r.gradeKey = r.quality.reliable ? gradeKeyFromRaw(r.gradeRaw, r.baseScore ?? undefined) : 'hold';
       r.gradeLabel = gradeLabelFromKey(r.gradeKey);
       continue;
     }
@@ -405,13 +414,13 @@ export function applyWeightSimulation(
     }
   }
 
-  const sorted = [...regions].sort((a, b) => b.score - a.score);
+  const sorted = [...regions].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
   sorted.forEach((r, idx) => {
     r.rank = idx + 1;
   });
 }
 
-export function getMetricValue(r: EnrichedRegion, metric: MetricKey): number {
+export function getMetricValue(r: EnrichedRegion, metric: MetricKey): number | null {
   switch (metric) {
     case 'score':
       return r.score;
@@ -434,6 +443,7 @@ export function getMetricNormalized(
   bounds: { min: number; max: number }
 ): number {
   const val = getMetricValue(r, metric);
+  if (val == null) return 0;
   const span = Math.max(0.0001, bounds.max - bounds.min);
   return Math.max(0, Math.min(1, (val - bounds.min) / span));
 }
@@ -447,33 +457,36 @@ export function computeMetricBounds(
   if (metric === 'price') return { min: 1.5, max: 31 };
   if (metric === 'jeonse') return { min: 30, max: 88 };
   if (metric === 'momentum') {
-    const vals = regions.map((r) => r.momentumPct);
+    const vals = regions.flatMap((r) => r.momentumPct ?? []);
     return { min: Math.min(-5, ...vals), max: Math.max(15, ...vals) };
   }
   if (metric === 'volume') {
-    const vals = regions.map((r) => r.tradeCount);
+    const vals = regions.flatMap((r) => r.tradeCount ?? []);
     return { min: 0, max: Math.max(100, ...vals) };
   }
   const vals = regions.map((r) => r.devImpactSum);
   return { min: 0, max: Math.max(10, ...vals) };
 }
 
+/** 자료에 없는 값은 '—' 로 적는다. */
+export function fmt(val: number | null | undefined, digits: number, unit: string): string {
+  return val == null ? '—' : `${val.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}${unit}`;
+}
+
 export function formatMetricValue(r: EnrichedRegion, metric: MetricKey): string {
   switch (metric) {
     case 'score':
-      return `${r.score.toFixed(1)}점`;
+      return fmt(r.score, 1, '점');
     case 'price':
-      return r.avgPrice > 0 ? `${r.avgPrice.toFixed(1)}억` : '—';
+      return fmt(r.avgPrice, 1, '억');
     case 'jeonse':
-      return r.jeonseRate > 0 ? `${r.jeonseRate.toFixed(1)}%` : '—';
-    case 'momentum': {
-      const sign = r.momentumPct > 0 ? '+' : '';
-      return `${sign}${r.momentumPct.toFixed(1)}%`;
-    }
+      return fmt(r.jeonseRate, 1, '%');
+    case 'momentum':
+      return `${(r.momentumPct ?? 0) > 0 ? '+' : ''}${fmt(r.momentumPct, 1, '%')}`;
     case 'volume':
-      return `${Math.round(r.tradeCount).toLocaleString('ko-KR')}건`;
+      return fmt(r.tradeCount, 0, '건');
     case 'development':
-      return r.devCount > 0 ? `${r.devCount}건 (${r.devImpactSum}점)` : '0건';
+      return r.devCount > 0 ? `고유 ${r.devCount}건` : '0건';
   }
 }
 
@@ -499,6 +512,7 @@ export function colorForMetric(
   norm: number,
   gradeColors: Record<GradeKey, string>
 ): string {
+  if (getMetricValue(r, metric) == null) return gradeColors.hold;
   if (metric === 'score') {
     return gradeColors[r.gradeKey];
   }

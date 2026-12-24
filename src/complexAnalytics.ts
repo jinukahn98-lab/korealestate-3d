@@ -82,11 +82,11 @@ export function analyzeComplexBenchmark(
 
   const dongRow = districtReport?.dongs.find((d) => d.dong === target.dong);
   const dongAvgPrice = parseEok(dongRow?.avgPrice) || dongAvgFromApts;
-  const regionAvgPrice = (region && region.avgPrice > 0 ? region.avgPrice : 0) || regionAvgFromApts;
+  const regionAvgPrice = region?.avgPrice || regionAvgFromApts;
 
   // Jeonse rate averages (pure real complex data)
-  const regJr = sameRegion.map((a) => a.jeonseRate).filter((v) => v >= 15 && v <= 100);
-  const dongJr = sameDong.map((a) => a.jeonseRate).filter((v) => v >= 15 && v <= 100);
+  const regJr = sameRegion.flatMap((a) => a.jeonseRate ?? []).filter((v) => v >= 15 && v <= 100);
+  const dongJr = sameDong.flatMap((a) => a.jeonseRate ?? []).filter((v) => v >= 15 && v <= 100);
   const regionAvgJeonseRate = regJr.length
     ? regJr.reduce((s, v) => s + v, 0) / regJr.length
     : region?.jeonseRate || 0;
@@ -123,17 +123,17 @@ export function analyzeComplexBenchmark(
 
   // Real gap (매매평균 - 전세평균)
   const realGapEok =
-    targetPrice > 0 && target.jeonse > 0 && targetPrice >= target.jeonse
+    targetPrice > 0 && target.jeonse != null && targetPrice >= target.jeonse
       ? Math.round((targetPrice - target.jeonse) * 10) / 10
       : null;
 
-  // Jeonse safety classification
-  let jeonseSafetyLabel = '전세 데이터 없음';
-  if (target.jeonseRate > 0) {
-    if (target.jeonseRate >= 78) jeonseSafetyLabel = '역전세·보증금 주의';
-    else if (target.jeonseRate >= 62) jeonseSafetyLabel = '하방경직성 높음';
-    else if (target.jeonseRate >= 48) jeonseSafetyLabel = '균형 구간';
-    else jeonseSafetyLabel = '실투자금 부담 높음';
+  // 전세가율 구간. 가격이 안 떨어진다는 뜻으로 읽힐 말은 쓰지 않는다.
+  let jeonseSafetyLabel = '전세 자료 없음';
+  if (target.jeonseRate != null) {
+    if (target.jeonseRate >= 78) jeonseSafetyLabel = '78% 이상 · 보증금 주의';
+    else if (target.jeonseRate >= 62) jeonseSafetyLabel = '62~78%';
+    else if (target.jeonseRate >= 48) jeonseSafetyLabel = '48~62%';
+    else jeonseSafetyLabel = '48% 미만';
   }
 
   // Liquidity tier (based on 2024+ transaction count inside gu)
@@ -156,7 +156,7 @@ export function analyzeComplexBenchmark(
   const candidates = sameRegion.filter((a) => a.id !== target.id && refPriceOf(a) > 0);
   const scorePeer = (a: RealAptComplex): number => {
     const pDiff = targetPrice > 0 ? Math.abs(refPriceOf(a) - targetPrice) / targetPrice : 0.5;
-    const areaDiff = Math.abs((a.latestArea || 84) - (target.latestArea || 84)) / 84;
+    const areaDiff = a.latestArea && target.latestArea ? Math.abs(a.latestArea - target.latestArea) / 84 : 0.35;
     const yearDiff =
       a.buildYear > 1950 && target.buildYear > 1950
         ? Math.abs(a.buildYear - target.buildYear) / 30
@@ -171,7 +171,7 @@ export function analyzeComplexBenchmark(
     .slice(0, 5)
     .map((a) => {
       const rp = refPriceOf(a);
-      const gap = rp > 0 && a.jeonse > 0 && rp >= a.jeonse ? Math.round((rp - a.jeonse) * 10) / 10 : null;
+      const gap = rp > 0 && a.jeonse != null && rp >= a.jeonse ? Math.round((rp - a.jeonse) * 10) / 10 : null;
       const diffPct =
         targetPrice > 0 ? Math.round(((rp - targetPrice) / targetPrice) * 1000) / 10 : null;
       return {
@@ -186,7 +186,7 @@ export function analyzeComplexBenchmark(
   // Deterministic checkpoints (100% grounded in real data)
   const checkpoints: ComplexCheckpoint[] = [];
   if (liquidityTier === 'top') {
-    checkpoints.push({ kind: 'pro', label: `환금성 최상위 · 2024+ 실거래 ${target.tradeCount.toLocaleString('ko-KR')}건` });
+    checkpoints.push({ kind: 'pro', label: `거래 많음 · 2024+ 실거래 ${target.tradeCount.toLocaleString('ko-KR')}건` });
   } else if (liquidityTier === 'low') {
     checkpoints.push({ kind: 'warn', label: `거래량 적음 (${target.tradeCount}건) · 호가 스프레드 주의` });
   }
@@ -204,19 +204,14 @@ export function analyzeComplexBenchmark(
     if (age <= 8) checkpoints.push({ kind: 'pro', label: `신축·준신축 (${target.buildYear}년, ${age}년차)` });
     else if (age >= 30) {
       checkpoints.push({
-        kind: (region?.score ?? 0) >= 80 ? 'pro' : 'warn',
-        label:
-          (region?.score ?? 0) >= 80
-            ? `구축 재건축 후보 (${target.buildYear}년, 사업성·분담금 확인)`
-            : `노후 단지 (${target.buildYear}년, ${age}년차) · 수리비·배관 점검`,
+        kind: 'warn',
+        label: `준공 ${age}년차 (${target.buildYear}년) · 수리비와 재건축 여부 확인 필요`,
       });
     }
   }
 
-  if (target.jeonseRate >= 78) {
+  if (target.jeonseRate != null && target.jeonseRate >= 78) {
     checkpoints.push({ kind: 'warn', label: `전세가율 ${target.jeonseRate.toFixed(1)}% · 깡통전세·보증금 반환 리스크 주의` });
-  } else if (target.jeonseRate >= 60 && target.jeonseRate < 75) {
-    checkpoints.push({ kind: 'pro', label: `안정적 전세가율 (${target.jeonseRate.toFixed(1)}%) · 갭투자 하방 지지` });
   }
 
   if (analysis?.hasElementary300m) checkpoints.push({ kind: 'pro', label: '초품아 (초등학교 직선 약 300m 안)' });
