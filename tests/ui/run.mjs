@@ -23,6 +23,7 @@ const PLACES = [
   ['시험용지번', APT, '서울 강남구 개포동 12', 127.0755, 37.4946],
   ['시험용도로명', APT, '서울 강남구 개포동 12', 127.0785, 37.4936, '개포로109길 21'],
   ['시험용칠원동', APT, '경기 평택시 칠원동 559', 127.095, 37.02],
+  ['시험용덕소리', APT, '경기 남양주시 와부읍 덕소리 145-4', 127.2195, 37.5867],
 ];
 const EUNMA = [37.497418, 127.065327];
 const SUSEO = [37.486497, 127.098008];
@@ -217,6 +218,7 @@ const ringCenter = (page) => page.evaluate(() => {
   return c ? [c.reduce((s, p) => s + p[1], 0) / c.length, c.reduce((s, p) => s + p[0], 0) / c.length] : null;
 });
 const OFFICIAL = (name, dong, gu) => { const d = JSON.parse(readFileSync(new URL('../../public/data/apt-addresses.json', import.meta.url), 'utf8')); const e = d.regions[`서울특별시 ${gu}`][dong][name]; return [e[4], e[3]]; };
+const COUNT = (name, dong) => JSON.parse(readFileSync(new URL('../../public/data/sudogwon-apts.json', import.meta.url), 'utf8')).rows.find((r) => r[0] === name && r[2] === dong)[10];
 const near = (a, b, tol = 0.0003) => !!a && Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol;
 function ok(cond, msg, detail) { if (!cond) throw new Error(`${msg}${detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 500)}`}`); }
 
@@ -239,6 +241,20 @@ async function expectHidden(page) {
   const k = await picked(page); ok(k.shown && !k.can && k.note && !k.pins && !k.outline, '이동 단추가 켜짐', k);
   ok(!/역세권|초품아/.test(s.bench), '입지 판단이 보임', s.bench);
   return s;
+}
+/** 여러 단지가 함께 쓰는 대표 지점: 점선 표식만 있고, 지도는 그대로고, 이 단지의 위치로 보이는 것은 없다 */
+async function expectCampus(page, at, cam, trades) {
+  await settle(page, '이 단지만의 위치는 알 수 없어'); await still(page);
+  const s = await state(page), k = await picked(page), n = await page.evaluate(() => ({ campus: document.querySelectorAll('.picked-pin.campus').length, aria: document.querySelector('.picked-pin').getAttribute('aria-label'), go: document.getElementById('picked-go').textContent, body: document.getElementById('drawer')?.innerText ?? document.body.innerText, retry: document.querySelectorAll('[data-retry-analysis]').length }));
+  ok(k.pins === 1 && n.campus === 1 && k.label === '공동 단지 대표 지점' && n.aria.includes('위치가 아님') && !k.outline, '대표 지점 표식', [k, n.campus, n.aria]);
+  ok(JSON.stringify(k.cam) === JSON.stringify(cam), '지도가 저절로 움직임', [cam, k.cam]);
+  ok(k.can && n.go === '대표 지점 보기' && k.aria.includes('대표 지점') && k.note.includes('모릅니다'), '단추 문구', [k, n.go]); ok(n.retry === 0, '다시 시도가 보임');
+  ok(!/\/ (90|100)/.test(s.val + s.near) && !/\d(\.\d+)?\s*억/.test(s.val) && s.amenities === 0 && s.rings === 0 && !s.pano && s.basis === '' && s.detail === 0, '이 단지 것처럼 보이는 값', s);
+  ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)) && !/역세권|초품아/.test(s.bench), '좌표 링크·입지 판단', s.links);
+  ok(n.body.includes(`${trades}건`) && !n.body.includes('합산') && s.val.includes('이 단지 것만 센 값'), '거래 건수', n.body.slice(0, 400));
+  await page.evaluate(() => document.getElementById('btn-return-picked').click()); await page.waitForTimeout(300); await still(page);
+  const b = await picked(page); ok(near(b.at, at) && b.off < 40, '눌러도 대표 지점으로 가지 않음', b);
+  ok((await state(page)).rings === 0, '이동 뒤 원이 생김');
 }
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
@@ -437,6 +453,23 @@ const tests = {
     await pick(page, '삼익대청아파트', '개포동', '강남구'); await expectResolved(page, [37.4936, 127.0785]);
     const q = await page.evaluate(() => window.__qa.addresses); ok(q.length > 0 && q.every((x) => x.endsWith('개포로109길 21')), '지번으로 물음', q); await shot(page, 'r11-shared-lot');
   },
+  ...Object.fromEntries([false, true].map((mobile) => [`같은 주소의 공동 단지: 대표 지점만 점선으로, 저마다의 거래${mobile ? ' (휴대폰)' : ''}`, Object.assign(async (page) => {
+    for (const [name, trades] of [['강산마을코오롱대성', COUNT('강산마을코오롱대성', '와부읍덕소리')], ['강산마을코오롱대성107동', COUNT('강산마을코오롱대성107동', '와부읍덕소리')]]) {
+      // '× 전체'는 첫 화면으로 돌아가는 단추라, 먼저 눌러 두고 고르기만 한 뒤의 화면과 견준다
+      await page.evaluate(() => { const bar = document.getElementById('apt-active-region-bar'); if (bar && !bar.classList.contains('hidden')) bar.querySelector('button')?.click(); });
+      await page.waitForTimeout(300); await still(page); const { cam } = await picked(page);
+      await pick(page, name, '덕소리', '남양주시'); await expectCampus(page, [37.5867, 127.2195], cam, trades); await shot(page, `r12-campus-${trades}${mobile ? '-m' : ''}`);
+    }
+    // 위치가 확정되는 단지로 바꾸면 보통 표식으로 돌아온다
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); ok(await page.evaluate(() => !document.querySelector('.picked-pin.campus')), '점선 표식이 남음');
+  }, { opt: { mobile } })])),
+  ...Object.fromEntries([false, true].map((mobile) => [`같은 주소, 근거 없음: 표시·이동·검색 없음${mobile ? ' (휴대폰)' : ''}`, Object.assign(async (page) => {
+    await still(page); const { cam } = await picked(page);
+    await pick(page, '양지마을(5단지)(한양501-514)', '수내동', '분당구'); await settle(page, '공식 자료가 없어 표시하지 않습니다'); await page.waitForTimeout(500);
+    const s = await expectHidden(page); ok(s.val.includes('양지마을(5단지)(한양515-529)') && s.rv.includes('주소 공동 사용'), '이유', [s.val, s.rv]);
+    ok(JSON.stringify((await picked(page)).cam) === JSON.stringify(cam), '지도가 움직임'); ok(await page.evaluate(() => !document.querySelector('[data-retry-analysis]') && !window.__qa.addresses.length && !window.__qa.searches.length), '위치를 검색함');
+    await shot(page, `r12-uncertain${mobile ? '-m' : ''}`);
+  }, { opt: { mobile } })])),
   '공식 좌표: 검색 없이 바로 확정': Object.assign(async (page) => {
     await page.evaluate(() => { window.__qa.fail = true; }); page.osm.mode = 'fail';
     for (const [name, dong, gu, at] of [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구'], ['올림픽파크포레온', '둔촌동', '강동구'], ['성원대치2단지아파트', '개포동', '강남구'], ['더클래시', '아현동', '마포구']].map((t) => [...t, OFFICIAL(...t)])) {
@@ -612,7 +645,12 @@ const tests = {
   '의심 좌표는 지도 점에서 제외': async (page) => {
     const r = await page.evaluate(() => { const f = window.__map.getSource('sudogwon-apts').serialize().data.features;
       return { n: f.length, bad: f.filter((x) => x.geometry.coordinates[0] === 127.09801 && x.geometry.coordinates[1] === 37.4865).length }; });
-    ok(r.bad === 0 && r.n > 13000, '점 수', r); console.log(`     지도 점 ${r.n}개`);
+    ok(r.bad === 0 && r.n > 12800, '점 수', r);
+    // 한 곳으로 정해지지 않았거나 주소를 함께 쓰는 단지는 추정 점도 찍지 않는다
+    const d = JSON.parse(readFileSync(new URL('../../public/data/sudogwon-apts.json', import.meta.url), 'utf8')), hide = new Set([...Object.keys(d.identity), ...d.sharedAddress]);
+    const ids = await page.evaluate(() => window.__map.getSource('sudogwon-apts').serialize().data.features.map((f) => String(f.properties.id)));
+    const drawn = ids.filter((id) => { const x = d.rows[Number(id.split(':')[0])]; return hide.has(`${x[1]}|${x[2]}|${x[0]}`); });
+    ok(ids.length === r.n && hide.size === 429 && !drawn.length, '숨길 단지가 찍힘', drawn.slice(0, 5)); console.log(`     지도 점 ${r.n}개`);
   },
   '기준일 경고와 청약 경쟁률': async (page) => {
     await page.evaluate(() => { document.querySelector('#panel-tabs [data-tab="cyk"]').click(); document.querySelector('#cyk-views [data-cyk="collected"]').click(); });

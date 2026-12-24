@@ -23,7 +23,7 @@ import {
   type NearbyAnalysis,
 } from './geoAnalysis';
 import type { DevelopmentPlace } from './developments';
-import { pickedState, type PickedPlace } from './pickedPlace';
+import { campusPoint, pickedState, type PickedPlace } from './pickedPlace';
 import { showWhenTilesReady } from './mapReady';
 import { hoverLayers, pickHover, sameTarget, TOWER_LAYERS, type HoverTarget } from './hover';
 import { JOB_HUBS } from './locationData';
@@ -1475,7 +1475,7 @@ export class MapApp {
 
   /** 지금 고른 단지의 확정된 위치로 지도를 옮긴다. 보던 방향은 그대로 둔다. 확정 전이면 움직이지 않는다. */
   public returnToPicked(): boolean {
-    const loc = this.lastAnalysis?.location;
+    const loc = this.lastAnalysis?.location ?? campusPoint(this.lastAnalysis);
     if (!loc || !this.analysisTarget) return false;
     if (this.toggles.orbit) {
       this.setOrbit(false);
@@ -1520,6 +1520,9 @@ export class MapApp {
     if (found.status !== 'resolved') {
       analysis = this.buildAnalysis(null, [], found.status === 'error' ? 'location-error' : 'unresolved');
       if (found.status === 'unresolved') analysis.unresolved = found;
+      // 단지 전체의 대표 지점은 다른 모양으로만 표시하고, 지도를 옮기거나 시설·로드뷰를 붙이지 않는다.
+      const rep = campusPoint(analysis);
+      if (rep) this.placePickedPin(rep.lng, rep.lat, target.name, true);
     } else {
       // 지도는 위치가 확정된 뒤에만 움직인다. 추정 좌표나 동네 가운데로는 가지 않는다.
       if (target.fly) this.focusOn(found, target.zoom, target.bearing);
@@ -1750,15 +1753,15 @@ export class MapApp {
   }
 
   /** 확정된 위치에만 놓는 하나뿐인 선택 표식. 확대·회전해도 크기와 글자가 그대로다. */
-  private placePickedPin(lng: number, lat: number, name: string): void {
+  private placePickedPin(lng: number, lat: number, name: string, campus = false): void {
     this.pickedPinMarker?.remove();
     const el = document.createElement('div');
-    el.className = 'picked-pin';
+    el.className = campus ? 'picked-pin campus' : 'picked-pin';
     el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', `선택 단지 ${name}`);
+    el.setAttribute('aria-label', campus ? `공동 단지 대표 지점. ${name}만의 위치가 아님` : `선택 단지 ${name}`);
     const label = document.createElement('span');
     label.className = 'pp-name';
-    label.textContent = name;
+    label.textContent = campus ? '공동 단지 대표 지점' : name;
     el.append(label);
     this.pickedPinMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(this.map);
   }

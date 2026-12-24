@@ -152,9 +152,12 @@ data.reasons = reasons;
 data.asReported = asReported;
 // 주소록에서 한 곳으로 정해지지 않은 단지: 0 없음 · 양수 같은 이름의 단지 수 · 음수 그 수만큼의 거래가 한 줄에 섞임
 data.identity = {};
+// 같은 주소를 쓰는 다른 단지가 있어 이 단지만의 위치를 모르는 곳. 거래는 단지별로 나뉘어 있으므로 합산이 아니다.
+data.sharedAddress = [];
 for (const r of data.rows) {
   const e = addresses[r[C.region]]?.[r[C.dong]]?.[r[C.name]];
   if (!Array.isArray(e)) data.identity[`${r[C.region]}|${r[C.dong]}|${r[C.name]}`] = e ?? 0;
+  else if (e[8]) data.sharedAddress.push(`${r[C.region]}|${r[C.dong]}|${r[C.name]}`);
 }
 data.coverage = coverage;
 data.sources = {

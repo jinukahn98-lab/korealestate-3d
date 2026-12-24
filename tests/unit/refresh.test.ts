@@ -197,14 +197,14 @@ describe('국토부 파일로 갱신', () => {
 });
 
 describe('단지 저장본', () => {
-  const { cols, rows, coverage, sources, reasons, identity } = read('sudogwon-apts.json');
+  const { cols, rows, coverage, sources, reasons, identity, sharedAddress } = read('sudogwon-apts.json');
   it('서울 25개 구만 공식 파일로 갱신했고, 갱신하지 않은 줄마다 이유가 있다', () => {
     expect(cols).toHaveLength(16);
     expect(rows).toHaveLength(13474);
     expect(Object.keys(coverage)).toHaveLength(25);
-    expect(rows.filter((r: unknown[]) => r[14] === 1)).toHaveLength(6402);
-    expect(rows.filter((r: unknown[]) => r[14] === 0)).toHaveLength(376);
-    expect(rows.filter((r: unknown[]) => r[14] === 2)).toHaveLength(305);
+    expect(rows.filter((r: unknown[]) => r[14] === 1)).toHaveLength(6403);
+    expect(rows.filter((r: unknown[]) => r[14] === 0)).toHaveLength(374);
+    expect(rows.filter((r: unknown[]) => r[14] === 2)).toHaveLength(306);
     expect(rows.every((r: number[]) => (r[14] === 0 || r[14] === 2 ? Boolean(reasons[r[15]]) : r.length < 16))).toBe(true);
     expect(rows.every((r: string[]) => r[1].startsWith('서울특별시 ') || r.length === 14)).toBe(true);
     expect(rows.every((r: string[]) => r[8] <= sources.seoul.date)).toBe(true);
@@ -218,6 +218,14 @@ describe('단지 저장본', () => {
     expect(of('서울특별시 강서구', '화곡동', '남광아파트')).toEqual([-2, 36]);
     expect(identity['서울특별시 동작구|흑석동|흑석리버파크자이']).toBe(0);
     expect(identity['서울특별시 마포구|아현동|더클래시']).toBeUndefined();
-    expect(Object.keys(identity)).toHaveLength(138);
+    expect(Object.keys(identity)).toHaveLength(136);
+  });
+  it('주소를 함께 쓰는 단지는 따로 적고, 거래는 합산으로 다루지 않는다', () => {
+    const book = read('apt-addresses.json').regions;
+    expect(sharedAddress).toEqual(rows.filter((r: string[]) => book[r[1]]?.[r[2]]?.[r[0]]?.[8]).map((r: string[]) => `${r[1]}|${r[2]}|${r[0]}`));
+    expect(sharedAddress).toHaveLength(293);
+    for (const k of sharedAddress) expect(identity[k]).toBeUndefined();
+    const trades = (name: string) => rows.find((r: string[]) => r[0] === name && r[2] === '와부읍덕소리')[10];
+    expect([trades('강산마을코오롱대성'), trades('강산마을코오롱대성107동')].reduce((a, b) => a + b)).toBe(122);
   });
 });

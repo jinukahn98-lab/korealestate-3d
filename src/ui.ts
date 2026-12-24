@@ -782,7 +782,8 @@ export class MapUI {
     bar.classList.toggle('hidden', !place);
     document.body.classList.toggle('has-picked', Boolean(place));
     if (!place) return;
-    const { name, label, note, canReturn } = describePicked(place);
+    const { name, label, note, go, canReturn } = describePicked(place);
+    document.getElementById('picked-go')!.textContent = go;
     const btn = document.getElementById('btn-return-picked')!;
     document.getElementById('picked-name')!.textContent = name;
     btn.setAttribute('aria-label', label);
@@ -1680,9 +1681,15 @@ export class MapUI {
       pending: `<div class="analysis-wait" role="status"><span class="aw-spin" aria-hidden="true"></span>단지 위치와 주변 시설을 확인하는 중입니다. 끝나면 표시합니다.</div>`,
       'poi-failed': `<div class="analysis-wait failed" role="alert">주변 시설을 불러오지 못해 표시하지 않습니다.${retry}</div>`,
       'location-error': `<div class="analysis-wait failed" role="alert">위치 검색에 실패해 표시하지 않습니다.${retry}</div>`,
-      unresolved: `<div class="analysis-wait failed" role="note">${esc(this.unresolvedReason())}${this.activeAnalysis?.unresolved?.reason === 'same-name' ? '' : retry}</div>`,
+      unresolved: `<div class="analysis-wait failed" role="note">${esc(this.unresolvedReason())}${this.canRetryLocation() ? retry : ''}</div>`,
     }[status];
     return `<div class="section-title"><span>${title}</span></div>${body}`;
+  }
+
+  /** 다시 해도 답이 같은 이유면 '다시 시도'를 두지 않는다. */
+  private canRetryLocation(): boolean {
+    const why = this.activeAnalysis?.unresolved;
+    return why?.reason !== 'same-name' && !(why?.reason === 'shared-address' && (!why.campus || why.campus.point));
   }
 
   private unresolvedReason(): string {
@@ -1693,6 +1700,13 @@ export class MapUI {
         return `공식 단지 자료에 같은 동, 같은 이름의 단지가 ${why.count}곳이라 어느 곳인지 정할 수 없어 표시하지 않습니다.`;
       case 'no-coordinate':
         return `공식 주소(${why.address})는 확인했지만 지도에서 그 주소를 찾지 못해 표시하지 않습니다.`;
+      case 'shared-address': {
+        const who = `공식 주소(${why.address})를 ${why.names.join(', ')}이(가) 함께 씁니다.`;
+        const own = '가격·거래량은 이 단지 것만 센 값입니다.';
+        if (!why.campus) return `${who} 어느 자리가 이 단지인지 알려 주는 공식 자료가 없어 표시하지 않습니다. ${own}`;
+        const by = { list: '아파트 목록에 한 단지로', city: '공동주택 목록에 한 단지로', ledger: '건축물대장에 같은 이름으로' }[why.campus.by];
+        return `${who} ${why.campus.asOf} 자료의 ${by} 적혀 있습니다(${why.campus.name}). 이 단지만의 위치는 알 수 없어 ${why.campus.point ? '지도에는 단지 전체의 대표 지점만 점선으로 표시하고, ' : ''}점수·주변 시설·로드뷰는 표시하지 않습니다. ${own}`;
+      }
       case 'ambiguous':
         return '이름과 동이 같은 위치가 여러 곳 나와 정할 수 없어 표시하지 않습니다.';
       default:
@@ -1716,13 +1730,15 @@ export class MapUI {
 
     if (!loc) {
       const why = this.activeAnalysis?.unresolved;
-      const official = why?.reason === 'no-coordinate' ? why.address : '';
+      const official = why?.reason === 'no-coordinate' || why?.reason === 'shared-address' ? why.address : '';
       const note =
         status === 'pending'
           ? '단지 위치를 확인하는 중입니다.'
+          : why?.reason === 'shared-address'
+          ? '여러 단지가 같은 주소를 써서 이 단지의 로드뷰라고 할 수 없어 표시하지 않습니다. 아래에서 공식 주소로 찾아 주세요.'
           : `단지 위치를 확인하지 못해 로드뷰를 표시하지 않습니다. 아래에서 ${official ? '공식 주소로' : '이름으로'} 찾아 주세요.`;
       return `
-        <div class="rv-head"><span>현장 외관 · 로드뷰</span><span class="rv-tag">${status === 'pending' ? '위치 확인 중' : '위치 미확인'}</span></div>
+        <div class="rv-head"><span>현장 외관 · 로드뷰</span><span class="rv-tag">${status === 'pending' ? '위치 확인 중' : why?.reason === 'shared-address' ? '주소 공동 사용' : '위치 미확인'}</span></div>
         <div class="rv-note">${note}</div>
         <div class="rv-links">${link(buildKakaoSearchUrl(official || query), '카카오맵 검색')}${naver}</div>`;
     }

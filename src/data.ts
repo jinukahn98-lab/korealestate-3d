@@ -162,9 +162,10 @@ export async function loadApts(
   districts: DistrictIndex,
   opts: DatasetOptions = {}
 ): Promise<{ apts: RealAptComplex[]; tradeDate: string; trades: TradeCoverage }> {
-  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official']; reasons?: string[]; identity?: Record<string, number> }>('sudogwon-apts.json', CHECKS.apts, opts);
+  const payload = await fetchDataset<{ rows: (string | number)[][]; coverage?: Record<string, { through: string; source: string }>; sources?: TradeCoverage['official']; reasons?: string[]; sharedAddress?: string[]; identity?: Record<string, number> }>('sudogwon-apts.json', CHECKS.apts, opts);
   await nextTask();
   const identity = payload.identity ?? {};
+  const shared = new Set(payload.sharedAddress);
   const apts = payload.rows.map(
     (row, idx): RealAptComplex => ({
       id: `${idx}:${String(row[0] ?? '')}`,
@@ -193,7 +194,7 @@ export async function loadApts(
   fillMissingRegionKeys(geojson, new Set(apts.map((a) => a.region)));
   const invalid = await findInvalidCoordinates(apts, districts, nextTask);
   // 어느 단지인지 주소로 정해지지 않은 줄은 추정 점도 찍지 않는다. 목록과 검색으로는 열린다.
-  for (const a of apts) a.coordUsable = !invalid.has(a.id) && identity[`${a.region}|${a.dong}|${a.name}`] === undefined;
+  for (const a of apts) a.coordUsable = !invalid.has(a.id) && identity[`${a.region}|${a.dong}|${a.name}`] === undefined && !shared.has(`${a.region}|${a.dong}|${a.name}`);
   const through: TradeCoverage['through'] = {}, official: TradeCoverage['official'] = {};
   for (const a of apts) if (a.latestDate > (through[a.region] ?? '')) through[a.region] = a.latestDate;
   for (const [region, c] of Object.entries(payload.coverage ?? {})) {

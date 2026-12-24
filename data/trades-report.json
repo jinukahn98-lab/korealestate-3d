@@ -1,21 +1,21 @@
 {
  "asof": "2026-12-24",
- "updated": 6402,
- "kept": 681,
+ "updated": 6403,
+ "kept": 680,
  "why": {
   "한 지번에 여러 단지가 있어 나눌 수 없음": 10,
-  "공식 파일에 거래가 덜 들어 있음": 313,
+  "공식 파일에 거래가 덜 들어 있음": 314,
   "건축년도가 다름": 1,
   "앞 집계의 마지막 거래가 공식 파일에 없음": 118,
   "공식 파일은 오피스텔로 분류": 3,
-  "공식 지번을 정하지 못함": 19,
+  "공식 지번을 정하지 못함": 17,
   "전세 거래를 공식 파일에서 찾지 못함": 70,
   "유효한 거래 없음": 20,
   "공식 파일에 이 단지 거래 없음": 127
  },
- "byParcel": 113,
+ "byParcel": 114,
  "asReported": 48,
- "latestOnly": 305,
+ "latestOnly": 306,
  "mergedNames": 35,
  "notInApp": {
   "names": 331,
@@ -98,8 +98,8 @@
    "through": "2026-12-23"
   },
   "서울특별시 강남구": {
-   "updated": 449,
-   "kept": 57,
+   "updated": 450,
+   "kept": 56,
    "through": "2026-12-21"
   },
   "서울특별시 서초구": {
@@ -696,10 +696,10 @@
    "dong": "우면동",
    "name": "호반써밋서초파크뷰(토지임대부아파트)",
    "buildYear": 2013,
-   "parcel": null,
+   "parcel": "789",
    "byName": "공식 자료에 같은 이름 없음",
-   "result": "공식 지번을 정하지 못함",
-   "latestMoved": false
+   "result": "공식 파일에 거래가 덜 들어 있음",
+   "latestMoved": true
   },
   {
    "region": "서울특별시 송파구",
@@ -1026,10 +1026,11 @@
    "dong": "자곡동",
    "name": "강남브리즈힐(토지임대부아파트)",
    "buildYear": 2014,
-   "parcel": null,
+   "parcel": "618",
    "byName": "공식 자료에 같은 이름 없음",
-   "result": "공식 지번을 정하지 못함",
-   "latestMoved": false
+   "result": "지번으로 확인해 갱신",
+   "latestMoved": false,
+   "renamed": true
   },
   {
    "region": "서울특별시 중구",

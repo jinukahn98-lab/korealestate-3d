@@ -16,6 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FLAGSHIP_COMPLEXES } from '../src/complexes.ts';
 import { decide, norm } from './address-rules.mjs';
+import { campus, ownPoint, rentalTwin, siblings } from './shared-address.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
   const m = a.match(/^(reb|names|seoul|trades|bupyeong|seohae|goyang|seongnam|suwon|uiwang)=(.+)@(\d{4}-\d\d-\d\d)$/);
@@ -159,17 +160,18 @@ const group = (rows, key) => rows.reduce((m, r) => m.set(key(r), [...(m.get(key(
 /** 시청 목록. 이름을 견주어 보거나, 부동산원 자료에 없는 이름의 지번을 찾는다. */
 const city = [];
 for (const [key, name, url, cols] of [
-  ['goyang', '경기도 고양시 공동주택현황', 'https://www.data.go.kr/data/3079630/fileData.do', ['단지명', '지번주소', null, '사용검사일']],
-  ['seongnam', '경기도 성남시 공동주택현황', 'https://www.data.go.kr/data/15000796/fileData.do', ['단지명', '지번주소', '도로명주소', null]],
-  ['suwon', '경기도 수원시 공동주택현황', 'https://www.data.go.kr/data/15068914/fileData.do', ['아파트명', '소재지지번주소', '소재지도로명주소', '사용검사일']],
-  ['uiwang', '경기도 의왕시 공동주택', 'https://www.data.go.kr/data/15086115/fileData.do', ['공동주택명', '지번주소', '도로명주소', '사용검사일자']],
+  ['goyang', '경기도 고양시 공동주택현황', 'https://www.data.go.kr/data/3079630/fileData.do', ['단지명', '지번주소', null, '사용검사일', '세대수']],
+  ['seongnam', '경기도 성남시 공동주택현황', 'https://www.data.go.kr/data/15000796/fileData.do', ['단지명', '지번주소', '도로명주소', null, '세대수']],
+  ['suwon', '경기도 수원시 공동주택현황', 'https://www.data.go.kr/data/15068914/fileData.do', ['아파트명', '소재지지번주소', '소재지도로명주소', '사용검사일', '세대수']],
+  ['uiwang', '경기도 의왕시 공동주택', 'https://www.data.go.kr/data/15086115/fileData.do', ['공동주택명', '지번주소', '도로명주소', '사용검사일자', '세대수']],
 ]) {
   if (!args[key]) continue;
   const id = addSource(name, url, args[key].date);
   for (const r of readTable(args[key].file, cols.filter(Boolean))) {
     const lot = r[cols[1]].trim().replace(/(동)(?=\d)/, '$1 ');
     const at = splitAddress(/^경기도/.test(lot) ? lot : `경기도 의왕시 ${lot}`);
-    if (at?.lot) city.push({ ...at, id, name: r[cols[0]].trim(), road: cols[2] ? roadOf(r[cols[2]]) : '', year: cols[3] ? yearOf(r[cols[3]]) : 0 });
+    // 지번이 둘 이상 적힌 행(330, 331)은 이름 대조에 쓰지 않는다.
+    if (at?.lot) city.push({ ...at, id, name: r[cols[0]].trim(), road: cols[2] ? roadOf(r[cols[2]]) : '', year: cols[3] ? yearOf(r[cols[3]]) : 0, households: Number(r[cols[4]]) || 0 });
   }
 }
 
@@ -213,7 +215,10 @@ const targets = [
   ...FLAGSHIP_COMPLEXES.map((c) => [c.region, c.dong, c.name, c.builtYear]),
 ];
 const regions = {};
-const counts = { total: apts.length, confirmed: 0, withPoint: 0, sameName: 0, notListed: 0, year: 0, rules: {} };
+/** 같은 주소를 쓰는 단지 묶음. 화면용은 { names, campus?, by?, source? }, 대조용은 report 에 식별번호까지 */
+const shared = [], sharedAt = new Map(), report = new Map();
+const HOW = { exact: '이름 같음', name: '표기만 다름', renamed: '단지명 이력의 옛 이름', alias: '확인한 별칭', 'trade-lot': '거래 지번' };
+const counts = { total: apts.length, confirmed: 0, withPoint: 0, sameName: 0, notListed: 0, year: 0, campus: 0, sharedAddress: 0, lotOnly: 0, rules: {} };
 targets.forEach(([region, dong, name, year], i) => {
   const key = `${region}|${dong}`;
   const found = decide({ name, year }, {
@@ -236,20 +241,54 @@ targets.forEach(([region, dong, name, year], i) => {
   const names = ((regions[region] ??= {})[dong] ??= {});
   // 같은 이름이 여러 곳이면 개수. 음수는 앱의 거래도 여러 단지가 섞인 것으로 확인된 경우
   if (!hit) { names[name] = found.mixed ? -found.count : found.count; return; }
-  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두, 도로명으로만 찾아야 하면 1] — 뒤쪽 빈 칸은 뺀다
+  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두, 도로명으로만 찾아야 하면 1, 같은 주소를 쓰는 묶음 번호(shared, 1부터)] — 뒤쪽 빈 칸은 뺀다
   const source = extra?.id ?? (rule === 'city' ? hit.id : rule === 'new' ? tradesId : 0);
   const official = found.complex?.name ?? hit.name ?? (hit.names[0] || hit.names[1] || hit.names[2]);
   // 한 지번을 도로명이 다른 단지와 나눠 쓰면 지번으로는 어느 단지인지 가릴 수 없다.
   const roadOnly = !extra && hit.lot && hit.road && (byDong.get(key) ?? []).some((r) => r.id !== hit.id && r.lot === hit.lot && tight(r.road) !== tight(hit.road));
-  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), point?.[0] ?? 0, point?.[1] ?? 0, source, found.parcels ?? 0, roadOnly && !point ? 1 : 0];
+  // 지번·도로명이 모두 같은 다른 단지가 있으면 주소로 찾은 점은 이 단지의 위치가 아니다.
+  const pool = byDong.get(key) ?? [];
+  const own = !extra && !found.parcels && pool.find((r) => r.id === hit.id);
+  const others = own ? siblings(own, pool) : [];
+  const listed = own ? seoul.filter((r) => r.region === region && r.dong === dong && tight(r.road) === tight(own.road)) : [];
+  let at = point, group = 0;
+  if (others.length) {
+    const mine = ownPoint(own, others, listed);
+    if (mine) at = [mine.lng, mine.lat];
+    else {
+      const k = `${key}|${own.lot}|${own.road}`;
+      if (!sharedAt.has(k)) {
+        const all = pool.filter((r) => r.lot === own.lot && tight(r.road) === tight(own.road));
+        const same = campus({ all, dong: pool, listed, city: (cityByDong.get(key) ?? []).filter((c) => c.lot === own.lot) });
+        const source = same && { list: seoulId, city: same.row?.id, ledger: 0 }[same.by];
+        shared.push({ names: all.map((r) => r.names[0]), ...(same ? { campus: same.name, by: same.by, source } : {}) });
+        sharedAt.set(k, shared.length);
+        report.set(k, { region, dong, lot: own.lot, road: own.road, result: same ? '공동 단지 대표 지점' : '구분 불가', evidence: same ? { by: same.by, name: same.name, source: `${sources[source].name} ${sources[source].date}` } : null, complexes: all.map((r) => ({ id: r.id, official: r.names[0], ledger: r.names[1], households: r.households, year: r.year })), rows: [] });
+      }
+      group = sharedAt.get(k);
+      const { campus: name } = shared[group - 1];
+      const list = listed.length === 1 && listed[0].usable ? listed[0] : null;
+      at = name && list ? [list.lng, list.lat] : null;
+      if (i < apts.length) {
+        counts[name ? 'campus' : 'sharedAddress']++;
+        report.get(k).rows.push({ name, app: apts[i][0], id: own.id, official: own.names[0], year, trades: apts[i][10], matched: HOW[rule] ?? rule, former: (former.get(own.id) ?? []).map((f) => f.from) });
+      }
+    }
+  }
+  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), at?.[0] ?? 0, at?.[1] ?? 0, source, found.parcels ?? 0, roadOnly && !at ? 1 : 0, group];
   while (row.length > 2 && !row.at(-1)) row.pop();
   names[name] = row;
 });
+// 지번이 다른 단지끼리 공식 좌표 하나를 나눠 쓰면 어느 쪽의 점도 아니다. 도로명도 같으므로 저마다의 지번으로만 찾는다.
+const byPoint = group(Object.entries(regions).flatMap(([region, ds]) => Object.entries(ds).flatMap(([dong, ns]) => Object.values(ns).filter((e) => e[3] && e[0] && !e[6] && !e[8]).map((e) => ({ e, at: `${region}|${dong}|${e[3]},${e[4]}` })))), (x) => x.at);
+for (const list of byPoint.values()) if (new Set(list.map((x) => x.e[0])).size > 1) for (const { e } of list) { counts.lotOnly++; counts.withPoint--; e[1] = ''; e[3] = e[4] = 0; while (e.length > 2 && !e.at(-1)) e.pop(); }
 const stale = ALIASES.filter((a) => !usedAliases.has(a.name));
 if (stale.length) throw new Error(`쓰이지 않는 별칭: ${stale.map((a) => a.name).join()}`);
 
 writeFileSync(new URL('apt-addresses.json', DATA), JSON.stringify({
   license: '이용허락범위 제한 없음',
-  sources, pointSource: seoulId, approvedThrough, counts, regions,
+  sources, pointSource: seoulId, approvedThrough, counts, shared, regions,
 }));
+for (const g of report.values()) for (const r of g.rows) { r.name = r.app; delete r.app; }
+writeFileSync(new URL('../data/shared-addresses.json', import.meta.url), `${JSON.stringify({ 설명: '지번·도로명이 모두 같은 공식 단지 묶음. 식별번호는 한국부동산원 단지고유번호. by: list 서울시 목록, city 시청 목록, ledger 건축물대장 이름', groups: [...report.values()] }, null, 1)}\n`);
 console.log(counts, approvedThrough, '대표 단지', FLAGSHIP_COMPLEXES.filter((c) => Array.isArray(regions[c.region]?.[c.dong]?.[c.name])).map((c) => c.name).join());

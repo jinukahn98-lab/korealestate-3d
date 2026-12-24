@@ -1,0 +1,6955 @@
+{
+ "설명": "지번·도로명이 모두 같은 공식 단지 묶음. 식별번호는 한국부동산원 단지고유번호. by: list 서울시 목록, city 시청 목록, ledger 건축물대장 이름",
+ "groups": [
+  {
+   "region": "서울특별시 관악구",
+   "dong": "봉천동",
+   "lot": "1712",
+   "road": "성현로 80",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "관악드림타운",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11620100002113",
+     "official": "관악드림(삼성)",
+     "ledger": "관악드림타운",
+     "households": 1360,
+     "year": 2003
+    },
+    {
+     "id": "11620100002112",
+     "official": "관악드림(동아)",
+     "ledger": "관악드림타운",
+     "households": 2184,
+     "year": 2003
+    }
+   ],
+   "rows": [
+    {
+     "name": "관악드림(동아)",
+     "id": "11620100002112",
+     "official": "관악드림(동아)",
+     "year": 2003,
+     "trades": 336,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "관악드림(삼성)",
+     "id": "11620100002113",
+     "official": "관악드림(삼성)",
+     "year": 2003,
+     "trades": 214,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 성북구",
+   "dong": "돈암동",
+   "lot": "609-1",
+   "road": "성북로4길 52",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "돈암한신한진아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11290100000307",
+     "official": "한신",
+     "ledger": "한신,한진아파트",
+     "households": 1795,
+     "year": 1998
+    },
+    {
+     "id": "11290100000308",
+     "official": "한진(609-1)",
+     "ledger": "한신,한진아파트",
+     "households": 2134,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "한진(609-1)",
+     "id": "11290100000308",
+     "official": "한진(609-1)",
+     "year": 1998,
+     "trades": 338,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한신",
+     "id": "11290100000307",
+     "official": "한신",
+     "year": 1998,
+     "trades": 216,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 서대문구",
+   "dong": "남가좌동",
+   "lot": "385",
+   "road": "가재울미래로 2",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "DMC파크뷰자이아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11410120327177",
+     "official": "DMC파크뷰자이1단지",
+     "ledger": "DMC파크뷰자이",
+     "households": 2127,
+     "year": 2015
+    },
+    {
+     "id": "11410120327178",
+     "official": "DMC파크뷰자이2단지",
+     "ledger": "DMC파크뷰자이",
+     "households": 962,
+     "year": 2015
+    },
+    {
+     "id": "11410120327181",
+     "official": "DMC파크뷰자이5단지",
+     "ledger": "DMC파크뷰자이",
+     "households": 63,
+     "year": 2015
+    },
+    {
+     "id": "11410120327180",
+     "official": "DMC파크뷰자이4단지",
+     "ledger": "DMC파크뷰자이",
+     "households": 114,
+     "year": 2015
+    },
+    {
+     "id": "11410120327179",
+     "official": "DMC파크뷰자이3단지",
+     "ledger": "DMC파크뷰자이",
+     "households": 284,
+     "year": 2015
+    }
+   ],
+   "rows": [
+    {
+     "name": "DMC파크뷰자이1단지",
+     "id": "11410120327177",
+     "official": "DMC파크뷰자이1단지",
+     "year": 2015,
+     "trades": 288,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC파크뷰자이2단지",
+     "id": "11410120327178",
+     "official": "DMC파크뷰자이2단지",
+     "year": 2015,
+     "trades": 118,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC파크뷰자이3단지",
+     "id": "11410120327179",
+     "official": "DMC파크뷰자이3단지",
+     "year": 2015,
+     "trades": 44,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC파크뷰자이4단지",
+     "id": "11410120327180",
+     "official": "DMC파크뷰자이4단지",
+     "year": 2015,
+     "trades": 23,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC파크뷰자이5단지",
+     "id": "11410120327181",
+     "official": "DMC파크뷰자이5단지",
+     "year": 2015,
+     "trades": 7,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "수내동",
+   "lot": "24",
+   "road": "내정로165번길 35",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41135100053682",
+     "official": "양지마을(5단지)(한양515-529)",
+     "ledger": "",
+     "households": 820,
+     "year": 1992
+    },
+    {
+     "id": "41135100006267",
+     "official": "양지마을(5단지)(한양501-514)",
+     "ledger": "",
+     "households": 1010,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "양지마을(5단지)(한양501-514)",
+     "id": "41135100006267",
+     "official": "양지마을(5단지)(한양501-514)",
+     "year": 1992,
+     "trades": 241,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "양지마을(5단지)(한양515-529)",
+     "id": "41135100053682",
+     "official": "양지마을(5단지)(한양515-529)",
+     "year": 1992,
+     "trades": 73,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 동구",
+   "dong": "송현동",
+   "lot": "154",
+   "road": "송현로 50",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "솔빛마을 주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28140100218618",
+     "official": "솔빛마을주공",
+     "ledger": "솔빛마을 주공아파트",
+     "households": 671,
+     "year": 2003
+    },
+    {
+     "id": "28140100005477",
+     "official": "송현주공솔빛마을(154)",
+     "ledger": "솔빛마을 주공아파트",
+     "households": 2040,
+     "year": 2003
+    }
+   ],
+   "rows": [
+    {
+     "name": "송현주공솔빛마을(154)",
+     "id": "28140100005477",
+     "official": "송현주공솔빛마을(154)",
+     "year": 2003,
+     "trades": 215,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "솔빛마을주공",
+     "id": "28140100218618",
+     "official": "솔빛마을주공",
+     "year": 2003,
+     "trades": 110,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "lot": "765",
+   "road": "동일로213길 21",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "상계주공1단지",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002501",
+     "official": "상계주공1(고층)",
+     "ledger": "상계주공아파트",
+     "households": 1834,
+     "year": 1988
+    },
+    {
+     "id": "11350100050288",
+     "official": "상계주공1(저층)",
+     "ledger": "상계주공아파트",
+     "households": 230,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "상계주공1(고층)",
+     "id": "11350100002501",
+     "official": "상계주공1(고층)",
+     "year": 1988,
+     "trades": 255,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "상계주공1(저층)",
+     "id": "11350100050288",
+     "official": "상계주공1(저층)",
+     "year": 1988,
+     "trades": 11,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 중원구",
+   "dong": "은행동",
+   "lot": "550",
+   "road": "산성대로552번길 15",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41133100006180",
+     "official": "은행주공",
+     "ledger": "",
+     "households": 1900,
+     "year": 1987
+    },
+    {
+     "id": "41133100006181",
+     "official": "은행주공2",
+     "ledger": "",
+     "households": 110,
+     "year": 1987
+    }
+   ],
+   "rows": [
+    {
+     "name": "은행주공",
+     "id": "41133100006180",
+     "official": "은행주공",
+     "year": 1987,
+     "trades": 203,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "은행주공2",
+     "id": "41133100006181",
+     "official": "은행주공2",
+     "year": 1987,
+     "trades": 21,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 팔달구",
+   "dong": "화서동",
+   "lot": "650",
+   "road": "덕영대로697번길 48",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41115100005882",
+     "official": "화서주공5단지",
+     "ledger": "화서4,5단지주공아파트및상가",
+     "households": 386,
+     "year": 1997
+    },
+    {
+     "id": "41115100005878",
+     "official": "화서주공4단지",
+     "ledger": "화서4,5단지주공아파트및상가",
+     "households": 1314,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "화서주공4단지",
+     "id": "41115100005878",
+     "official": "화서주공4단지",
+     "year": 1997,
+     "trades": 199,
+     "matched": "이름 같음",
+     "former": [
+      "화서4단지주공"
+     ]
+    },
+    {
+     "name": "화서주공5단지",
+     "id": "41115100005882",
+     "official": "화서주공5단지",
+     "year": 1997,
+     "trades": 63,
+     "matched": "이름 같음",
+     "former": [
+      "화서5주공"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "lot": "626",
+   "road": "동일로228길 23",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "상계주공14단지",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002506",
+     "official": "상계주공14(고층)",
+     "ledger": "상계주공아파트",
+     "households": 2025,
+     "year": 1989
+    },
+    {
+     "id": "11350100050289",
+     "official": "상계주공14(저층)",
+     "ledger": "상계주공아파트",
+     "households": 240,
+     "year": 1989
+    }
+   ],
+   "rows": [
+    {
+     "name": "상계주공14(고층)",
+     "id": "11350100002506",
+     "official": "상계주공14(고층)",
+     "year": 1989,
+     "trades": 263,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "상계주공14(저층)",
+     "id": "11350100050289",
+     "official": "상계주공14(저층)",
+     "year": 1989,
+     "trades": 13,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "화정동",
+   "lot": "851",
+   "road": "화중로 222",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41281100007797",
+     "official": "달빛마을2단지(라이프)",
+     "ledger": "달빛마을",
+     "households": 1391,
+     "year": 1996
+    },
+    {
+     "id": "41281100007801",
+     "official": "달빛마을2단지(부영)",
+     "ledger": "달빛마을",
+     "households": 1391,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "달빛마을(부영)2",
+     "id": "41281100007801",
+     "official": "달빛마을2단지(부영)",
+     "year": 1996,
+     "trades": 184,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "달빛마을(부영)2"
+     ]
+    },
+    {
+     "name": "달빛(라이프)2",
+     "id": "41281100007797",
+     "official": "달빛마을2단지(라이프)",
+     "year": 1996,
+     "trades": 180,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "달빛(라이프)2"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 송파구",
+   "dong": "방이동",
+   "lot": "89",
+   "road": "양재대로 1218",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "올림픽선수기자촌아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11710100002300",
+     "official": "올림픽선수기자촌3단지",
+     "ledger": "",
+     "households": 1504,
+     "year": 1988
+    },
+    {
+     "id": "11710120021806",
+     "official": "올림픽선수기자촌2단지",
+     "ledger": "",
+     "households": 2188,
+     "year": 1988
+    },
+    {
+     "id": "11710120021805",
+     "official": "올림픽선수기자촌1단지",
+     "ledger": "",
+     "households": 1848,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "올림픽선수기자촌2단지",
+     "id": "11710120021806",
+     "official": "올림픽선수기자촌2단지",
+     "year": 1988,
+     "trades": 172,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "올림픽선수기자촌1단지",
+     "id": "11710120021805",
+     "official": "올림픽선수기자촌1단지",
+     "year": 1988,
+     "trades": 140,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "올림픽선수기자촌3단지",
+     "id": "11710100002300",
+     "official": "올림픽선수기자촌3단지",
+     "year": 1988,
+     "trades": 104,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "아현동",
+   "lot": "777",
+   "road": "마포대로 195",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "마포래미안푸르지오",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11440120302058",
+     "official": "마포래미안푸르지오2단지",
+     "ledger": "마포래미안푸르지오",
+     "households": 1071,
+     "year": 2014
+    },
+    {
+     "id": "11440120303385",
+     "official": "마포래미안푸르지오4단지",
+     "ledger": "마포래미안푸르지오",
+     "households": 1237,
+     "year": 2014
+    },
+    {
+     "id": "11440120302481",
+     "official": "마포래미안푸르지오3단지",
+     "ledger": "마포래미안푸르지오",
+     "households": 860,
+     "year": 2014
+    },
+    {
+     "id": "11440120302476",
+     "official": "마포래미안푸르지오1단지",
+     "ledger": "마포래미안푸르지오",
+     "households": 717,
+     "year": 2014
+    }
+   ],
+   "rows": [
+    {
+     "name": "마포래미안푸르지오4단지",
+     "id": "11440120303385",
+     "official": "마포래미안푸르지오4단지",
+     "year": 2014,
+     "trades": 178,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "마포래미안푸르지오2단지",
+     "id": "11440120302058",
+     "official": "마포래미안푸르지오2단지",
+     "year": 2014,
+     "trades": 123,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "마포래미안푸르지오3단지",
+     "id": "11440120302481",
+     "official": "마포래미안푸르지오3단지",
+     "year": 2014,
+     "trades": 105,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "마포래미안푸르지오1단지",
+     "id": "11440120302476",
+     "official": "마포래미안푸르지오1단지",
+     "year": 2014,
+     "trades": 90,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "lot": "740",
+   "road": "동일로215길 23",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "상계주공2단지",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002508",
+     "official": "상계주공2(고층)",
+     "ledger": "상계주공아파트",
+     "households": 1807,
+     "year": 1987
+    },
+    {
+     "id": "11350100050453",
+     "official": "상계주공2(저층)",
+     "ledger": "상계주공아파트",
+     "households": 222,
+     "year": 1987
+    }
+   ],
+   "rows": [
+    {
+     "name": "상계주공2(고층)",
+     "id": "11350100002508",
+     "official": "상계주공2(고층)",
+     "year": 1987,
+     "trades": 222,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "상계주공2(저층)",
+     "id": "11350100050453",
+     "official": "상계주공2(저층)",
+     "year": 1987,
+     "trades": 23,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "상계동",
+   "lot": "666",
+   "road": "노원로 564",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "상계주공10단지",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100050290",
+     "official": "상계주공10(저층)",
+     "ledger": "상계주공아파트",
+     "households": 360,
+     "year": 1988
+    },
+    {
+     "id": "11350100002502",
+     "official": "상계주공10(고층)",
+     "ledger": "상계주공아파트",
+     "households": 2294,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "상계주공10(고층)",
+     "id": "11350100002502",
+     "official": "상계주공10(고층)",
+     "year": 1988,
+     "trades": 217,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "상계주공10(저층)",
+     "id": "11350100050290",
+     "official": "상계주공10(저층)",
+     "year": 1988,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "병방동",
+   "lot": "432-5",
+   "road": "장제로 878",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "학마을 영남아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28245100009479",
+     "official": "학마을서해",
+     "ledger": "학마을 영남아파트",
+     "households": 1261,
+     "year": 1997
+    },
+    {
+     "id": "28245100009480",
+     "official": "학마을영남",
+     "ledger": "학마을 영남아파트",
+     "households": 1047,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "학마을영남",
+     "id": "28245100009480",
+     "official": "학마을영남",
+     "year": 1997,
+     "trades": 169,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "학마을서해",
+     "id": "28245100009479",
+     "official": "학마을서해",
+     "year": 1997,
+     "trades": 143,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "금정동",
+   "lot": "875",
+   "road": "광정로 25-20",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100007597",
+     "official": "퇴계주공(360~368동)",
+     "ledger": "",
+     "households": 981,
+     "year": 1995
+    },
+    {
+     "id": "41410100007598",
+     "official": "퇴계주공(351~359동)",
+     "ledger": "",
+     "households": 1011,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "퇴계주공(351~359동)",
+     "id": "41410100007598",
+     "official": "퇴계주공(351~359동)",
+     "year": 1993,
+     "trades": 168,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "퇴계주공(360~368동)",
+     "id": "41410100007597",
+     "official": "퇴계주공(360~368동)",
+     "year": 1995,
+     "trades": 138,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 구로구",
+   "dong": "신도림동",
+   "lot": "642",
+   "road": "신도림로 16",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "신도림대림1,2차",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11530100002099",
+     "official": "대림1",
+     "ledger": "신도림 대림아파트",
+     "households": 1056,
+     "year": 1999
+    },
+    {
+     "id": "11530100002100",
+     "official": "대림2",
+     "ledger": "신도림 대림아파트",
+     "households": 1242,
+     "year": 2001
+    }
+   ],
+   "rows": [
+    {
+     "name": "대림1",
+     "id": "11530100002099",
+     "official": "대림1",
+     "year": 1999,
+     "trades": 186,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "대림2",
+     "id": "11530100002100",
+     "official": "대림2",
+     "year": 2001,
+     "trades": 173,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 부평구",
+   "dong": "산곡동",
+   "lot": "294-35",
+   "road": "부영로 165",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "28237100005686",
+     "official": "우성1차2차(294-35)",
+     "ledger": "우성아파트",
+     "households": 1380,
+     "year": 1989
+    },
+    {
+     "id": "28237100005687",
+     "official": "우성3차(294-35)",
+     "ledger": "우성아파트",
+     "households": 600,
+     "year": 1990
+    }
+   ],
+   "rows": [
+    {
+     "name": "우성1차2차(294-35)",
+     "id": "28237100005686",
+     "official": "우성1차2차(294-35)",
+     "year": 1989,
+     "trades": 163,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "우성3차(294-35)",
+     "id": "28237100005687",
+     "official": "우성3차(294-35)",
+     "year": 1990,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 광명시",
+   "dong": "하안동",
+   "lot": "260",
+   "road": "하안로 237",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41210100050256",
+     "official": "주공8(저층)",
+     "ledger": "주공아파트",
+     "households": 250,
+     "year": 1990
+    },
+    {
+     "id": "41210100007472",
+     "official": "주공8(고층)",
+     "ledger": "주공아파트",
+     "households": 1430,
+     "year": 1990
+    }
+   ],
+   "rows": [
+    {
+     "name": "주공8(고층)",
+     "id": "41210100007472",
+     "official": "주공8(고층)",
+     "year": 1990,
+     "trades": 162,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "주공8(저층)",
+     "id": "41210100050256",
+     "official": "주공8(저층)",
+     "year": 1990,
+     "trades": 15,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 남동구",
+   "dong": "만수동",
+   "lot": "1005",
+   "road": "담방로 105",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "만수주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28200100218827",
+     "official": "만수주공아파트7단지",
+     "ledger": "만수주공아파트",
+     "households": 1466,
+     "year": 1989
+    },
+    {
+     "id": "28200100009061",
+     "official": "주공8단지",
+     "ledger": "만수주공아파트",
+     "households": 1440,
+     "year": 1989
+    }
+   ],
+   "rows": [
+    {
+     "name": "주공8단지",
+     "id": "28200100009061",
+     "official": "주공8단지",
+     "year": 1989,
+     "trades": 162,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 남양주시",
+   "dong": "다산동",
+   "lot": "4002-1",
+   "road": "도농로 34",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "부영그린타운",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41360100008691",
+     "official": "플루리움4,5단지",
+     "ledger": "부영그린타운",
+     "households": 2042,
+     "year": 2000
+    },
+    {
+     "id": "41360100053636",
+     "official": "플루리움3단지",
+     "ledger": "부영그린타운",
+     "households": 1144,
+     "year": 2001
+    },
+    {
+     "id": "41360100008692",
+     "official": "플루리움1단지",
+     "ledger": "부영그린타운",
+     "households": 1086,
+     "year": 2001
+    },
+    {
+     "id": "41360100008693",
+     "official": "플루리움2단지",
+     "ledger": "부영그린타운",
+     "households": 1484,
+     "year": 2002
+    }
+   ],
+   "rows": [
+    {
+     "name": "플루리움4,5단지",
+     "id": "41360100008691",
+     "official": "플루리움4,5단지",
+     "year": 2000,
+     "trades": 158,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "플루리움2단지",
+     "id": "41360100008693",
+     "official": "플루리움2단지",
+     "year": 2002,
+     "trades": 135,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "플루리움3단지",
+     "id": "41360100053636",
+     "official": "플루리움3단지",
+     "year": 2001,
+     "trades": 92,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "플루리움1단지",
+     "id": "41360100008692",
+     "official": "플루리움1단지",
+     "year": 2001,
+     "trades": 71,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 마포구",
+   "dong": "성산동",
+   "lot": "446",
+   "road": "월드컵북로 235",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "성산시영아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "11440100053616",
+     "official": "성산시영(선경)",
+     "ledger": "성산시영아파트",
+     "households": 1120,
+     "year": 1986
+    },
+    {
+     "id": "11440100000790",
+     "official": "성산시영(유원)",
+     "ledger": "성산시영아파트",
+     "households": 1260,
+     "year": 1986
+    },
+    {
+     "id": "11440100053618",
+     "official": "성산시영(대우)",
+     "ledger": "성산시영아파트",
+     "households": 1330,
+     "year": 1986
+    }
+   ],
+   "rows": [
+    {
+     "name": "성산시영(대우)",
+     "id": "11440100053618",
+     "official": "성산시영(대우)",
+     "year": 1986,
+     "trades": 161,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "성산시영(선경)",
+     "id": "11440100053616",
+     "official": "성산시영(선경)",
+     "year": 1986,
+     "trades": 111,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "성산시영(유원)",
+     "id": "11440100000790",
+     "official": "성산시영(유원)",
+     "year": 1986,
+     "trades": 110,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "973-3",
+   "road": "영통로 232",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "두산.우성.한신",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006113",
+     "official": "벽적골한신",
+     "ledger": "두산.우성.한신아파트",
+     "households": 614,
+     "year": 1997
+    },
+    {
+     "id": "41117100006111",
+     "official": "벽적골우성",
+     "ledger": "두산.우성.한신아파트",
+     "households": 614,
+     "year": 1998
+    },
+    {
+     "id": "41117100006110",
+     "official": "벽적골두산",
+     "ledger": "두산.우성.한신아파트",
+     "households": 614,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "벽적골두산",
+     "id": "41117100006110",
+     "official": "벽적골두산",
+     "year": 1997,
+     "trades": 150,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "벽적골한신",
+     "id": "41117100006113",
+     "official": "벽적골한신",
+     "year": 1997,
+     "trades": 148,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "벽적골우성",
+     "id": "41117100006111",
+     "official": "벽적골우성",
+     "year": 1998,
+     "trades": 147,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "산본동",
+   "lot": "1120",
+   "road": "광정로 122",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100007563",
+     "official": "주몽2-10",
+     "ledger": "",
+     "households": 927,
+     "year": 1996
+    },
+    {
+     "id": "41410100254300",
+     "official": "주몽(임대)",
+     "ledger": "",
+     "households": 1191,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "주몽2-10",
+     "id": "41410100007563",
+     "official": "주몽2-10",
+     "year": 1996,
+     "trades": 146,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 양천구",
+   "dong": "신정동",
+   "lot": "1326",
+   "road": "중앙로43길 14",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "래미안 목동아델리체",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11470120418020",
+     "official": "래미안목동아델리체(119동~123동)",
+     "ledger": "래미안 목동아델리체",
+     "households": 416,
+     "year": 2021
+    },
+    {
+     "id": "11470120418019",
+     "official": "래미안목동아델리체(101동~118동)",
+     "ledger": "래미안 목동아델리체",
+     "households": 1081,
+     "year": 2021
+    }
+   ],
+   "rows": [
+    {
+     "name": "래미안목동아델리체(101동~118동)",
+     "id": "11470120418019",
+     "official": "래미안목동아델리체(101동~118동)",
+     "year": 2021,
+     "trades": 155,
+     "matched": "이름 같음",
+     "former": [
+      "래미안목동아델리체(1326)"
+     ]
+    },
+    {
+     "name": "래미안목동아델리체(119동~123동)",
+     "id": "11470120418020",
+     "official": "래미안목동아델리체(119동~123동)",
+     "year": 2021,
+     "trades": 26,
+     "matched": "이름 같음",
+     "former": [
+      "래미안목동아델리체(1326-1)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 동구",
+   "dong": "만석동",
+   "lot": "122",
+   "road": "화도진로 187",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "만석비치타운 주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28140100005460",
+     "official": "만석비치타운주공",
+     "ledger": "만석비치타운 주공아파트",
+     "households": 624,
+     "year": 2002
+    },
+    {
+     "id": "28140100218616",
+     "official": "만석비치타운",
+     "ledger": "만석비치타운 주공아파트",
+     "households": 649,
+     "year": 2002
+    }
+   ],
+   "rows": [
+    {
+     "name": "만석비치타운 주공아파트",
+     "id": "28140100005460",
+     "official": "만석비치타운주공",
+     "year": 2002,
+     "trades": 142,
+     "matched": "표기만 다름",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "인창동",
+   "lot": "666-1",
+   "road": "건원대로76번길 134",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "인창4단지주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41310100053632",
+     "official": "주공4-2",
+     "ledger": "인창4단지주공아파트",
+     "households": 664,
+     "year": 1996
+    },
+    {
+     "id": "41310100008609",
+     "official": "주공4-1",
+     "ledger": "인창4단지주공아파트",
+     "households": 744,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "주공4-1",
+     "id": "41310100008609",
+     "official": "주공4-1",
+     "year": 1996,
+     "trades": 140,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "주공4-2",
+     "id": "41310100053632",
+     "official": "주공4-2",
+     "year": 1996,
+     "trades": 106,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 동대문구",
+   "dong": "휘경동",
+   "lot": "57",
+   "road": "한천로 248",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "11230100050241",
+     "official": "주공2",
+     "ledger": "휘경리오포레아파트",
+     "households": 800,
+     "year": 2001
+    },
+    {
+     "id": "11230100000200",
+     "official": "주공1",
+     "ledger": "휘경리오포레아파트",
+     "households": 1224,
+     "year": 2001
+    }
+   ],
+   "rows": [
+    {
+     "name": "주공2",
+     "id": "11230100050241",
+     "official": "주공2",
+     "year": 2001,
+     "trades": 135,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "주공1",
+     "id": "11230100000200",
+     "official": "주공1",
+     "year": 2001,
+     "trades": 105,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 장안구",
+   "dong": "조원동",
+   "lot": "881",
+   "road": "경수대로976번길 22",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "수원 한일타운",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41111100050705",
+     "official": "한일타운우성",
+     "ledger": "수원 한일타운",
+     "households": 904,
+     "year": 1999
+    },
+    {
+     "id": "41111100050694",
+     "official": "한일타운쌍용",
+     "ledger": "수원 한일타운",
+     "households": 1584,
+     "year": 1999
+    },
+    {
+     "id": "41111100050710",
+     "official": "한일타운태영",
+     "ledger": "수원 한일타운",
+     "households": 804,
+     "year": 1999
+    },
+    {
+     "id": "41111100005968",
+     "official": "한일타운대림",
+     "ledger": "수원 한일타운",
+     "households": 1990,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "한일타운대림",
+     "id": "41111100005968",
+     "official": "한일타운대림",
+     "year": 1999,
+     "trades": 134,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한일타운쌍용",
+     "id": "41111100050694",
+     "official": "한일타운쌍용",
+     "year": 1999,
+     "trades": 112,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한일타운태영",
+     "id": "41111100050710",
+     "official": "한일타운태영",
+     "year": 1999,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한일타운우성",
+     "id": "41111100050705",
+     "official": "한일타운우성",
+     "year": 1999,
+     "trades": 47,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 부평구",
+   "dong": "부개동",
+   "lot": "496-2",
+   "road": "길주남로 143",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "28237100218912",
+     "official": "주공2단지(임대)",
+     "ledger": "부개주공아파트",
+     "households": 446,
+     "year": 1996
+    },
+    {
+     "id": "28237100005772",
+     "official": "부개주공1",
+     "ledger": "부개주공아파트",
+     "households": 1044,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "부개주공1",
+     "id": "28237100005772",
+     "official": "부개주공1",
+     "year": 1996,
+     "trades": 131,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 부평구",
+   "dong": "산곡동",
+   "lot": "124-23",
+   "road": "원적로 361",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "산곡동한화아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28237100005700",
+     "official": "한화2단지",
+     "ledger": "산곡동한화아파트",
+     "households": 1280,
+     "year": 1999
+    },
+    {
+     "id": "28237100005699",
+     "official": "한화1단지",
+     "ledger": "산곡동한화아파트",
+     "households": 744,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "한화2단지",
+     "id": "28237100005700",
+     "official": "한화2단지",
+     "year": 1999,
+     "trades": 131,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한화1단지",
+     "id": "28237100005699",
+     "official": "한화1단지",
+     "year": 1997,
+     "trades": 73,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "하계동",
+   "lot": "284",
+   "road": "공릉로 351",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "11350100002554",
+     "official": "한신2",
+     "ledger": "한신아파트/청구아파트",
+     "households": 240,
+     "year": 1988
+    },
+    {
+     "id": "11350100002548",
+     "official": "청구",
+     "ledger": "한신아파트/청구아파트",
+     "households": 660,
+     "year": 1988
+    },
+    {
+     "id": "11350100002553",
+     "official": "한신1",
+     "ledger": "한신아파트/청구아파트",
+     "households": 960,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "한신1",
+     "id": "11350100002553",
+     "official": "한신1",
+     "year": 1988,
+     "trades": 156,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "청구",
+     "id": "11350100002548",
+     "official": "청구",
+     "year": 1988,
+     "trades": 63,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한신2",
+     "id": "11350100002554",
+     "official": "한신2",
+     "year": 1988,
+     "trades": 38,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "작전동",
+   "lot": "915-1",
+   "road": "효서로 393",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "까치마을 태화,한진아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28245100009503",
+     "official": "까치마을태화",
+     "ledger": "까치마을 태화,한진아파트",
+     "households": 1004,
+     "year": 1997
+    },
+    {
+     "id": "28245100009504",
+     "official": "까치마을한진",
+     "ledger": "까치마을 태화,한진아파트",
+     "households": 670,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "까치마을태화",
+     "id": "28245100009503",
+     "official": "까치마을태화",
+     "year": 1997,
+     "trades": 130,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "까치마을한진",
+     "id": "28245100009504",
+     "official": "까치마을한진",
+     "year": 1997,
+     "trades": 103,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "산본동",
+   "lot": "1151-9",
+   "road": "수리산로 102",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100007556",
+     "official": "설악",
+     "ledger": "",
+     "households": 538,
+     "year": 1996
+    },
+    {
+     "id": "41410100007557",
+     "official": "설악2",
+     "ledger": "",
+     "households": 933,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "설악2",
+     "id": "41410100007557",
+     "official": "설악2",
+     "year": 1996,
+     "trades": 130,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "설악",
+     "id": "41410100007556",
+     "official": "설악",
+     "year": 1996,
+     "trades": 73,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "장암동",
+   "lot": "5",
+   "road": "동일로 397",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "장암2단지주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100253191",
+     "official": "장암주공영구임대",
+     "ledger": "장암2단지주공아파트",
+     "households": 1122,
+     "year": 1991
+    },
+    {
+     "id": "41150100006476",
+     "official": "장암주공2",
+     "ledger": "장암2단지주공아파트",
+     "households": 1661,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "장암주공2",
+     "id": "41150100006476",
+     "official": "장암주공2",
+     "year": 1993,
+     "trades": 127,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "월계동",
+   "lot": "13",
+   "road": "마들로 111",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "월계시영고층",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002611",
+     "official": "미륭",
+     "ledger": "",
+     "households": 1050,
+     "year": 1986
+    },
+    {
+     "id": "11350100050244",
+     "official": "삼호3",
+     "ledger": "",
+     "households": 1260,
+     "year": 1986
+    }
+   ],
+   "rows": [
+    {
+     "name": "삼호3",
+     "id": "11350100050244",
+     "official": "삼호3",
+     "year": 1986,
+     "trades": 132,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "미륭",
+     "id": "11350100002611",
+     "official": "미륭",
+     "year": 1986,
+     "trades": 131,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "서현동",
+   "lot": "87",
+   "road": "중앙공원로 53",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "시범단지삼성한신",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006293",
+     "official": "시범삼성",
+     "ledger": "",
+     "households": 817,
+     "year": 1991
+    },
+    {
+     "id": "41135100006297",
+     "official": "시범한신",
+     "ledger": "",
+     "households": 964,
+     "year": 1991
+    }
+   ],
+   "rows": [
+    {
+     "name": "시범한신",
+     "id": "41135100006297",
+     "official": "시범한신",
+     "year": 1991,
+     "trades": 117,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "시범삼성",
+     "id": "41135100006293",
+     "official": "시범삼성",
+     "year": 1991,
+     "trades": 92,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "야탑동",
+   "lot": "330",
+   "road": "장미로 55",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41135100006333",
+     "official": "장미마을(코오롱)1",
+     "ledger": "",
+     "households": 1082,
+     "year": 1993
+    },
+    {
+     "id": "41135100006332",
+     "official": "장미마을(동부)",
+     "ledger": "",
+     "households": 1134,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "장미마을(코오롱)1",
+     "id": "41135100006333",
+     "official": "장미마을(코오롱)1",
+     "year": 1993,
+     "trades": 116,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "장미마을(동부)",
+     "id": "41135100006332",
+     "official": "장미마을(동부)",
+     "year": 1993,
+     "trades": 116,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 부평구",
+   "dong": "부개동",
+   "lot": "500-1",
+   "road": "부개로 11",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "부개5단지 주공아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28237100218908",
+     "official": "주공5단지(임대)",
+     "ledger": "부개5단지 주공아파트",
+     "households": 357,
+     "year": 1998
+    },
+    {
+     "id": "28237100005785",
+     "official": "주공5",
+     "ledger": "부개5단지 주공아파트",
+     "households": 960,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "주공5",
+     "id": "28237100005785",
+     "official": "주공5",
+     "year": 1998,
+     "trades": 110,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안산시 단원구",
+   "dong": "선부동",
+   "lot": "1085",
+   "road": "선부로 166",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "공작한양아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41273100053442",
+     "official": "공작한양(고층)",
+     "ledger": "공작한양아파트",
+     "households": 1470,
+     "year": 1992
+    },
+    {
+     "id": "41273100008921",
+     "official": "공작한양(저층)",
+     "ledger": "공작한양아파트",
+     "households": 570,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "공작한양(고층)",
+     "id": "41273100053442",
+     "official": "공작한양(고층)",
+     "year": 1992,
+     "trades": 110,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "공작한양(저층)",
+     "id": "41273100008921",
+     "official": "공작한양(저층)",
+     "year": 1992,
+     "trades": 37,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "신곡동",
+   "lot": "727-1",
+   "road": "회룡로 245",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "풍림,한국아파트,주상가,유치원",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006501",
+     "official": "한국아파트",
+     "ledger": "풍림,한국아파트,주상가,유치원",
+     "households": 796,
+     "year": 1999
+    },
+    {
+     "id": "41150100006505",
+     "official": "풍림",
+     "ledger": "풍림,한국아파트,주상가,유치원",
+     "households": 786,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "풍림",
+     "id": "41150100006505",
+     "official": "풍림",
+     "year": 1998,
+     "trades": 106,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한국아파트",
+     "id": "41150100006501",
+     "official": "한국아파트",
+     "year": 1999,
+     "trades": 91,
+     "matched": "이름 같음",
+     "former": [
+      "장암한국"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "957-6",
+   "road": "청명로 132",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "영통에듀파크",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41117100006119",
+     "official": "영통에듀파크(321동~327동)",
+     "ledger": "영통에듀파크",
+     "households": 621,
+     "year": 1997
+    },
+    {
+     "id": "41117100050731",
+     "official": "영통에듀파크(331동~337동)",
+     "ledger": "영통에듀파크",
+     "households": 621,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "영통에듀파크(321동~327동)",
+     "id": "41117100006119",
+     "official": "영통에듀파크(321동~327동)",
+     "year": 1997,
+     "trades": 106,
+     "matched": "이름 같음",
+     "former": [
+      "삼익"
+     ]
+    },
+    {
+     "name": "영통에듀파크(331동~337동)",
+     "id": "41117100050731",
+     "official": "영통에듀파크(331동~337동)",
+     "year": 1997,
+     "trades": 95,
+     "matched": "이름 같음",
+     "former": [
+      "벽산(957-6)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "작전동",
+   "lot": "912-4",
+   "road": "도두리로 62",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "도두리마을 동남,롯데아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28245100009510",
+     "official": "도두리마을동남",
+     "ledger": "도두리마을 동남,롯데아파트",
+     "households": 641,
+     "year": 1997
+    },
+    {
+     "id": "28245100009512",
+     "official": "도두리마을롯데",
+     "ledger": "도두리마을 동남,롯데아파트",
+     "households": 641,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "도두리마을롯데",
+     "id": "28245100009512",
+     "official": "도두리마을롯데",
+     "year": 1997,
+     "trades": 98,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "도두리마을동남",
+     "id": "28245100009510",
+     "official": "도두리마을동남",
+     "year": 1997,
+     "trades": 79,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "하계동",
+   "lot": "271-3",
+   "road": "섬밭로 229",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "하계극동건영벽산",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002542",
+     "official": "벽산",
+     "ledger": "극동.건영.벽산아파트",
+     "households": 630,
+     "year": 1988
+    },
+    {
+     "id": "11350100002539",
+     "official": "건영",
+     "ledger": "극동.건영.벽산아파트",
+     "households": 720,
+     "year": 1988
+    },
+    {
+     "id": "11350100002540",
+     "official": "극동",
+     "ledger": "극동.건영.벽산아파트",
+     "households": 630,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "건영",
+     "id": "11350100002539",
+     "official": "건영",
+     "year": 1988,
+     "trades": 105,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "극동",
+     "id": "11350100002540",
+     "official": "극동",
+     "year": 1988,
+     "trades": 81,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "벽산",
+     "id": "11350100002542",
+     "official": "벽산",
+     "year": 1988,
+     "trades": 75,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "화정동",
+   "lot": "953",
+   "road": "화신로 340",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "별빛마을7단지(청구,현대)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100007813",
+     "official": "별빛마을7단지(현대)",
+     "ledger": "별빛마을7단지",
+     "households": 568,
+     "year": 1995
+    },
+    {
+     "id": "41281100007810",
+     "official": "별빛마을7단지(청구)",
+     "ledger": "별빛마을7단지",
+     "households": 568,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "별빛마을7단지",
+     "id": "41281100007813",
+     "official": "별빛마을7단지(현대)",
+     "year": 1995,
+     "trades": 92,
+     "matched": "표기만 다름",
+     "former": [
+      "별빛마을7단지"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "민락동",
+   "lot": "691-1",
+   "road": "용현로 143",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "산들마을 길훈,신안,현대 아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006530",
+     "official": "산들마을(신안)",
+     "ledger": "산들마을 길훈,신안,현대 아파트",
+     "households": 610,
+     "year": 1999
+    },
+    {
+     "id": "41150100006527",
+     "official": "산들마을(길훈)",
+     "ledger": "산들마을 길훈,신안,현대 아파트",
+     "households": 610,
+     "year": 2000
+    },
+    {
+     "id": "41150100006532",
+     "official": "산들마을(현대)",
+     "ledger": "산들마을 길훈,신안,현대 아파트",
+     "households": 610,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "산들마을(길훈)",
+     "id": "41150100006527",
+     "official": "산들마을(길훈)",
+     "year": 2000,
+     "trades": 89,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "산들마을(신안)",
+     "id": "41150100006530",
+     "official": "산들마을(신안)",
+     "year": 1999,
+     "trades": 81,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "산들마을(현대)",
+     "id": "41150100006532",
+     "official": "산들마을(현대)",
+     "year": 1999,
+     "trades": 79,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 남양주시",
+   "dong": "와부읍덕소리",
+   "lot": "145-4",
+   "road": "덕소로97번길 69",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "강산마을코오롱.대성아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41360100008785",
+     "official": "강산마을코오롱대성(코오롱하늘채)",
+     "ledger": "강산마을코오롱.대성아파트",
+     "households": 781,
+     "year": 1999
+    },
+    {
+     "id": "41360100008774",
+     "official": "강산마을코오롱대성(대성유니드)",
+     "ledger": "강산마을코오롱.대성아파트",
+     "households": 475,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "강산마을코오롱대성107동",
+     "id": "41360100008785",
+     "official": "강산마을코오롱대성(코오롱하늘채)",
+     "year": 1999,
+     "trades": 87,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강산마을코오롱대성107동"
+     ]
+    },
+    {
+     "name": "강산마을코오롱대성",
+     "id": "41360100008774",
+     "official": "강산마을코오롱대성(대성유니드)",
+     "year": 1999,
+     "trades": 35,
+     "matched": "표기만 다름",
+     "former": [
+      "강산마을코오롱대성"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 오산시",
+   "dong": "원동",
+   "lot": "807",
+   "road": "경기대로 99-15",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "동부삼환아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41370100007375",
+     "official": "동부",
+     "ledger": "동부삼환아파트",
+     "households": 584,
+     "year": 1996
+    },
+    {
+     "id": "41370100007377",
+     "official": "삼환",
+     "ledger": "동부삼환아파트",
+     "households": 584,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "동부",
+     "id": "41370100007375",
+     "official": "동부",
+     "year": 1996,
+     "trades": 84,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "삼환",
+     "id": "41370100007377",
+     "official": "삼환",
+     "year": 1996,
+     "trades": 81,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "작전동",
+   "lot": "580",
+   "road": "효서로 381",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "28245100009555",
+     "official": "현대2-2차",
+     "ledger": "현대아파트",
+     "households": 904,
+     "year": 1993
+    },
+    {
+     "id": "28245100009554",
+     "official": "현대2-1차",
+     "ledger": "현대아파트",
+     "households": 840,
+     "year": 1991
+    }
+   ],
+   "rows": [
+    {
+     "name": "현대2-2차",
+     "id": "28245100009555",
+     "official": "현대2-2차",
+     "year": 1993,
+     "trades": 84,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "현대2-1차",
+     "id": "28245100009554",
+     "official": "현대2-1차",
+     "year": 1991,
+     "trades": 77,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "963-2",
+   "road": "매영로310번길 12",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "신성.신안.쌍용.진흥",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006123",
+     "official": "신나무실신성",
+     "ledger": "신성.신안.쌍용.진흥아파트",
+     "households": 404,
+     "year": 1997
+    },
+    {
+     "id": "41117100006127",
+     "official": "신나무실진흥",
+     "ledger": "신성.신안.쌍용.진흥아파트",
+     "households": 404,
+     "year": 1997
+    },
+    {
+     "id": "41117100006125",
+     "official": "신나무실쌍용",
+     "ledger": "신성.신안.쌍용.진흥아파트",
+     "households": 404,
+     "year": 1997
+    },
+    {
+     "id": "41117100006124",
+     "official": "신나무실신안",
+     "ledger": "신성.신안.쌍용.진흥아파트",
+     "households": 404,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "신나무실신안",
+     "id": "41117100006124",
+     "official": "신나무실신안",
+     "year": 1997,
+     "trades": 84,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실신성",
+     "id": "41117100006123",
+     "official": "신나무실신성",
+     "year": 1997,
+     "trades": 83,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실진흥",
+     "id": "41117100006127",
+     "official": "신나무실진흥",
+     "year": 1997,
+     "trades": 77,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실쌍용",
+     "id": "41117100006125",
+     "official": "신나무실쌍용",
+     "year": 1997,
+     "trades": 65,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "신곡동",
+   "lot": "669",
+   "road": "추동로 45",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "극동아파트,동성아파트,상가",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006477",
+     "official": "극동",
+     "ledger": "극동아파트,동성아파트,상가",
+     "households": 594,
+     "year": 1995
+    },
+    {
+     "id": "41150100006479",
+     "official": "동성",
+     "ledger": "극동아파트,동성아파트,상가",
+     "households": 594,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "동성",
+     "id": "41150100006479",
+     "official": "동성",
+     "year": 1995,
+     "trades": 83,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "극동",
+     "id": "41150100006477",
+     "official": "극동",
+     "year": 1995,
+     "trades": 67,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "1054-3",
+   "road": "봉영로1770번길 21",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "영통포레스트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41117100006141",
+     "official": "영통포레스트(211동~214동)",
+     "ledger": "영통포레스트",
+     "households": 480,
+     "year": 1998
+    },
+    {
+     "id": "41117100006137",
+     "official": "영통포레스트(201동~204동)",
+     "ledger": "영통포레스트",
+     "households": 472,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "황골마을한국",
+     "id": "41117100006141",
+     "official": "영통포레스트(211동~214동)",
+     "year": 1998,
+     "trades": 81,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "황골마을한국"
+     ]
+    },
+    {
+     "name": "황골마을신명",
+     "id": "41117100006137",
+     "official": "영통포레스트(201동~204동)",
+     "year": 1997,
+     "trades": 64,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "황골마을신명"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "중계동",
+   "lot": "505",
+   "road": "섬밭로 265",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "중계경남롯데상아",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002571",
+     "official": "상아",
+     "ledger": "경남,롯데,상아아파트",
+     "households": 660,
+     "year": 1989
+    },
+    {
+     "id": "11350100002568",
+     "official": "롯데(505)",
+     "ledger": "경남,롯데,상아아파트",
+     "households": 570,
+     "year": 1989
+    },
+    {
+     "id": "11350100002562",
+     "official": "경남",
+     "ledger": "경남,롯데,상아아파트",
+     "households": 660,
+     "year": 1989
+    }
+   ],
+   "rows": [
+    {
+     "name": "상아",
+     "id": "11350100002571",
+     "official": "상아",
+     "year": 1989,
+     "trades": 89,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "경남",
+     "id": "11350100002562",
+     "official": "경남",
+     "year": 1989,
+     "trades": 67,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "롯데(505)",
+     "id": "11350100002568",
+     "official": "롯데(505)",
+     "year": 1989,
+     "trades": 64,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "구미동",
+   "lot": "63",
+   "road": "미금일로 58",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "까치마을4단지롯데선경",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100050507",
+     "official": "까치마을(4단지)(선경)",
+     "ledger": "",
+     "households": 550,
+     "year": 1995
+    },
+    {
+     "id": "41135100006366",
+     "official": "까치마을(4단지)(롯데)",
+     "ledger": "",
+     "households": 574,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "까치마을(4단지)(롯데)",
+     "id": "41135100006366",
+     "official": "까치마을(4단지)(롯데)",
+     "year": 1995,
+     "trades": 78,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "까치마을(4단지)(선경)",
+     "id": "41135100050507",
+     "official": "까치마을(4단지)(선경)",
+     "year": 1995,
+     "trades": 74,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "산본동",
+   "lot": "1055",
+   "road": "곡란로 26",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100254296",
+     "official": "주공매화14(임대)",
+     "ledger": "",
+     "households": 1340,
+     "year": 1995
+    },
+    {
+     "id": "41410100007546",
+     "official": "매화",
+     "ledger": "",
+     "households": 507,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "매화",
+     "id": "41410100007546",
+     "official": "매화",
+     "year": 1995,
+     "trades": 76,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "교문동",
+   "lot": "820",
+   "road": "장자대로 38",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "금호아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41310100008624",
+     "official": "장자마을금호1-2",
+     "ledger": "금호아파트",
+     "households": 412,
+     "year": 2001
+    },
+    {
+     "id": "41310100053586",
+     "official": "장자마을금호1-1",
+     "ledger": "금호아파트",
+     "households": 292,
+     "year": 2001
+    }
+   ],
+   "rows": [
+    {
+     "name": "장자마을금호1-2",
+     "id": "41310100008624",
+     "official": "장자마을금호1-2",
+     "year": 2001,
+     "trades": 76,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "장자마을금호1-1",
+     "id": "41310100053586",
+     "official": "장자마을금호1-1",
+     "year": 2001,
+     "trades": 60,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "산본동",
+   "lot": "1155-7",
+   "road": "번영로 353",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100007534",
+     "official": "가야3주공",
+     "ledger": "",
+     "households": 949,
+     "year": 1993
+    },
+    {
+     "id": "41410100254301",
+     "official": "가야주공(임대)",
+     "ledger": "",
+     "households": 900,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "가야3주공",
+     "id": "41410100007534",
+     "official": "가야3주공",
+     "year": 1993,
+     "trades": 75,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "lot": "511",
+   "road": "삼성로 150",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "대치미도맨션",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11680100053613",
+     "official": "한보미도맨션2",
+     "ledger": "미도맨션아파트",
+     "households": 1232,
+     "year": 1985
+    },
+    {
+     "id": "11680100001385",
+     "official": "한보미도맨션1",
+     "ledger": "미도맨션아파트",
+     "households": 1204,
+     "year": 1983
+    }
+   ],
+   "rows": [
+    {
+     "name": "한보미도맨션1",
+     "id": "11680100001385",
+     "official": "한보미도맨션1",
+     "year": 1983,
+     "trades": 74,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한보미도맨션2",
+     "id": "11680100053613",
+     "official": "한보미도맨션2",
+     "year": 1985,
+     "trades": 68,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안양시 동안구",
+   "dong": "호계동",
+   "lot": "1121",
+   "road": "흥안대로223번길 47",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41173100006762",
+     "official": "샘마을한양",
+     "ledger": "샘마을아파트",
+     "households": 536,
+     "year": 1993
+    },
+    {
+     "id": "41173100006760",
+     "official": "샘마을대우",
+     "ledger": "샘마을아파트",
+     "households": 536,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "샘마을한양",
+     "id": "41173100006762",
+     "official": "샘마을한양",
+     "year": 1993,
+     "trades": 74,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "샘마을대우",
+     "id": "41173100006760",
+     "official": "샘마을대우",
+     "year": 1994,
+     "trades": 49,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "구미동",
+   "lot": "201",
+   "road": "미금로 63",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "무지개마을신한건영",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006387",
+     "official": "무지개(3단지)(신한)",
+     "ledger": "무지개마을신한.건영아파트",
+     "households": 482,
+     "year": 1996
+    },
+    {
+     "id": "41135100006381",
+     "official": "무지개(3단지)(건영)",
+     "ledger": "무지개마을신한.건영아파트",
+     "households": 482,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "무지개(3단지)(신한)",
+     "id": "41135100006387",
+     "official": "무지개(3단지)(신한)",
+     "year": 1996,
+     "trades": 72,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무지개(3단지)(건영)",
+     "id": "41135100006381",
+     "official": "무지개(3단지)(건영)",
+     "year": 1996,
+     "trades": 61,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "서현동",
+   "lot": "308",
+   "road": "불정로 362",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "서현효자촌그린타운",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006302",
+     "official": "효자촌(럭키)",
+     "ledger": "",
+     "households": 308,
+     "year": 1994
+    },
+    {
+     "id": "41135100006299",
+     "official": "효자촌(대우)",
+     "ledger": "",
+     "households": 576,
+     "year": 1994
+    },
+    {
+     "id": "41135100006307",
+     "official": "효자촌(화성)",
+     "ledger": "",
+     "households": 564,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "효자촌(화성)",
+     "id": "41135100006307",
+     "official": "효자촌(화성)",
+     "year": 1994,
+     "trades": 71,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "효자촌(대우)",
+     "id": "41135100006299",
+     "official": "효자촌(대우)",
+     "year": 1994,
+     "trades": 49,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "효자촌(럭키)",
+     "id": "41135100006302",
+     "official": "효자촌(럭키)",
+     "year": 1994,
+     "trades": 44,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 은평구",
+   "dong": "증산동",
+   "lot": "258",
+   "road": "수색로 200",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "DMC센트럴자이",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "11380120433227",
+     "official": "DMC센트럴자이(4단지)",
+     "ledger": "DMC센트럴자이",
+     "households": 132,
+     "year": 2023
+    },
+    {
+     "id": "11380120433226",
+     "official": "DMC센트럴자이(1단지)",
+     "ledger": "DMC센트럴자이",
+     "households": 230,
+     "year": 2023
+    },
+    {
+     "id": "11380120433225",
+     "official": "DMC센트럴자이(2단지)",
+     "ledger": "DMC센트럴자이",
+     "households": 443,
+     "year": 2023
+    },
+    {
+     "id": "11380120433224",
+     "official": "DMC센트럴자이(3단지)",
+     "ledger": "DMC센트럴자이",
+     "households": 583,
+     "year": 2023
+    }
+   ],
+   "rows": [
+    {
+     "name": "DMC센트럴자이(3단지)",
+     "id": "11380120433224",
+     "official": "DMC센트럴자이(3단지)",
+     "year": 2023,
+     "trades": 71,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC센트럴자이(2단지)",
+     "id": "11380120433225",
+     "official": "DMC센트럴자이(2단지)",
+     "year": 2023,
+     "trades": 55,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC센트럴자이(1단지)",
+     "id": "11380120433226",
+     "official": "DMC센트럴자이(1단지)",
+     "year": 2023,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "DMC센트럴자이(4단지)",
+     "id": "11380120433227",
+     "official": "DMC센트럴자이(4단지)",
+     "year": 2023,
+     "trades": 12,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "이매동",
+   "lot": "133",
+   "road": "탄천로 95",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "아름마을두산삼호",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006276",
+     "official": "아름마을(두산)",
+     "ledger": "",
+     "households": 566,
+     "year": 1992
+    },
+    {
+     "id": "41135100006277",
+     "official": "아름마을(삼호)",
+     "ledger": "",
+     "households": 566,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "아름마을(두산)",
+     "id": "41135100006276",
+     "official": "아름마을(두산)",
+     "year": 1992,
+     "trades": 65,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "아름마을(삼호)",
+     "id": "41135100006277",
+     "official": "아름마을(삼호)",
+     "year": 1992,
+     "trades": 63,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "이매동",
+   "lot": "132",
+   "road": "판교로 430",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41135100006279",
+     "official": "아름마을(태영)",
+     "ledger": "",
+     "households": 414,
+     "year": 1992
+    },
+    {
+     "id": "41135100006275",
+     "official": "아름마을(건영)",
+     "ledger": "",
+     "households": 706,
+     "year": 1992
+    },
+    {
+     "id": "41135100006281",
+     "official": "아름마을(한성)",
+     "ledger": "",
+     "households": 240,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "아름마을(건영)",
+     "id": "41135100006275",
+     "official": "아름마을(건영)",
+     "year": 1992,
+     "trades": 65,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "아름마을(태영)",
+     "id": "41135100006279",
+     "official": "아름마을(태영)",
+     "year": 1992,
+     "trades": 28,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "아름마을(한성)",
+     "id": "41135100006281",
+     "official": "아름마을(한성)",
+     "year": 1992,
+     "trades": 19,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안산시 단원구",
+   "dong": "선부동",
+   "lot": "1079",
+   "road": "화정로 9",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "주공13,14단지아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41273100008926",
+     "official": "군자주공14",
+     "ledger": "주공13,14단지아파트",
+     "households": 770,
+     "year": 1992
+    },
+    {
+     "id": "41273100253706",
+     "official": "군자주공13(임대)",
+     "ledger": "주공13,14단지아파트",
+     "households": 588,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "군자주공14",
+     "id": "41273100008926",
+     "official": "군자주공14",
+     "year": 1992,
+     "trades": 63,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "967-2",
+   "road": "봉영로1517번길 30",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "극동.풍림",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006108",
+     "official": "신나무실극동",
+     "ledger": "극동.풍림아파트",
+     "households": 388,
+     "year": 1999
+    },
+    {
+     "id": "41117100006128",
+     "official": "신나무실풍림",
+     "ledger": "극동.풍림아파트",
+     "households": 388,
+     "year": 2000
+    }
+   ],
+   "rows": [
+    {
+     "name": "신나무실극동",
+     "id": "41117100006108",
+     "official": "신나무실극동",
+     "year": 1999,
+     "trades": 61,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실풍림",
+     "id": "41117100006128",
+     "official": "신나무실풍림",
+     "year": 2000,
+     "trades": 59,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안산시 단원구",
+   "dong": "선부동",
+   "lot": "1080",
+   "road": "선부광장1로 81",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41273100053700",
+     "official": "군자주공15(고층)",
+     "ledger": "",
+     "households": 540,
+     "year": 1993
+    },
+    {
+     "id": "41273100008927",
+     "official": "군자주공15(저층)",
+     "ledger": "",
+     "households": 670,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "군자주공15(고층)",
+     "id": "41273100053700",
+     "official": "군자주공15(고층)",
+     "year": 1993,
+     "trades": 61,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "군자주공15(저층)",
+     "id": "41273100008927",
+     "official": "군자주공15(저층)",
+     "year": 1992,
+     "trades": 51,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 남동구",
+   "dong": "만수동",
+   "lot": "1043",
+   "road": "장승남로 34",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "28200100009049",
+     "official": "만수주공10단지",
+     "ledger": "",
+     "households": 420,
+     "year": 1994
+    },
+    {
+     "id": "28200120149653",
+     "official": "만수9단지공공임대",
+     "ledger": "",
+     "households": 630,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "만수주공10단지",
+     "id": "28200100009049",
+     "official": "만수주공10단지",
+     "year": 1994,
+     "trades": 60,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안양시 동안구",
+   "dong": "호계동",
+   "lot": "1055-1",
+   "road": "동안로 11",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41173100006748",
+     "official": "무궁화코오롱",
+     "ledger": "무궁화아파트",
+     "households": 458,
+     "year": 1992
+    },
+    {
+     "id": "41173100006745",
+     "official": "무궁화건영캐스빌",
+     "ledger": "무궁화아파트",
+     "households": 468,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "무궁화건영캐스빌",
+     "id": "41173100006745",
+     "official": "무궁화건영캐스빌",
+     "year": 1992,
+     "trades": 60,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무궁화코오롱",
+     "id": "41173100006748",
+     "official": "무궁화코오롱",
+     "year": 1992,
+     "trades": 54,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "압구정동",
+   "lot": "456",
+   "road": "압구정로 201",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "11680100051419",
+     "official": "현대6차(78~81,83,84,86,87동)",
+     "ledger": "현대아파트",
+     "households": 728,
+     "year": 1978
+    },
+    {
+     "id": "11680100053521",
+     "official": "현대65동(대림아크로빌아파트)",
+     "ledger": "현대아파트",
+     "households": 56,
+     "year": 1979
+    },
+    {
+     "id": "11680100051420",
+     "official": "현대7차(73~77,82,85동)",
+     "ledger": "현대아파트",
+     "households": 560,
+     "year": 1979
+    }
+   ],
+   "rows": [
+    {
+     "name": "현대6차(78~81,83,84,86,87동)",
+     "id": "11680100051419",
+     "official": "현대6차(78~81,83,84,86,87동)",
+     "year": 1978,
+     "trades": 59,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "현대7차(73~77,82,85동)",
+     "id": "11680100051420",
+     "official": "현대7차(73~77,82,85동)",
+     "year": 1979,
+     "trades": 30,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "969-1",
+   "road": "봉영로1517번길 73",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "삼성태영",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006118",
+     "official": "삼성",
+     "ledger": "삼성.태영아파트",
+     "households": 416,
+     "year": 1997
+    },
+    {
+     "id": "41117100050688",
+     "official": "태영",
+     "ledger": "삼성.태영아파트",
+     "households": 416,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "태영",
+     "id": "41117100050688",
+     "official": "태영",
+     "year": 1997,
+     "trades": 58,
+     "matched": "이름 같음",
+     "former": [
+      "태영아파트"
+     ]
+    },
+    {
+     "name": "삼성",
+     "id": "41117100006118",
+     "official": "삼성",
+     "year": 1997,
+     "trades": 52,
+     "matched": "이름 같음",
+     "former": [
+      "삼성아파트"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "1053-2",
+   "road": "봉영로1744번길 11",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "벽산.풍림아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41117100006135",
+     "official": "풍림",
+     "ledger": "벽산.풍림아파트",
+     "households": 464,
+     "year": 1997
+    },
+    {
+     "id": "41117100050683",
+     "official": "벽산(1053-2)",
+     "ledger": "벽산.풍림아파트",
+     "households": 464,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "벽산(1053-2)",
+     "id": "41117100050683",
+     "official": "벽산(1053-2)",
+     "year": 1997,
+     "trades": 56,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "풍림",
+     "id": "41117100006135",
+     "official": "풍림",
+     "year": 1997,
+     "trades": 50,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1086",
+   "road": "강선로 141",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을16단지(동아코오롱)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100050175",
+     "official": "후곡마을(동아16)",
+     "ledger": "후곡마을",
+     "households": 474,
+     "year": 1995
+    },
+    {
+     "id": "41287100007921",
+     "official": "후곡마을(코오롱)",
+     "ledger": "후곡마을",
+     "households": 474,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(동아16)",
+     "id": "41287100050175",
+     "official": "후곡마을(동아16)",
+     "year": 1995,
+     "trades": 55,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(코오롱)",
+     "id": "41287100007921",
+     "official": "후곡마을(코오롱)",
+     "year": 1995,
+     "trades": 52,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "탄현동",
+   "lot": "1479",
+   "road": "현중로 64",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "탄현마을6단지(현대)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100008061",
+     "official": "탄현마을(한신)",
+     "ledger": "탄현마을",
+     "households": 484,
+     "year": 1994
+    },
+    {
+     "id": "41287100008062",
+     "official": "탄현마을(현대)",
+     "ledger": "탄현마을",
+     "households": 484,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "탄현마을(현대)",
+     "id": "41287100008062",
+     "official": "탄현마을(현대)",
+     "year": 1994,
+     "trades": 55,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "탄현마을(한신)",
+     "id": "41287100008061",
+     "official": "탄현마을(한신)",
+     "year": 1994,
+     "trades": 52,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "968",
+   "road": "봉영로1517번길 76",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "동보.신명",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006121",
+     "official": "신나무실동보",
+     "ledger": "동보.신명아파트",
+     "households": 414,
+     "year": 1997
+    },
+    {
+     "id": "41117100006122",
+     "official": "신나무실신명",
+     "ledger": "동보.신명아파트",
+     "households": 422,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "신나무실동보",
+     "id": "41117100006121",
+     "official": "신나무실동보",
+     "year": 1997,
+     "trades": 55,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실신명",
+     "id": "41117100006122",
+     "official": "신나무실신명",
+     "year": 1997,
+     "trades": 54,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1058",
+   "road": "후곡로 10",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을9단지(럭키롯데)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007913",
+     "official": "후곡마을(럭키)",
+     "ledger": "후곡마을",
+     "households": 468,
+     "year": 1994
+    },
+    {
+     "id": "41287100007914",
+     "official": "후곡마을(롯데)",
+     "ledger": "후곡마을",
+     "households": 468,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(럭키)",
+     "id": "41287100007913",
+     "official": "후곡마을(럭키)",
+     "year": 1994,
+     "trades": 54,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(롯데)",
+     "id": "41287100007914",
+     "official": "후곡마을(롯데)",
+     "year": 1994,
+     "trades": 41,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "717",
+   "road": "경의로 333",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백마마을 5단지(쌍용한성)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008020",
+     "official": "백마마을5(쌍용)",
+     "ledger": "백마마을",
+     "households": 576,
+     "year": 1994
+    },
+    {
+     "id": "41285100008022",
+     "official": "백마마을(한성)",
+     "ledger": "백마마을",
+     "households": 576,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "백마마을(한성)",
+     "id": "41285100008022",
+     "official": "백마마을(한성)",
+     "year": 1994,
+     "trades": 54,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "백마마을(쌍용)",
+     "id": "41285100008020",
+     "official": "백마마을5(쌍용)",
+     "year": 1994,
+     "trades": 49,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백마마을(쌍용)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "백석동",
+   "lot": "1183",
+   "road": "백석로 109",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41285100007997",
+     "official": "백송마을3(한신)",
+     "ledger": "",
+     "households": 436,
+     "year": 1992
+    },
+    {
+     "id": "41285100007993",
+     "official": "백송마을3(우성)",
+     "ledger": "",
+     "households": 426,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "백송마을(한신)",
+     "id": "41285100007997",
+     "official": "백송마을3(한신)",
+     "year": 1992,
+     "trades": 54,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백송마을(한신)"
+     ]
+    },
+    {
+     "name": "백송마을(우성)",
+     "id": "41285100007993",
+     "official": "백송마을3(우성)",
+     "year": 1992,
+     "trades": 42,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백송마을(우성)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "교문동",
+   "lot": "809-2",
+   "road": "체육관로 45",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "구리우성(한양)아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41310100008618",
+     "official": "구리(한양)",
+     "ledger": "구리우성(한양)아파트",
+     "households": 341,
+     "year": 1994
+    },
+    {
+     "id": "41310100008617",
+     "official": "구리(우성)",
+     "ledger": "구리우성(한양)아파트",
+     "households": 341,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "구리(한양)",
+     "id": "41310100008618",
+     "official": "구리(한양)",
+     "year": 1994,
+     "trades": 53,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "구리(우성)",
+     "id": "41310100008617",
+     "official": "구리(우성)",
+     "year": 1994,
+     "trades": 53,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안양시 동안구",
+   "dong": "호계동",
+   "lot": "1055",
+   "road": "동안로 35",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41173100006750",
+     "official": "무궁화효성",
+     "ledger": "무궁화아파트",
+     "households": 400,
+     "year": 1992
+    },
+    {
+     "id": "41173100006749",
+     "official": "무궁화한양",
+     "ledger": "무궁화아파트",
+     "households": 400,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "무궁화효성",
+     "id": "41173100006750",
+     "official": "무궁화효성",
+     "year": 1992,
+     "trades": 52,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무궁화한양",
+     "id": "41173100006749",
+     "official": "무궁화한양",
+     "year": 1992,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 김포시",
+   "dong": "북변동",
+   "lot": "815",
+   "road": "사우중로73번길 11",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41570100008529",
+     "official": "풍년마을(한라)",
+     "ledger": "풍년마을",
+     "households": 450,
+     "year": 1998
+    },
+    {
+     "id": "41570100008528",
+     "official": "풍년마을(청구)",
+     "ledger": "풍년마을",
+     "households": 450,
+     "year": 2000
+    }
+   ],
+   "rows": [
+    {
+     "name": "풍년마을(한라)",
+     "id": "41570100008529",
+     "official": "풍년마을(한라)",
+     "year": 1998,
+     "trades": 50,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "풍년마을(청구)",
+     "id": "41570100008528",
+     "official": "풍년마을(청구)",
+     "year": 2000,
+     "trades": 44,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "백석동",
+   "lot": "1349",
+   "road": "백석로 26",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "흰돌마을 3단지(국제한진)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007999",
+     "official": "흰돌마을(국제)",
+     "ledger": "흰돌마을",
+     "households": 272,
+     "year": 1994
+    },
+    {
+     "id": "41285100008004",
+     "official": "흰돌마을(한진)",
+     "ledger": "흰돌마을",
+     "households": 544,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "흰돌마을(한진)",
+     "id": "41285100008004",
+     "official": "흰돌마을(한진)",
+     "year": 1994,
+     "trades": 49,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "흰돌마을(국제)",
+     "id": "41285100007999",
+     "official": "흰돌마을(국제)",
+     "year": 1994,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "하계동",
+   "lot": "270",
+   "road": "섬밭로 232",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "하계현대우성",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002547",
+     "official": "우성",
+     "ledger": "현대.우성아파트",
+     "households": 600,
+     "year": 1988
+    },
+    {
+     "id": "11350100002557",
+     "official": "현대",
+     "ledger": "현대.우성아파트",
+     "households": 720,
+     "year": 1988
+    }
+   ],
+   "rows": [
+    {
+     "name": "우성",
+     "id": "11350100002547",
+     "official": "우성",
+     "year": 1988,
+     "trades": 57,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "현대",
+     "id": "11350100002557",
+     "official": "현대",
+     "year": 1988,
+     "trades": 56,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "교문동",
+   "lot": "809-1",
+   "road": "체육관로 69",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41310100008627",
+     "official": "하나(유원)아파트",
+     "ledger": "하나아파트제201동~제210동",
+     "households": 348,
+     "year": 1994
+    },
+    {
+     "id": "41310100008628",
+     "official": "하나(한성)아파트",
+     "ledger": "하나아파트제201동~제210동",
+     "households": 338,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "하나(한성)아파트",
+     "id": "41310100008628",
+     "official": "하나(한성)아파트",
+     "year": 1994,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "하나(유원)아파트",
+     "id": "41310100008627",
+     "official": "하나(유원)아파트",
+     "year": 1994,
+     "trades": 46,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "화정동",
+   "lot": "948",
+   "road": "화신로 311",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "별빛마을9단지(기산,한일,벽산,코롱)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100007812",
+     "official": "별빛마을9단지(한일)",
+     "ledger": "별빛마을9단지",
+     "households": 502,
+     "year": 1995
+    },
+    {
+     "id": "41281100007807",
+     "official": "별빛마을9단지(기산)",
+     "ledger": "별빛마을9단지",
+     "households": 502,
+     "year": 1995
+    },
+    {
+     "id": "41281100007808",
+     "official": "별빛마을9단지(벽산)",
+     "ledger": "별빛마을9단지",
+     "households": 502,
+     "year": 1995
+    },
+    {
+     "id": "41281100007811",
+     "official": "별빛마을9단지(코오롱)",
+     "ledger": "별빛마을9단지",
+     "households": 502,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "별빛마을9단지(기산)",
+     "id": "41281100007807",
+     "official": "별빛마을9단지(기산)",
+     "year": 1995,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "732",
+   "road": "일산로 206",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백마마을 3단지(금호한양)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008016",
+     "official": "백마마을3(금호)",
+     "ledger": "백마마을",
+     "households": 558,
+     "year": 1995
+    },
+    {
+     "id": "41285100008023",
+     "official": "백마마을(한양3)",
+     "ledger": "백마마을",
+     "households": 558,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "백마마을(금호)",
+     "id": "41285100008016",
+     "official": "백마마을3(금호)",
+     "year": 1995,
+     "trades": 48,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백마마을(금호)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "교문동",
+   "lot": "809-3",
+   "road": "장자대로37번길 20",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "교문(대우.동양고속)아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41310100008615",
+     "official": "교문(대우)",
+     "ledger": "교문(대우.동양고속)아파트",
+     "households": 340,
+     "year": 1994
+    },
+    {
+     "id": "41310100008616",
+     "official": "교문(동양고속)",
+     "ledger": "교문(대우.동양고속)아파트",
+     "households": 340,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "교문(동양고속)",
+     "id": "41310100008616",
+     "official": "교문(동양고속)",
+     "year": 1994,
+     "trades": 48,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "교문(대우)",
+     "id": "41310100008615",
+     "official": "교문(대우)",
+     "year": 1994,
+     "trades": 41,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "956-2",
+   "road": "영통로 460",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "대우.동신아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41117100006132",
+     "official": "청명마을대우",
+     "ledger": "대우.동신아파트",
+     "households": 492,
+     "year": 1998
+    },
+    {
+     "id": "41117100006133",
+     "official": "청명마을동신",
+     "ledger": "대우.동신아파트",
+     "households": 492,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "청명마을동신",
+     "id": "41117100006133",
+     "official": "청명마을동신",
+     "year": 1998,
+     "trades": 47,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "청명마을대우",
+     "id": "41117100006132",
+     "official": "청명마을대우",
+     "year": 1998,
+     "trades": 41,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 중랑구",
+   "dong": "묵동",
+   "lot": "20",
+   "road": "신내로21길 16",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "신내5단지대림두산",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11260100002430",
+     "official": "신내두산아파트",
+     "ledger": "신내두산·대림아파트",
+     "households": 622,
+     "year": 1995
+    },
+    {
+     "id": "11260100002429",
+     "official": "신내대림아파트",
+     "ledger": "신내두산·대림아파트",
+     "households": 622,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "신내두산아파트",
+     "id": "11260100002430",
+     "official": "신내두산아파트",
+     "year": 1995,
+     "trades": 53,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신내대림아파트",
+     "id": "11260100002429",
+     "official": "신내대림아파트",
+     "year": 1995,
+     "trades": 49,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "압구정동",
+   "lot": "369-1",
+   "road": "압구정로29길 71",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "압구정현대아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11680100051414",
+     "official": "현대2차(10,11,20,23,24,25동)",
+     "ledger": "현대아파트",
+     "households": 480,
+     "year": 1976
+    },
+    {
+     "id": "11680100051413",
+     "official": "현대1차(12,13,21,22,31,32,33동)",
+     "ledger": "현대아파트",
+     "households": 480,
+     "year": 1976
+    }
+   ],
+   "rows": [
+    {
+     "name": "현대2차(10,11,20,23,24,25동)",
+     "id": "11680100051414",
+     "official": "현대2차(10,11,20,23,24,25동)",
+     "year": 1976,
+     "trades": 47,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "현대1차(12,13,21,22,31,32,33동)",
+     "id": "11680100051413",
+     "official": "현대1차(12,13,21,22,31,32,33동)",
+     "year": 1976,
+     "trades": 25,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안양시 동안구",
+   "dong": "평촌동",
+   "lot": "933-7",
+   "road": "귀인로 294",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41173100006701",
+     "official": "꿈마을건영3차",
+     "ledger": "꿈마을아파트",
+     "households": 386,
+     "year": 1994
+    },
+    {
+     "id": "41173100006709",
+     "official": "꿈마을동아",
+     "ledger": "꿈마을아파트",
+     "households": 372,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "꿈마을건영3차",
+     "id": "41173100006701",
+     "official": "꿈마을건영3차",
+     "year": 1994,
+     "trades": 46,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "꿈마을동아",
+     "id": "41173100006709",
+     "official": "꿈마을동아",
+     "year": 1994,
+     "trades": 33,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "정자동",
+   "lot": "181",
+   "road": "정자일로 80",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "상록마을보성임광",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006253",
+     "official": "상록마을(보성)",
+     "ledger": "",
+     "households": 284,
+     "year": 1995
+    },
+    {
+     "id": "41135100006255",
+     "official": "상록마을(임광)",
+     "ledger": "",
+     "households": 284,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "상록마을(임광)",
+     "id": "41135100006255",
+     "official": "상록마을(임광)",
+     "year": 1995,
+     "trades": 42,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "상록마을(보성)",
+     "id": "41135100006253",
+     "official": "상록마을(보성)",
+     "year": 1995,
+     "trades": 34,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "민락동",
+   "lot": "692-1",
+   "road": "오목로 171",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "산들마을서광아파트, 청구아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006533",
+     "official": "산들마을(서광)",
+     "ledger": "산들마을서광아파트, 청구아파트",
+     "households": 416,
+     "year": 1999
+    },
+    {
+     "id": "41150100006531",
+     "official": "산들마을(청구)",
+     "ledger": "산들마을서광아파트, 청구아파트",
+     "households": 422,
+     "year": 2001
+    }
+   ],
+   "rows": [
+    {
+     "name": "산들마을(서광)",
+     "id": "41150100006533",
+     "official": "산들마을(서광)",
+     "year": 1999,
+     "trades": 39,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "산들마을(청구)",
+     "id": "41150100006531",
+     "official": "산들마을(청구)",
+     "year": 2001,
+     "trades": 27,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "대치동",
+   "lot": "506",
+   "road": "삼성로 151",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "대치선경",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11680100001374",
+     "official": "선경1차(1동-7동)",
+     "ledger": "선경아파트",
+     "households": 644,
+     "year": 1983
+    },
+    {
+     "id": "11680120000289",
+     "official": "선경2차(8동-12동)",
+     "ledger": "선경아파트",
+     "households": 390,
+     "year": 1985
+    }
+   ],
+   "rows": [
+    {
+     "name": "선경1차(1동-7동)",
+     "id": "11680100001374",
+     "official": "선경1차(1동-7동)",
+     "year": 1983,
+     "trades": 37,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "선경2차(8동-12동)",
+     "id": "11680120000289",
+     "official": "선경2차(8동-12동)",
+     "year": 1985,
+     "trades": 28,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 노원구",
+   "dong": "중계동",
+   "lot": "366",
+   "road": "중계로 184",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "중계라이프신동아청구아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11350100002596",
+     "official": "청구(366)",
+     "ledger": "라이프,청구,신동아",
+     "households": 320,
+     "year": 1993
+    },
+    {
+     "id": "11350100002575",
+     "official": "신동아(366)",
+     "ledger": "라이프,청구,신동아",
+     "households": 320,
+     "year": 1993
+    },
+    {
+     "id": "11350100002567",
+     "official": "라이프",
+     "ledger": "라이프,청구,신동아",
+     "households": 320,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "청구(366)",
+     "id": "11350100002596",
+     "official": "청구(366)",
+     "year": 1993,
+     "trades": 43,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신동아(366)",
+     "id": "11350100002575",
+     "official": "신동아(366)",
+     "year": 1993,
+     "trades": 36,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "라이프",
+     "id": "11350100002567",
+     "official": "라이프",
+     "year": 1993,
+     "trades": 38,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 김포시",
+   "dong": "사우동",
+   "lot": "857",
+   "road": "풍년로 19",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41570100008564",
+     "official": "풍년마을(흥화)",
+     "ledger": "풍년마을",
+     "households": 370,
+     "year": 1998
+    },
+    {
+     "id": "41570100008562",
+     "official": "풍년마을(진흥)",
+     "ledger": "풍년마을",
+     "households": 370,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "풍년마을(진흥)",
+     "id": "41570100008562",
+     "official": "풍년마을(진흥)",
+     "year": 1998,
+     "trades": 36,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "풍년마을(흥화)",
+     "id": "41570100008564",
+     "official": "풍년마을(흥화)",
+     "year": 1998,
+     "trades": 30,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "행신동",
+   "lot": "692",
+   "road": "무원로 63",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "무원마을10(서광,라이프)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100007838",
+     "official": "무원마을(라이프)",
+     "ledger": "무원마을",
+     "households": 396,
+     "year": 1994
+    },
+    {
+     "id": "41281100007841",
+     "official": "무원마을(서광)",
+     "ledger": "무원마을",
+     "households": 396,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "무원마을(서광)",
+     "id": "41281100007841",
+     "official": "무원마을(서광)",
+     "year": 1994,
+     "trades": 36,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무원마을(라이프)",
+     "id": "41281100007838",
+     "official": "무원마을(라이프)",
+     "year": 1994,
+     "trades": 31,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1066",
+   "road": "후곡로 36",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을4단지(금호한양)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007923",
+     "official": "후곡마을(한양)",
+     "ledger": "후곡마을",
+     "households": 376,
+     "year": 1995
+    },
+    {
+     "id": "41287100007905",
+     "official": "후곡마을(금호)",
+     "ledger": "후곡마을",
+     "households": 376,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(금호)",
+     "id": "41287100007905",
+     "official": "후곡마을(금호)",
+     "year": 1995,
+     "trades": 36,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(한양)",
+     "id": "41287100007923",
+     "official": "후곡마을(한양)",
+     "year": 1995,
+     "trades": 27,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 군포시",
+   "dong": "산본동",
+   "lot": "1145-14",
+   "road": "산본천로 12",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41410100007554",
+     "official": "삼익가든을지",
+     "ledger": "",
+     "households": 412,
+     "year": 1994
+    },
+    {
+     "id": "41410100007571",
+     "official": "한일을지",
+     "ledger": "",
+     "households": 406,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "삼익가든을지",
+     "id": "41410100007554",
+     "official": "삼익가든을지",
+     "year": 1994,
+     "trades": 34,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한일을지",
+     "id": "41410100007571",
+     "official": "한일을지",
+     "year": 1993,
+     "trades": 26,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "화정동",
+   "lot": "870",
+   "road": "화중로 164",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "은빛마을5단지(삼익.삼성.신성.미도파)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100050467",
+     "official": "은빛마을5단지(삼익건설)",
+     "ledger": "",
+     "households": 384,
+     "year": 1995
+    },
+    {
+     "id": "41281100007820",
+     "official": "은빛마을5단지(미도파)",
+     "ledger": "",
+     "households": 248,
+     "year": 1995
+    },
+    {
+     "id": "41281100007826",
+     "official": "은빛마을5단지(신성)",
+     "ledger": "",
+     "households": 248,
+     "year": 1995
+    },
+    {
+     "id": "41281100007825",
+     "official": "은빛마을5단지(삼익주택)",
+     "ledger": "",
+     "households": 384,
+     "year": 1995
+    },
+    {
+     "id": "41281100007821",
+     "official": "은빛마을5단지(LG)",
+     "ledger": "",
+     "households": 384,
+     "year": 1995
+    },
+    {
+     "id": "41281100007824",
+     "official": "은빛마을5단지(삼성)",
+     "ledger": "",
+     "households": 384,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "은빛마을(LG)5",
+     "id": "41281100007821",
+     "official": "은빛마을5단지(LG)",
+     "year": 1995,
+     "trades": 32,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛마을(LG)5"
+     ]
+    },
+    {
+     "name": "은빛마을(삼성)5",
+     "id": "41281100007824",
+     "official": "은빛마을5단지(삼성)",
+     "year": 1995,
+     "trades": 28,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛마을(삼성)5"
+     ]
+    },
+    {
+     "name": "은빛삼익주택(5)",
+     "id": "41281100007825",
+     "official": "은빛마을5단지(삼익주택)",
+     "year": 1995,
+     "trades": 25,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛삼익주택(5)"
+     ]
+    },
+    {
+     "name": "은빛삼익건설(5)",
+     "id": "41281100050467",
+     "official": "은빛마을5단지(삼익건설)",
+     "year": 1995,
+     "trades": 19,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛삼익건설(5)"
+     ]
+    },
+    {
+     "name": "은빛마을(신성)5",
+     "id": "41281100007826",
+     "official": "은빛마을5단지(신성)",
+     "year": 1995,
+     "trades": 15,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛마을(신성)5"
+     ]
+    },
+    {
+     "name": "은빛(미도파)5",
+     "id": "41281100007820",
+     "official": "은빛마을5단지(미도파)",
+     "year": 1995,
+     "trades": 10,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "은빛(미도파)5"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "신곡동",
+   "lot": "685",
+   "road": "능곡로 69",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "벽산아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006497",
+     "official": "신성",
+     "ledger": "벽산아파트",
+     "households": 336,
+     "year": 1993
+    },
+    {
+     "id": "41150100006481",
+     "official": "벽산",
+     "ledger": "벽산아파트",
+     "households": 324,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "벽산",
+     "id": "41150100006481",
+     "official": "벽산",
+     "year": 1993,
+     "trades": 32,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신성",
+     "id": "41150100006497",
+     "official": "신성",
+     "year": 1993,
+     "trades": 24,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "백석동",
+   "lot": "1139",
+   "road": "백석로 151",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백송마을 8단지(선경코오롱)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007995",
+     "official": "백송마을(코오롱)",
+     "ledger": "백송마을",
+     "households": 302,
+     "year": 1994
+    },
+    {
+     "id": "41285100007992",
+     "official": "백송마을(선경)",
+     "ledger": "백송마을",
+     "households": 302,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "백송마을(코오롱)",
+     "id": "41285100007995",
+     "official": "백송마을(코오롱)",
+     "year": 1994,
+     "trades": 30,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "백송마을(선경)",
+     "id": "41285100007992",
+     "official": "백송마을(선경)",
+     "year": 1994,
+     "trades": 23,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "백석동",
+   "lot": "1190",
+   "road": "강촌로 114",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백송마을 5단지(삼호풍림)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007996",
+     "official": "백송마을5(풍림)",
+     "ledger": "백송마을",
+     "households": 393,
+     "year": 1992
+    },
+    {
+     "id": "41285100007991",
+     "official": "백송마을5(삼호)",
+     "ledger": "백송마을",
+     "households": 393,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "백송마을(삼호)",
+     "id": "41285100007991",
+     "official": "백송마을5(삼호)",
+     "year": 1992,
+     "trades": 30,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백송마을(삼호)"
+     ]
+    },
+    {
+     "name": "백송마을(풍림)",
+     "id": "41285100007996",
+     "official": "백송마을5(풍림)",
+     "year": 1992,
+     "trades": 23,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백송마을(풍림)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 의정부시",
+   "dong": "신곡동",
+   "lot": "723-1",
+   "road": "신곡로 36",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "한일,삼익아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41150100006506",
+     "official": "한일",
+     "ledger": "한일,삼익아파트",
+     "households": 386,
+     "year": 1998
+    },
+    {
+     "id": "41150100006487",
+     "official": "삼익",
+     "ledger": "한일,삼익아파트",
+     "households": 386,
+     "year": 1998
+    }
+   ],
+   "rows": [
+    {
+     "name": "삼익",
+     "id": "41150100006487",
+     "official": "삼익",
+     "year": 1998,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한일",
+     "id": "41150100006506",
+     "official": "한일",
+     "year": 1998,
+     "trades": 21,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 오산시",
+   "dong": "원동",
+   "lot": "805-2",
+   "road": "경기대로 99-18",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "원동두산.동아아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41370100007376",
+     "official": "원동동아",
+     "ledger": "원동두산.동아아파트",
+     "households": 256,
+     "year": 1999
+    },
+    {
+     "id": "41370100050649",
+     "official": "원동두산",
+     "ledger": "원동두산.동아아파트",
+     "households": 260,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "원동두산",
+     "id": "41370100050649",
+     "official": "원동두산",
+     "year": 1999,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "원동동아",
+     "id": "41370100007376",
+     "official": "원동동아",
+     "year": 1999,
+     "trades": 26,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 안양시 동안구",
+   "dong": "호계동",
+   "lot": "1053-4",
+   "road": "동안로 57",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41173100006739",
+     "official": "목련동아",
+     "ledger": "목련아파트",
+     "households": 258,
+     "year": 1992
+    },
+    {
+     "id": "41173100006738",
+     "official": "목련경남",
+     "ledger": "목련아파트",
+     "households": 258,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "목련경남",
+     "id": "41173100006738",
+     "official": "목련경남",
+     "year": 1992,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "목련동아",
+     "id": "41173100006739",
+     "official": "목련동아",
+     "year": 1992,
+     "trades": 27,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "중산동",
+   "lot": "1574",
+   "road": "탄중로 398",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "중산마을 8단지(대우삼성)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007896",
+     "official": "중산마을8(삼성)",
+     "ledger": "중산마을",
+     "households": 360,
+     "year": 1995
+    },
+    {
+     "id": "41285100007892",
+     "official": "중산마을8(대우)",
+     "ledger": "중산마을",
+     "households": 360,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "중산마을8(대우)",
+     "id": "41285100007892",
+     "official": "중산마을8(대우)",
+     "year": 1995,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "중산마을8(삼성)",
+     "id": "41285100007896",
+     "official": "중산마을8(삼성)",
+     "year": 1995,
+     "trades": 21,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "계산동",
+   "lot": "1084-2",
+   "road": "계산새로 108",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "은행마을 강북,삼보아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28245100009452",
+     "official": "은행마을(강북)",
+     "ledger": "은행마을 강북,삼보아파트",
+     "households": 216,
+     "year": 1997
+    },
+    {
+     "id": "28245100009453",
+     "official": "은행마을(삼보)",
+     "ledger": "은행마을 강북,삼보아파트",
+     "households": 436,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "은행마을(삼보)",
+     "id": "28245100009453",
+     "official": "은행마을(삼보)",
+     "year": 1997,
+     "trades": 29,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "은행마을(강북)",
+     "id": "28245100009452",
+     "official": "은행마을(강북)",
+     "year": 1997,
+     "trades": 11,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "금곡동",
+   "lot": "177",
+   "road": "성남대로171번길 8",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "청솔마을서광영남",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006357",
+     "official": "청솔마을(영남)",
+     "ledger": "",
+     "households": 204,
+     "year": 1995
+    },
+    {
+     "id": "41135100006355",
+     "official": "청솔마을(서광)",
+     "ledger": "",
+     "households": 204,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "청솔마을(서광)",
+     "id": "41135100006355",
+     "official": "청솔마을(서광)",
+     "year": 1995,
+     "trades": 28,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "청솔마을(영남)",
+     "id": "41135100006357",
+     "official": "청솔마을(영남)",
+     "year": 1995,
+     "trades": 26,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 시흥시",
+   "dong": "장곡동",
+   "lot": "828",
+   "road": "진말로 36",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "진말 대우. 우성아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41390100009351",
+     "official": "진말대우아파트",
+     "ledger": "진말 대우. 우성아파트",
+     "households": 320,
+     "year": 1999
+    },
+    {
+     "id": "41390100009353",
+     "official": "진말우성아파트",
+     "ledger": "진말 대우. 우성아파트",
+     "households": 320,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "진말대우아파트",
+     "id": "41390100009351",
+     "official": "진말대우아파트",
+     "year": 1999,
+     "trades": 28,
+     "matched": "이름 같음",
+     "former": [
+      "진말대우1"
+     ]
+    },
+    {
+     "name": "진말우성아파트",
+     "id": "41390100009353",
+     "official": "진말우성아파트",
+     "year": 1999,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": [
+      "진말우성"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "중산동",
+   "lot": "1575",
+   "road": "탄중로 343",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "중산마을 5단지(건영동부)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007893",
+     "official": "중산마을5(동부)",
+     "ledger": "중산마을",
+     "households": 270,
+     "year": 1995
+    },
+    {
+     "id": "41285100007890",
+     "official": "중산마을5(건영)",
+     "ledger": "중산마을",
+     "households": 270,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "중산마을5(동부)",
+     "id": "41285100007893",
+     "official": "중산마을5(동부)",
+     "year": 1995,
+     "trades": 28,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "중산마을5(건영)",
+     "id": "41285100007890",
+     "official": "중산마을5(건영)",
+     "year": 1995,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "중산동",
+   "lot": "1566",
+   "road": "탄중로 430",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "중산마을 10단지(경남동신)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007891",
+     "official": "중산마을10(경남)",
+     "ledger": "중산마을",
+     "households": 304,
+     "year": 1995
+    },
+    {
+     "id": "41285100007894",
+     "official": "중산마을10(동신)",
+     "ledger": "중산마을",
+     "households": 304,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "중산마을10(동신)",
+     "id": "41285100007894",
+     "official": "중산마을10(동신)",
+     "year": 1995,
+     "trades": 27,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "중산마을10(경남)",
+     "id": "41285100007891",
+     "official": "중산마을10(경남)",
+     "year": 1995,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1046",
+   "road": "후곡로 55",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을2단지(동양대창)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007912",
+     "official": "후곡마을(동양)",
+     "ledger": "후곡마을",
+     "households": 304,
+     "year": 1995
+    },
+    {
+     "id": "41287100007907",
+     "official": "후곡마을(대창)",
+     "ledger": "후곡마을",
+     "households": 304,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(동양)",
+     "id": "41287100007912",
+     "official": "후곡마을(동양)",
+     "year": 1995,
+     "trades": 27,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(대창)",
+     "id": "41287100007907",
+     "official": "후곡마을(대창)",
+     "year": 1995,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "796",
+   "road": "강석로 152",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "강촌마을 7단지(선경코오롱)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008008",
+     "official": "강촌마을7(선경)",
+     "ledger": "",
+     "households": 352,
+     "year": 1993
+    },
+    {
+     "id": "41285100008012",
+     "official": "강촌마을7(코오롱)",
+     "ledger": "",
+     "households": 350,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "강촌마을(선경)",
+     "id": "41285100008008",
+     "official": "강촌마을7(선경)",
+     "year": 1993,
+     "trades": 26,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강촌마을(선경)"
+     ]
+    },
+    {
+     "name": "강촌마을(코오롱)",
+     "id": "41285100008012",
+     "official": "강촌마을7(코오롱)",
+     "year": 1993,
+     "trades": 20,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강촌마을(코오롱)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "백석동",
+   "lot": "1135",
+   "road": "강촌로 192",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백송마을 6단지(대우벽산)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007987",
+     "official": "백송마을(대우)",
+     "ledger": "백송마을",
+     "households": 228,
+     "year": 1994
+    },
+    {
+     "id": "41285100007989",
+     "official": "백송마을(벽산)",
+     "ledger": "백송마을",
+     "households": 228,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "백송마을(벽산)",
+     "id": "41285100007989",
+     "official": "백송마을(벽산)",
+     "year": 1994,
+     "trades": 26,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "백송마을(대우)",
+     "id": "41285100007987",
+     "official": "백송마을(대우)",
+     "year": 1994,
+     "trades": 25,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "734",
+   "road": "강촌로 191",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백마마을 4단지(청구한양)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008021",
+     "official": "백마마을(청구)",
+     "ledger": "백마마을",
+     "households": 334,
+     "year": 1994
+    },
+    {
+     "id": "41285120000060",
+     "official": "백마마을(한양4)",
+     "ledger": "백마마을",
+     "households": 334,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "백마마을(청구)",
+     "id": "41285100008021",
+     "official": "백마마을(청구)",
+     "year": 1994,
+     "trades": 25,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "백마마을(한양4)",
+     "id": "41285120000060",
+     "official": "백마마을(한양4)",
+     "year": 1994,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "탄현동",
+   "lot": "1485",
+   "road": "일현로 70",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "탄현마을1단지(경남)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100008055",
+     "official": "경남아너스빌(기존경남)",
+     "ledger": "탄현마을",
+     "households": 240,
+     "year": 1995
+    },
+    {
+     "id": "41287100008060",
+     "official": "경남아너스빌(기존진로)",
+     "ledger": "탄현마을",
+     "households": 240,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "탄현마을(진로)",
+     "id": "41287100008060",
+     "official": "경남아너스빌(기존진로)",
+     "year": 1995,
+     "trades": 25,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "탄현마을(진로)"
+     ]
+    },
+    {
+     "name": "탄현마을(경남)",
+     "id": "41287100008055",
+     "official": "경남아너스빌(기존경남)",
+     "year": 1995,
+     "trades": 21,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "탄현마을(경남)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "인천광역시 계양구",
+   "dong": "용종동",
+   "lot": "213-2",
+   "road": "계양문화로 142",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "초정마을 두산.쌍용아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "28245100009487",
+     "official": "초정마을(쌍용)",
+     "ledger": "초정마을 두산.쌍용아파트",
+     "households": 384,
+     "year": 1997
+    },
+    {
+     "id": "28245100009486",
+     "official": "초정마을(두산)",
+     "ledger": "초정마을 두산.쌍용아파트",
+     "households": 414,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "초정마을(두산)",
+     "id": "28245100009486",
+     "official": "초정마을(두산)",
+     "year": 1997,
+     "trades": 24,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "초정마을(쌍용)",
+     "id": "28245100009487",
+     "official": "초정마을(쌍용)",
+     "year": 1997,
+     "trades": 20,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 영통구",
+   "dong": "영통동",
+   "lot": "965-2",
+   "road": "매영로310번길 27",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "신원미주",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41117100006129",
+     "official": "신나무실신원",
+     "ledger": "신원.미주아파트",
+     "households": 334,
+     "year": 1999
+    },
+    {
+     "id": "41117100006109",
+     "official": "신나무실미주",
+     "ledger": "신원.미주아파트",
+     "households": 240,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "신나무실신원",
+     "id": "41117100006129",
+     "official": "신나무실신원",
+     "year": 1999,
+     "trades": 24,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "신나무실미주",
+     "id": "41117100006109",
+     "official": "신나무실미주",
+     "year": 1999,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "739",
+   "road": "일산로 205",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "백마마을 2단지(극동삼환)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008015",
+     "official": "백마마을2(극동)",
+     "ledger": "백마마을",
+     "households": 414,
+     "year": 1992
+    },
+    {
+     "id": "41285100008019",
+     "official": "백마마을2(삼환)",
+     "ledger": "백마마을",
+     "households": 392,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "백마마을(극동)",
+     "id": "41285100008015",
+     "official": "백마마을2(극동)",
+     "year": 1992,
+     "trades": 23,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백마마을(극동)"
+     ]
+    },
+    {
+     "name": "백마마을(삼환)",
+     "id": "41285100008019",
+     "official": "백마마을2(삼환)",
+     "year": 1992,
+     "trades": 16,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "백마마을(삼환)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 구리시",
+   "dong": "인창동",
+   "lot": "667-1",
+   "road": "건원대로34번길 51",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "ledger",
+    "name": "인창5단지삼환신일아파트",
+    "source": "한국부동산원 공동주택 단지 식별정보 2026-08-31"
+   },
+   "complexes": [
+    {
+     "id": "41310100008600",
+     "official": "신일",
+     "ledger": "인창5단지삼환신일아파트",
+     "households": 276,
+     "year": 1996
+    },
+    {
+     "id": "41310100008598",
+     "official": "삼환",
+     "ledger": "인창5단지삼환신일아파트",
+     "households": 276,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "신일",
+     "id": "41310100008600",
+     "official": "신일",
+     "year": 1996,
+     "trades": 23,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "삼환",
+     "id": "41310100008598",
+     "official": "삼환",
+     "year": 1996,
+     "trades": 20,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1074",
+   "road": "강선로 187",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을10단지(동아)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007911",
+     "official": "후곡마을(동아10)",
+     "ledger": "후곡마을",
+     "households": 172,
+     "year": 1995
+    },
+    {
+     "id": "41287100007918",
+     "official": "후곡마을(임광)",
+     "ledger": "후곡마을",
+     "households": 172,
+     "year": 1995
+    },
+    {
+     "id": "41287100007916",
+     "official": "후곡마을(서안)",
+     "ledger": "후곡마을",
+     "households": 172,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(동아10)",
+     "id": "41287100007911",
+     "official": "후곡마을(동아10)",
+     "year": 1995,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(서안)",
+     "id": "41287100007916",
+     "official": "후곡마을(서안)",
+     "year": 1995,
+     "trades": 12,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(임광)",
+     "id": "41287100007918",
+     "official": "후곡마을(임광)",
+     "year": 1995,
+     "trades": 8,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "장항동",
+   "lot": "877",
+   "road": "노루목로 80",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "호수마을 3단지(유원삼환)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007982",
+     "official": "호수마을(유원)",
+     "ledger": "호수마을",
+     "households": 440,
+     "year": 1994
+    },
+    {
+     "id": "41285100007981",
+     "official": "호수마을(삼환)",
+     "ledger": "호수마을",
+     "households": 436,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "호수마을(유원)",
+     "id": "41285100007982",
+     "official": "호수마을(유원)",
+     "year": 1994,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "호수마을(삼환)",
+     "id": "41285100007981",
+     "official": "호수마을(삼환)",
+     "year": 1994,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "야탑동",
+   "lot": "511",
+   "road": "양현로 272",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "탑마을타워빌(경향,기산,진덕,남광)",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100006337",
+     "official": "탑마을(기산)1",
+     "ledger": "",
+     "households": 288,
+     "year": 1993
+    },
+    {
+     "id": "41135100006341",
+     "official": "탑마을(쌍용)1",
+     "ledger": "",
+     "households": 292,
+     "year": 1993
+    }
+   ],
+   "rows": [
+    {
+     "name": "탑마을(기산)1",
+     "id": "41135100006337",
+     "official": "탑마을(기산)1",
+     "year": 1993,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "탑마을(쌍용)1",
+     "id": "41135100006341",
+     "official": "탑마을(쌍용)1",
+     "year": 1993,
+     "trades": 15,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1040",
+   "road": "킨텍스로 456",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을1단지(대우벽산)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007906",
+     "official": "후곡마을(대우)",
+     "ledger": "후곡마을",
+     "households": 249,
+     "year": 1995
+    },
+    {
+     "id": "41287100007915",
+     "official": "후곡마을(벽산)",
+     "ledger": "후곡마을",
+     "households": 249,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(대우)",
+     "id": "41287100007906",
+     "official": "후곡마을(대우)",
+     "year": 1995,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(벽산)",
+     "id": "41287100007915",
+     "official": "후곡마을(벽산)",
+     "year": 1995,
+     "trades": 19,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "서울특별시 강남구",
+   "dong": "개포동",
+   "lot": "649",
+   "road": "언주로 110",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "list",
+    "name": "개포경남아파트",
+    "source": "서울시 공동주택 아파트 정보 2026-12-24"
+   },
+   "complexes": [
+    {
+     "id": "11680100001441",
+     "official": "경남1",
+     "ledger": "경남아파트",
+     "households": 408,
+     "year": 1984
+    },
+    {
+     "id": "11680100001442",
+     "official": "경남2차",
+     "ledger": "경남아파트",
+     "households": 270,
+     "year": 1984
+    }
+   ],
+   "rows": [
+    {
+     "name": "경남1",
+     "id": "11680100001441",
+     "official": "경남1",
+     "year": 1984,
+     "trades": 22,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "경남2차",
+     "id": "11680100001442",
+     "official": "경남2차",
+     "year": 1984,
+     "trades": 9,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 성남시 분당구",
+   "dong": "구미동",
+   "lot": "222",
+   "road": "구미로 100",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "무지개마을삼성건영",
+    "source": "경기도 성남시 공동주택현황 2026-07-01"
+   },
+   "complexes": [
+    {
+     "id": "41135100050166",
+     "official": "무지개(10단지)(건영)",
+     "ledger": "무지개마을건영.삼성아파트",
+     "households": 248,
+     "year": 1996
+    },
+    {
+     "id": "41135100006386",
+     "official": "무지개(10단지)(삼성)",
+     "ledger": "무지개마을건영.삼성아파트",
+     "households": 250,
+     "year": 1996
+    }
+   ],
+   "rows": [
+    {
+     "name": "무지개(10단지)(삼성)",
+     "id": "41135100006386",
+     "official": "무지개(10단지)(삼성)",
+     "year": 1996,
+     "trades": 21,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무지개(10단지)(건영)",
+     "id": "41135100050166",
+     "official": "무지개(10단지)(건영)",
+     "year": 1996,
+     "trades": 19,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1050",
+   "road": "일산로 612",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을6단지(건영동부)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007904",
+     "official": "후곡마을(건영6)",
+     "ledger": "후곡마을",
+     "households": 338,
+     "year": 1994
+    },
+    {
+     "id": "41287100007908",
+     "official": "후곡마을(동부)",
+     "ledger": "후곡마을",
+     "households": 338,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(동부)",
+     "id": "41287100007908",
+     "official": "후곡마을(동부)",
+     "year": 1994,
+     "trades": 20,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(건영6)",
+     "id": "41287100007904",
+     "official": "후곡마을(건영6)",
+     "year": 1994,
+     "trades": 14,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 김포시",
+   "dong": "북변동",
+   "lot": "802",
+   "road": "김포대로926번길 15",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41570100008525",
+     "official": "풍년마을(신안)",
+     "ledger": "풍년마을",
+     "households": 312,
+     "year": 1999
+    },
+    {
+     "id": "41570100008524",
+     "official": "풍년마을(서광)",
+     "ledger": "풍년마을",
+     "households": 312,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "풍년마을(신안)",
+     "id": "41570100008525",
+     "official": "풍년마을(신안)",
+     "year": 1999,
+     "trades": 20,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "풍년마을(서광)",
+     "id": "41570100008524",
+     "official": "풍년마을(서광)",
+     "year": 1999,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "행신동",
+   "lot": "767",
+   "road": "용현로 10",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "무원마을5단지(쌍용,한진)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100007844",
+     "official": "무원마을(쌍용)5",
+     "ledger": "무원마을5단지",
+     "households": 318,
+     "year": 1995
+    },
+    {
+     "id": "41281100007845",
+     "official": "무원마을5단지",
+     "ledger": "무원마을5단지",
+     "households": 318,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "무원마을5단지",
+     "id": "41281100007845",
+     "official": "무원마을5단지",
+     "year": 1995,
+     "trades": 20,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "무원마을(쌍용)5",
+     "id": "41281100007844",
+     "official": "무원마을(쌍용)5",
+     "year": 1995,
+     "trades": 19,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "장항동",
+   "lot": "875",
+   "road": "노루목로 79",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "호수마을 4단지(럭키롯데)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100007980",
+     "official": "호수마을(롯데)",
+     "ledger": "호수마을",
+     "households": 236,
+     "year": 1994
+    },
+    {
+     "id": "41285100007979",
+     "official": "호수마을(럭키)",
+     "ledger": "호수마을",
+     "households": 236,
+     "year": 1994
+    }
+   ],
+   "rows": [
+    {
+     "name": "호수마을(럭키)",
+     "id": "41285100007979",
+     "official": "호수마을(럭키)",
+     "year": 1994,
+     "trades": 18,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "호수마을(롯데)",
+     "id": "41285100007980",
+     "official": "호수마을(롯데)",
+     "year": 1994,
+     "trades": 16,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 수원시 권선구",
+   "dong": "권선동",
+   "lot": "1267",
+   "road": "권중로 99",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "벽산.한성",
+    "source": "경기도 수원시 공동주택현황 2026-09-15"
+   },
+   "complexes": [
+    {
+     "id": "41113100006086",
+     "official": "한성",
+     "ledger": "벽산한성아파트",
+     "households": 280,
+     "year": 1995
+    },
+    {
+     "id": "41113100006069",
+     "official": "벽산",
+     "ledger": "벽산한성아파트",
+     "households": 282,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "벽산",
+     "id": "41113100006069",
+     "official": "벽산",
+     "year": 1995,
+     "trades": 17,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "한성",
+     "id": "41113100006086",
+     "official": "한성",
+     "year": 1995,
+     "trades": 16,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 덕양구",
+   "dong": "행신동",
+   "lot": "973",
+   "road": "화신로 76",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "샘터마을1단지(효성,화성,동신)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41281100007846",
+     "official": "샘터마을(동신)",
+     "ledger": "샘터마을1단지",
+     "households": 274,
+     "year": 1997
+    },
+    {
+     "id": "41281100007847",
+     "official": "샘터마을(화성)",
+     "ledger": "샘터마을1단지",
+     "households": 274,
+     "year": 1997
+    },
+    {
+     "id": "41281100007848",
+     "official": "샘터마을(효성)",
+     "ledger": "샘터마을1단지",
+     "households": 274,
+     "year": 1997
+    }
+   ],
+   "rows": [
+    {
+     "name": "샘터마을(화성)",
+     "id": "41281100007847",
+     "official": "샘터마을(화성)",
+     "year": 1997,
+     "trades": 17,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "샘터마을(동신)",
+     "id": "41281100007846",
+     "official": "샘터마을(동신)",
+     "year": 1997,
+     "trades": 10,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "샘터마을(효성)",
+     "id": "41281100007848",
+     "official": "샘터마을(효성)",
+     "year": 1997,
+     "trades": 6,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산동구",
+   "dong": "마두동",
+   "lot": "787",
+   "road": "강송로 153",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "강촌마을 3단지(훼밀리)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41285100008009",
+     "official": "강촌마을3(영남)",
+     "ledger": "",
+     "households": 204,
+     "year": 1992
+    },
+    {
+     "id": "41285100008007",
+     "official": "강촌마을3(미도파)",
+     "ledger": "",
+     "households": 178,
+     "year": 1993
+    },
+    {
+     "id": "41285100008011",
+     "official": "강촌마을3(진흥)",
+     "ledger": "",
+     "households": 208,
+     "year": 1992
+    }
+   ],
+   "rows": [
+    {
+     "name": "강촌마을(진흥)",
+     "id": "41285100008011",
+     "official": "강촌마을3(진흥)",
+     "year": 1992,
+     "trades": 16,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강촌마을(진흥)"
+     ]
+    },
+    {
+     "name": "강촌마을(영남)",
+     "id": "41285100008009",
+     "official": "강촌마을3(영남)",
+     "year": 1992,
+     "trades": 8,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강촌마을(영남)"
+     ]
+    },
+    {
+     "name": "강촌마을(미도파)",
+     "id": "41285100008007",
+     "official": "강촌마을3(미도파)",
+     "year": 1993,
+     "trades": 6,
+     "matched": "단지명 이력의 옛 이름",
+     "former": [
+      "강촌마을(미도파)"
+     ]
+    }
+   ]
+  },
+  {
+   "region": "경기도 평택시",
+   "dong": "서정동",
+   "lot": "793",
+   "road": "특구로27번길 46",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41220100007295",
+     "official": "동산1",
+     "ledger": "",
+     "households": 230,
+     "year": 1998
+    },
+    {
+     "id": "41220100050442",
+     "official": "동산2",
+     "ledger": "",
+     "households": 290,
+     "year": 1989
+    }
+   ],
+   "rows": [
+    {
+     "name": "동산1",
+     "id": "41220100007295",
+     "official": "동산1",
+     "year": 1998,
+     "trades": 15,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "동산2",
+     "id": "41220100050442",
+     "official": "동산2",
+     "year": 1989,
+     "trades": 13,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 김포시",
+   "dong": "사우동",
+   "lot": "912",
+   "road": "사우중로74번길 12",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41570100008559",
+     "official": "풍년마을(동양)",
+     "ledger": "풍년마을",
+     "households": 192,
+     "year": 1999
+    },
+    {
+     "id": "41570100008561",
+     "official": "풍년마을(신명)",
+     "ledger": "풍년마을",
+     "households": 192,
+     "year": 1999
+    }
+   ],
+   "rows": [
+    {
+     "name": "풍년마을(신명)",
+     "id": "41570100008561",
+     "official": "풍년마을(신명)",
+     "year": 1999,
+     "trades": 14,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "풍년마을(동양)",
+     "id": "41570100008559",
+     "official": "풍년마을(동양)",
+     "year": 1999,
+     "trades": 13,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 평택시",
+   "dong": "서정동",
+   "lot": "794",
+   "road": "특구로27번길 16",
+   "result": "구분 불가",
+   "evidence": null,
+   "complexes": [
+    {
+     "id": "41220100050441",
+     "official": "세경2",
+     "ledger": "",
+     "households": 180,
+     "year": 1988
+    },
+    {
+     "id": "41220100007298",
+     "official": "세경1",
+     "ledger": "",
+     "households": 240,
+     "year": 1987
+    }
+   ],
+   "rows": [
+    {
+     "name": "세경1",
+     "id": "41220100007298",
+     "official": "세경1",
+     "year": 1987,
+     "trades": 13,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "세경2",
+     "id": "41220100050441",
+     "official": "세경2",
+     "year": 1988,
+     "trades": 8,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  },
+  {
+   "region": "경기도 고양시 일산서구",
+   "dong": "일산동",
+   "lot": "1048",
+   "road": "후곡로 35",
+   "result": "공동 단지 대표 지점",
+   "evidence": {
+    "by": "city",
+    "name": "후곡마을5단지(영풍한진)",
+    "source": "경기도 고양시 공동주택현황 2024-12-27"
+   },
+   "complexes": [
+    {
+     "id": "41287100007917",
+     "official": "후곡마을(영풍)",
+     "ledger": "후곡마을",
+     "households": 180,
+     "year": 1995
+    },
+    {
+     "id": "41287100007924",
+     "official": "후곡마을(한진)",
+     "ledger": "후곡마을",
+     "households": 178,
+     "year": 1995
+    }
+   ],
+   "rows": [
+    {
+     "name": "후곡마을(영풍)",
+     "id": "41287100007917",
+     "official": "후곡마을(영풍)",
+     "year": 1995,
+     "trades": 9,
+     "matched": "이름 같음",
+     "former": []
+    },
+    {
+     "name": "후곡마을(한진)",
+     "id": "41287100007924",
+     "official": "후곡마을(한진)",
+     "year": 1995,
+     "trades": 8,
+     "matched": "이름 같음",
+     "former": []
+    }
+   ]
+  }
+ ]
+}

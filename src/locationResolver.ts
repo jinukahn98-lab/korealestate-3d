@@ -75,10 +75,21 @@ export interface ConfirmedLocation {
   pointFrom?: string;
 }
 
+export interface CampusPoint {
+  name: string;
+  by: 'list' | 'city' | 'ledger';
+  /** 한 단지로 묶어 적은 자료와 기준일 */
+  asOf: string;
+  /** 단지 전체의 대표 지점. 좌표를 못 찾았으면 없다 */
+  point?: { lng: number; lat: number; from: string };
+}
+
 /** 확정하지 못한 이유. 화면에 그대로 설명한다. */
 export type Unresolved = { status: 'unresolved' } & (
   | { reason: 'same-name'; count: number; mixed?: true }
   | { reason: 'no-coordinate'; address: string }
+  /** 지번·도로명이 모두 같은 다른 단지가 있어 이 단지만의 위치를 모른다. campus 는 공식 자료가 한 단지로 묶은 경우의 대표 지점 */
+  | { reason: 'shared-address'; address: string; names: string[]; campus?: CampusPoint }
   | { reason: 'not-found' | 'ambiguous'; approvedThrough?: string }
 );
 
@@ -235,6 +246,17 @@ export class LocationResolver {
     return failed ? { status: 'error' } : { status: 'unresolved', reason: 'no-coordinate', address: label };
   }
 
+  /** 같은 주소를 쓰는 단지: 근거가 있으면 단지 전체의 대표 지점만, 없으면 주소만 알려 준다. 어느 쪽도 이 단지의 위치로 확정하지 않는다. */
+  private async fromShared(target: LocationTarget, address: OfficialAddress, signal: AbortSignal): Promise<LocationResult> {
+    const { names, campus } = address.shared!;
+    const why = { status: 'unresolved' as const, reason: 'shared-address' as const, address: `${target.region} ${target.dong} ${address.lot}`, names };
+    if (!campus) return why;
+    const found = await this.fromAddress(target, address, signal);
+    if (found.status === 'error') return found;
+    const point = found.status === 'resolved' ? { lng: found.lng, lat: found.lat, from: found.pointFrom ?? (found.source === 'kakao' ? '카카오 주소 검색' : 'OpenStreetMap') } : undefined;
+    return { ...why, campus: { name: campus.name, by: campus.by, asOf: `${campus.source.name} ${campus.source.date}`, ...(point ? { point } : {}) } };
+  }
+
   async resolve(target: LocationTarget, signal: AbortSignal): Promise<LocationResult> {
     const key = keyOf(target);
     const cached = this.cache.get(key);
@@ -248,7 +270,7 @@ export class LocationResolver {
         const found = book.lookup(target);
         // 같은 동에 같은 이름이 여러 곳이면 이름 검색으로도 가려낼 수 없으므로 여기서 멈춘다.
         if (found.status === 'same-name') done = { status: 'unresolved', reason: 'same-name', count: found.count, ...(found.mixed ? { mixed: true } : {}) };
-        else if (found.status === 'confirmed') done = await this.fromAddress(target, found.address, signal);
+        else if (found.status === 'confirmed') done = await (found.address.shared ? this.fromShared(target, found.address, signal) : this.fromAddress(target, found.address, signal));
         else approvedThrough = book.approvedThrough;
       } catch (err) {
         console.warn('공식 주소 자료를 불러오지 못했습니다.', err);

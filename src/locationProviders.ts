@@ -1,4 +1,4 @@
-import type { AddressGeocoder, AddressHit, Candidate, LocationProvider } from './locationResolver';
+import { splitDong, type AddressGeocoder, type AddressHit, type Candidate, type LocationProvider } from './locationResolver';
 import { loadKakaoMapsSdk, type KakaoAddress, type KakaoPlace } from './roadview';
 
 const TIMEOUT_MS = 6000;
@@ -48,9 +48,9 @@ export function kakaoGeocoder(appKey: string): AddressGeocoder {
   return {
     source: 'kakao',
     queries: (t, a) => [
-      ...(a.lot ? [`${t.region} ${t.dong} ${a.lot}`] : []),
+      ...(a.lot ? [`${t.region} ${splitDong(t.dong).join(' ')} ${a.lot}`] : []),
       ...(a.road ? [`${t.region} ${a.road}`] : []),
-      a.lot ? `${t.region.split(' ')[0]} ${t.dong} ${a.lot}` : `${t.region.split(' ')[0]} ${a.road}`,
+      a.lot ? `${t.region.split(' ')[0]} ${splitDong(t.dong).join(' ')} ${a.lot}` : `${t.region.split(' ')[0]} ${a.road}`,
     ],
     async search(query, signal) {
       const rows = await askKakao<KakaoAddress>(appKey, (s, cb) => new s.Geocoder().addressSearch(query, cb), signal);
