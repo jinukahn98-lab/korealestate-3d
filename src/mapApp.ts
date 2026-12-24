@@ -1461,57 +1461,55 @@ export class MapApp {
     this.map.on('mousemove', (e) => {
       const z = this.map.getZoom();
 
-      // Priority 1: hover over any real 수도권 apartment dot
-      if (this.toggles.allApts && this.map.getLayer('sudogwon-unclustered-dot')) {
-        const aFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sudogwon-unclustered-dot'] });
-        if (aFeats.length > 0) {
-          const aid = String(aFeats[0].properties?.id || '');
-          const apt = this.aptById.get(aid) || null;
-          if (apt) {
-            canvas.style.cursor = 'pointer';
-            this.cb.onHoverRegion(null, 0, 0);
-            this.cb.onHoverBuilding(null, 0, 0);
-            this.cb.onHoverRealApt(apt, e.originalEvent.clientX, e.originalEvent.clientY);
-            return;
+      // Priority 1: hover over any real 수도권 apartment dot or label
+      if (this.toggles.allApts) {
+        const aptLayers = ['sudogwon-unclustered-dot', 'sudogwon-unclustered-label'].filter((id) =>
+          this.map.getLayer(id)
+        );
+        if (aptLayers.length) {
+          const aFeats = this.map.queryRenderedFeatures(e.point, { layers: aptLayers });
+          if (aFeats.length > 0) {
+            const aid = String(aFeats[0].properties?.id || '');
+            const apt = this.aptById.get(aid) || null;
+            if (apt) {
+              canvas.style.cursor = 'pointer';
+              this.cb.onHoverRegion(null, 0, 0);
+              this.cb.onHoverBuilding(null, 0, 0);
+              this.cb.onHoverRealApt(apt, e.originalEvent.clientX, e.originalEvent.clientY);
+              return;
+            }
           }
         }
       }
       this.cb.onHoverRealApt(null, 0, 0);
+      this.cb.onHoverBuilding(null, 0, 0);
 
+      // Priority 2: hover over cluster bubbles
       if (this.toggles.allApts && this.map.getLayer('sudogwon-clusters')) {
         const cFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sudogwon-clusters'] });
         if (cFeats.length > 0) {
           canvas.style.cursor = 'pointer';
-          this.cb.onHoverBuilding(null, 0, 0);
-          return;
-        }
-      }
-
-      if (z >= COMPLEX_ZOOM_THRESHOLD && this.toggles.buildings3d && this.map.getLayer('real-buildings-3d')) {
-        const bFeats = this.map.queryRenderedFeatures(e.point, { layers: ['real-buildings-3d'] });
-        if (bFeats.length > 0) {
-          const hRaw = Number(bFeats[0].properties?.render_height) || 0;
-          const hMeters = Math.max(3, Math.round(hRaw));
-          const estFloors = Math.max(1, Math.round(hMeters / 3.05));
-          let matchedRegion: EnrichedRegion | null = null;
-          if (this.map.getLayer('sigungu-fill')) {
-            const sFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
-            const rName = sFeats.find((f) => f.properties?.hasData)?.properties?.region;
-            if (rName) matchedRegion = this.regionByName.get(String(rName)) || null;
-          }
-          canvas.style.cursor = 'pointer';
           this.cb.onHoverRegion(null, 0, 0);
-          this.cb.onHoverBuilding({ heightMeters: hMeters, estFloors, region: matchedRegion }, e.originalEvent.clientX, e.originalEvent.clientY);
           return;
         }
-        this.cb.onHoverBuilding(null, 0, 0);
-      } else {
-        this.cb.onHoverBuilding(null, 0, 0);
       }
 
+      // Close zoom: do NOT react to empty ground, roads, or non-apartment 3D buildings
+      if (z >= COMPLEX_ZOOM_THRESHOLD) {
+        if (this.hoveredName) {
+          this.hoveredName = null;
+          this.native3d.setHovered(null);
+          this.refreshGeoJson();
+        }
+        canvas.style.cursor = '';
+        this.cb.onHoverRegion(null, 0, 0);
+        return;
+      }
+
+      // Macro zoom: hover over region labels, optional towers, or district polygons
       const towerHit = this.native3d.pickTower(e.point);
       let hitName: string | null = towerHit;
-      if (!hitName && this.map.getLayer('region-labels-layer') && z < 12.6) {
+      if (!hitName && this.map.getLayer('region-labels-layer')) {
         const lFeats = this.map.queryRenderedFeatures(e.point, { layers: ['region-labels-layer'] });
         if (lFeats.length > 0 && lFeats[0].properties?.region) {
           hitName = String(lFeats[0].properties.region);
@@ -1531,10 +1529,10 @@ export class MapApp {
         this.hoveredName = hitName;
         this.native3d.setHovered(hitName);
         this.refreshGeoJson();
-        canvas.style.cursor = hitName ? 'pointer' : '';
       }
+      canvas.style.cursor = hitName ? 'pointer' : '';
 
-      if (hitName && z < COMPLEX_ZOOM_THRESHOLD) {
+      if (hitName) {
         this.cb.onHoverRegion(this.regionByName.get(hitName) || null, e.originalEvent.clientX, e.originalEvent.clientY);
       } else {
         this.cb.onHoverRegion(null, 0, 0);
@@ -1555,15 +1553,25 @@ export class MapApp {
     this.map.on('click', (e) => {
       const z = this.map.getZoom();
 
-      // Priority 1: clicking a 수도권 apartment dot opens its real trade + fair value + scoring drawer
-      if (this.toggles.allApts && this.map.getLayer('sudogwon-unclustered-dot')) {
-        const aFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sudogwon-unclustered-dot'] });
-        if (aFeats.length > 0) {
-          const aid = String(aFeats[0].properties?.id || '');
-          const apt = this.aptById.get(aid);
-          if (apt) {
-            this.selectRealApt(apt, true);
-            return;
+      // Priority 1: clicking a 수도권 apartment dot or label opens its real trade + fair value drawer
+      if (this.toggles.allApts) {
+        const aptLayers = ['sudogwon-unclustered-dot', 'sudogwon-unclustered-label'].filter((id) =>
+          this.map.getLayer(id)
+        );
+        if (aptLayers.length) {
+          // Small hit box makes tapping apartment dots reliable on touch/mobile
+          const hitBox: [maplibregl.PointLike, maplibregl.PointLike] = [
+            [e.point.x - 6, e.point.y - 6],
+            [e.point.x + 6, e.point.y + 6],
+          ];
+          const aFeats = this.map.queryRenderedFeatures(hitBox, { layers: aptLayers });
+          if (aFeats.length > 0) {
+            const aid = String(aFeats[0].properties?.id || '');
+            const apt = this.aptById.get(aid);
+            if (apt) {
+              this.selectRealApt(apt, true);
+              return;
+            }
           }
         }
       }
@@ -1588,8 +1596,17 @@ export class MapApp {
         }
       }
 
-      // Priority 3: clicking a region label cleanly drills down into that region's complexes
-      if (z < 12.6 && this.map.getLayer('region-labels-layer')) {
+      // Close zoom: ignore empty space / roads / non-apartment 3D buildings.
+      // If a detail drawer is open, close it quietly.
+      if (z >= COMPLEX_ZOOM_THRESHOLD) {
+        if (document.body.classList.contains('drawer-open')) {
+          this.selectRegion(null, false);
+        }
+        return;
+      }
+
+      // Macro zoom: clicking a region label, optional tower, or district polygon drills into its complexes
+      if (this.map.getLayer('region-labels-layer')) {
         const lFeats = this.map.queryRenderedFeatures(e.point, { layers: ['region-labels-layer'] });
         if (lFeats.length > 0 && lFeats[0].properties?.region) {
           const hitRegion = String(lFeats[0].properties.region);
@@ -1598,45 +1615,6 @@ export class MapApp {
           this.native3d.setSelectedComplex(null);
           this.syncMarkerVisibility();
           this.selectRegion(hitRegion, true);
-          return;
-        }
-      }
-
-      // At complex zoom, clicking ANY real 3D building analyzes it + nearby schools/stations!
-      if (z >= COMPLEX_ZOOM_THRESHOLD && this.toggles.buildings3d && this.map.getLayer('real-buildings-3d')) {
-        const bFeats = this.map.queryRenderedFeatures(e.point, { layers: ['real-buildings-3d'] });
-        if (bFeats.length > 0) {
-          const hRaw = Number(bFeats[0].properties?.render_height) || 0;
-          const heightMeters = Math.max(3, Math.round(hRaw));
-          const estFloors = Math.max(1, Math.round(heightMeters / 3.05));
-          let matchedRegion: EnrichedRegion | null = null;
-          if (this.map.getLayer('sigungu-fill')) {
-            const sFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
-            const rName = sFeats.find((f) => f.properties?.hasData)?.properties?.region;
-            if (rName) matchedRegion = this.regionByName.get(String(rName)) || null;
-          }
-
-          this.selectedComplexId = null;
-          this.native3d.setSelectedComplex(null);
-          if (matchedRegion) {
-            this.selectedName = matchedRegion.region;
-            this.native3d.setSelected(matchedRegion.region);
-          }
-          this.syncMarkerVisibility();
-
-          this.activeAnalysisCenter = [e.lngLat.lng, e.lngLat.lat];
-          this.placePickedPin(e.lngLat.lng, e.lngLat.lat);
-          const analysis = this.analyzeNearby(e.lngLat.lng, e.lngLat.lat);
-          this.renderAnalysisOverlay(analysis);
-
-          this.cb.onSelectBuilding({
-            lng: e.lngLat.lng,
-            lat: e.lngLat.lat,
-            heightMeters,
-            estFloors,
-            region: matchedRegion,
-            analysis,
-          });
           return;
         }
       }
@@ -1658,7 +1636,9 @@ export class MapApp {
         this.selectedComplexId = null;
         this.native3d.setSelectedComplex(null);
         this.syncMarkerVisibility();
-        this.selectRegion(hitName, z < 13.0);
+        this.selectRegion(hitName, true);
+      } else if (document.body.classList.contains('drawer-open')) {
+        this.selectRegion(null, false);
       }
     });
 
