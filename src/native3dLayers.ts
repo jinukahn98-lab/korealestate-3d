@@ -1,3 +1,4 @@
+import { showWhenTilesReady } from './mapReady';
 import type maplibregl from 'maplibre-gl';
 import { COMPLEX_ZOOM_THRESHOLD, GRADE_STYLES, GTX_CORRIDORS } from './constants';
 import { colorForMetric, computeMetricBounds, getMetricNormalized } from './data';
@@ -96,10 +97,14 @@ export class Native3DLayers {
   }
 
   private buildTowersGeoJson(): GeoJSON.FeatureCollection {
-    const bounds = computeMetricBounds(this.regions, this.currentMetric);
-    const features: GeoJSON.Feature[] = [];
+    return { type: 'FeatureCollection', features: this.towerFeatures(this.regions) };
+  }
 
-    for (const r of this.regions) {
+  private towerFeatures(regions: EnrichedRegion[]): GeoJSON.Feature<GeoJSON.Polygon>[] {
+    const bounds = computeMetricBounds(this.regions, this.currentMetric);
+    const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+
+    for (const r of regions) {
       const matches = this.gradeFilter === 'all' || r.gradeKey === this.gradeFilter;
       const isSelected = r.region === this.selectedRegion;
       const isHovered = r.region === this.hoveredRegion;
@@ -131,7 +136,7 @@ export class Native3DLayers {
       });
     }
 
-    return { type: 'FeatureCollection', features };
+    return features;
   }
 
   private buildSelectedRingGeoJson(): GeoJSON.FeatureCollection {
@@ -179,7 +184,8 @@ export class Native3DLayers {
   private buildComplexHalosGeoJson(): GeoJSON.FeatureCollection {
     return {
       type: 'FeatureCollection',
-      features: this.complexes.map((c) => {
+      // 위치가 확정된 단지를 선택한 동안만 그린다. 닫은 뒤에 원이 남거나 미확인 좌표에 그려지지 않도록.
+      features: this.complexes.filter((c) => c.id === this.selectedComplexId && this.confirmed.has(c.id)).map((c) => {
         const isSel = c.id === this.selectedComplexId;
         const col = CATEGORY_COLORS[c.category];
         return {
@@ -323,14 +329,17 @@ export class Native3DLayers {
     }
 
     // 3. 78 District 3D hexagonal score towers (native fill-extrusion, macro zoom)
-    const towerData = this.buildTowersGeoJson();
+    // 숨겨 둔 기둥은 만들지 않고, 켤 때 채운다.
+    const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+    this.towersDirty = !this.showTowers;
+    const towerData = this.showTowers ? this.buildTowersGeoJson() : empty;
     if (!map.getSource('native-district-towers')) {
-      map.addSource('native-district-towers', { type: 'geojson', data: towerData });
+      map.addSource('native-district-towers', { type: 'geojson', data: towerData, promoteId: 'region' });
     } else {
       (map.getSource('native-district-towers') as maplibregl.GeoJSONSource).setData(towerData);
     }
 
-    const selRingData = this.buildSelectedRingGeoJson();
+    const selRingData = this.showTowers ? this.buildSelectedRingGeoJson() : empty;
     if (!map.getSource('native-selected-ring')) {
       map.addSource('native-selected-ring', { type: 'geojson', data: selRingData });
     } else {
@@ -386,31 +395,53 @@ export class Native3DLayers {
     }
   }
 
-  public pickTower(point: maplibregl.PointLike): string | null {
-    if (!this.map || !this.showTowers || this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD) return null;
-    if (!this.map.getLayer('district-towers-3d')) return null;
-    const layers = this.map.getLayer('district-towers-cap')
-      ? ['district-towers-3d', 'district-towers-cap']
-      : ['district-towers-3d'];
-    const hits = this.map.queryRenderedFeatures(point, { layers });
-    for (const h of hits) {
-      if (h.properties?.visible && h.properties?.region) {
-        return String(h.properties.region);
-      }
-    }
-    return null;
-  }
+  private towersDirty = false;
+  private haloGen = 0;
 
   private refreshTowers(): void {
+    if (!this.showTowers) {
+      this.towersDirty = true;
+      return;
+    }
+    this.towersDirty = false;
     const src = this.map?.getSource('native-district-towers') as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(this.buildTowersGeoJson());
+    this.refreshSelectedRing();
+  }
+
+  private refreshSelectedRing(): void {
     const ringSrc = this.map?.getSource('native-selected-ring') as maplibregl.GeoJSONSource | undefined;
     if (ringSrc) ringSrc.setData(this.buildSelectedRingGeoJson());
   }
 
+  /** 굵기(도형)가 달라지는 기둥만 다시 보낸다. 가리킬 때마다 78개를 모두 보내지 않는다. */
+  private patchTowers(names: (string | null)[]): void {
+    if (!this.showTowers) {
+      this.towersDirty = true;
+      return;
+    }
+    const src = this.map?.getSource('native-district-towers') as maplibregl.GeoJSONSource | undefined;
+    const changed = this.regions.filter((r) => names.includes(r.region));
+    if (!src || !changed.length) return;
+    src.updateData({
+      update: this.towerFeatures(changed).map((f) => ({
+        id: f.properties!.region as string,
+        newGeometry: f.geometry,
+        addOrUpdateProperties: Object.entries(f.properties!).map(([key, value]) => ({ key, value })),
+      })),
+    });
+  }
+
   private refreshHalos(): void {
     const src = this.map?.getSource('native-complex-halos') as maplibregl.GeoJSONSource | undefined;
-    if (src) src.setData(this.buildComplexHalosGeoJson());
+    if (!src) return;
+    const data = this.buildComplexHalosGeoJson();
+    // 닫을 때 타일이 다시 만들어지길 기다리지 않고 바로 숨긴다.
+    const gen = ++this.haloGen;
+    showWhenTilesReady(this.map!, ['native-complex-halos'], ['complex-halos-fill', 'complex-halos-line'], () =>
+      this.showComplexPins && data.features.length > 0 && this.haloGen === gen
+    );
+    src.setData(data);
   }
 
   public setTheme(isDark: boolean): void {
@@ -428,6 +459,7 @@ export class Native3DLayers {
     this.showComplexPins = toggles.complexPins;
     if (!this.map) return;
 
+    if (this.showTowers && this.towersDirty) this.refreshTowers();
     const towerVis = this.showTowers ? 'visible' : 'none';
     for (const id of ['district-towers-3d', 'district-towers-cap', 'district-selected-ring']) {
       if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', towerVis);
@@ -436,10 +468,7 @@ export class Native3DLayers {
     for (const id of ['gtx-lines-glow', 'gtx-lines-core', 'gtx-stops-circle', 'gtx-stops-label']) {
       if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', gtxVis);
     }
-    const haloVis = this.showComplexPins ? 'visible' : 'none';
-    for (const id of ['complex-halos-fill', 'complex-halos-line']) {
-      if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', haloVis);
-    }
+    this.refreshHalos();
   }
 
   public setGradeFilter(grade: string): void {
@@ -449,14 +478,25 @@ export class Native3DLayers {
 
   public setHovered(regionName: string | null): void {
     if (this.hoveredRegion === regionName) return;
+    const before = this.hoveredRegion;
     this.hoveredRegion = regionName;
-    this.refreshTowers();
+    this.patchTowers([before, regionName]);
   }
 
   public setSelected(regionName: string | null): void {
     if (this.selectedRegion === regionName) return;
+    const before = this.selectedRegion;
     this.selectedRegion = regionName;
-    this.refreshTowers();
+    this.patchTowers([before, regionName]);
+    if (this.showTowers) this.refreshSelectedRing();
+  }
+
+  private confirmed = new Set<string>();
+
+  public moveComplex(id: string, lng: number, lat: number): void {
+    this.confirmed.add(id);
+    this.complexes = this.complexes.map((c) => (c.id === id ? { ...c, lng, lat } : c));
+    this.refreshHalos();
   }
 
   public setSelectedComplex(complexId: string | null): void {

@@ -1,4 +1,5 @@
 import { FACTOR_MAX, LIVE_API_BASE, SIMULATOR_FACTORS } from './constants';
+import { DistrictIndex, fillMissingRegionKeys, findInvalidCoordinates } from './districts';
 import type {
   CheongyakItem,
   DevelopmentProject,
@@ -15,16 +16,48 @@ import type {
   WeightRow,
 } from './types';
 
-export interface LoadedDataset {
+/** 첫 화면에 필요한 자료(묶음 스냅샷)와, 뒤에서 받은 실시간 자료가 같은 모양이다. */
+export interface CoreDataset {
   sourceMode: 'live' | 'hybrid' | 'snapshot';
   fetchedAt: string;
   regions: EnrichedRegion[];
-  geojson: GeoJSON.FeatureCollection;
   development: DevelopmentProject[];
   cheongyak: CheongyakItem[];
   weights: WeightRow[];
-  districtReports: Record<string, DistrictReport>;
-  sudogwonApts: RealAptComplex[];
+  scoreDate: string;
+  cheongyakEnd: string;
+}
+
+export interface CoreBundle {
+  core: CoreDataset;
+  geojson: GeoJSON.FeatureCollection;
+  districts: DistrictIndex;
+  snapshot: SnapshotPayload;
+}
+
+/** 화면에 적는 기준일. 접속 시각이 아니라 데이터 자체의 마지막 날짜다 (YYYY-MM-DD, 없으면 ''). */
+export interface DataDates {
+  trade: string;
+  score: string;
+  cheongyakEnd: string;
+}
+
+const STALE_DAYS = 45;
+
+export function todayKst(): string {
+  return new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+export function isStale(date: string): boolean {
+  return !date || Date.parse(todayKst()) - Date.parse(date) > STALE_DAYS * 86400_000;
+}
+
+export function isCheongyakClosed(c: CheongyakItem): boolean {
+  return Boolean(c.pblanc_end) && c.pblanc_end.slice(0, 10) < todayKst();
+}
+
+function latestDay(values: string[]): string {
+  return values.reduce((max, v) => (v && v > max ? v : max), '').slice(0, 10);
 }
 
 export function gradeKeyFromRaw(grade: string, score?: number): GradeKey {
@@ -83,126 +116,127 @@ function normalizeProvince(prov: string): string {
     .replace('광역시', '');
 }
 
-function deduplicateDev(items: DevelopmentProject[]): DevelopmentProject[] {
-  const seen = new Set<string>();
-  const out: DevelopmentProject[] = [];
-  for (const d of items) {
-    const key = `${d.region}::${d.project_name}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(d);
+/** 같은 공고가 수집 때마다 쌓이므로 가장 나중에 들어온 행 하나로 합친다. */
+function deduplicateCheongyak(items: CheongyakItem[]): CheongyakItem[] {
+  const byKey = new Map<string, CheongyakItem>();
+  for (const c of items) {
+    const key = [c.region, c.pblanc_name, c.pblanc_start, c.pblanc_end].join('::');
+    const prev = byKey.get(key);
+    if (!prev || c.id > prev.id) byKey.set(key, c);
   }
-  return out;
+  return [...byKey.values()].sort((a, b) => (b.pblanc_end || '').localeCompare(a.pblanc_end || ''));
 }
 
-export async function loadDataset(): Promise<LoadedDataset> {
-  // Always load bundled GeoJSON + snapshot + district dong reports + 수도권 전체 단지.
-  const [geoRes, snapRes, repRes, aptsRes] = await Promise.all([
-    fetch('./data/korea-sigungu.geojson'),
-    fetch('./data/snapshot.json'),
-    fetch('./data/district-reports.json').catch(() => null),
-    fetch('./data/sudogwon-apts.json').catch(() => null),
-  ]);
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} ${res.status}`);
+  return (await res.json()) as T;
+}
 
-  if (!geoRes.ok || !snapRes.ok) {
+/** 첫 화면용: 지도 경계와 묶음 스냅샷만 읽는다. 단지·동 리포트·실시간 자료는 화면이 뜬 뒤에 받는다. */
+export async function loadCore(): Promise<CoreBundle> {
+  const [geojson, snapshot] = await Promise.all([
+    fetchJson<GeoJSON.FeatureCollection>('./data/korea-sigungu.geojson'),
+    fetchJson<SnapshotPayload>('./data/snapshot.json'),
+  ]).catch(() => {
     throw new Error('기본 지도 또는 스냅샷 데이터를 불러오지 못했습니다.');
-  }
+  });
+  const core = buildCore(geojson, snapshot, {
+    regionsRaw: snapshot.regions,
+    devRaw: snapshot.development || [],
+    cykRaw: deduplicateCheongyak(snapshot.cheongyak || []),
+    weightsRaw: snapshot.weights || [],
+    sourceMode: 'snapshot',
+    fetchedAt: snapshot.fetchedAt,
+  });
+  return { core, geojson, districts: new DistrictIndex(geojson), snapshot };
+}
 
-  const geojson = (await geoRes.json()) as GeoJSON.FeatureCollection;
-  const snapshot = (await snapRes.json()) as SnapshotPayload;
-  const districtReports: Record<string, DistrictReport> =
-    repRes && repRes.ok ? ((await repRes.json()) as Record<string, DistrictReport>) : {};
+export async function loadReports(): Promise<Record<string, DistrictReport>> {
+  return fetchJson('./data/district-reports.json');
+}
 
-  let sudogwonApts: RealAptComplex[] = [];
-  if (aptsRes && aptsRes.ok) {
+const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** 수도권 전체 단지. 좌표 검증까지 끝난 것만 돌려주며, 화면이 멈추지 않게 나눠서 검사한다. */
+export async function loadApts(
+  geojson: GeoJSON.FeatureCollection,
+  districts: DistrictIndex
+): Promise<{ apts: RealAptComplex[]; tradeDate: string }> {
+  const payload = await fetchJson<{ rows?: (string | number)[][] }>('./data/sudogwon-apts.json');
+  if (!Array.isArray(payload.rows) || !payload.rows.length) throw new Error('단지 자료가 비어 있습니다.');
+  await nextTask();
+  const apts = payload.rows.map(
+    (row, idx): RealAptComplex => ({
+      id: `${idx}:${String(row[0] ?? '')}`,
+      name: String(row[0] ?? ''),
+      region: String(row[1] ?? ''),
+      dong: String(row[2] ?? ''),
+      lng: Number(row[3]),
+      lat: Number(row[4]),
+      buildYear: Number(row[5]) || 0,
+      latestPrice: Number(row[6]) || 0,
+      latestArea: Number(row[7]) || 84,
+      latestDate: String(row[8] ?? ''),
+      avgPrice: Number(row[9]) || 0,
+      tradeCount: Number(row[10]) || 0,
+      jeonse: Number(row[11]) || 0,
+      jeonseRate: Number(row[12]) || 0,
+      households: Number(row[13]) || 0,
+      coordUsable: false,
+    })
+  );
+  await nextTask();
+  fillMissingRegionKeys(geojson, new Set(apts.map((a) => a.region)));
+  const invalid = await findInvalidCoordinates(apts, districts, nextTask);
+  for (const a of apts) a.coordUsable = !invalid.has(a.id);
+  return { apts, tradeDate: latestDay(apts.map((a) => a.latestDate)) };
+}
+
+/** 실시간 자료. 화면을 막지 않고 뒤에서 받으며, 하나도 못 받으면 null (스냅샷 유지). */
+export async function loadLive(geojson: GeoJSON.FeatureCollection, snapshot: SnapshotPayload): Promise<CoreDataset | null> {
+  const get = async <T>(path: string): Promise<T[] | null> => {
     try {
-      const payload = (await aptsRes.json()) as {
-        rows?: (string | number)[][];
-      };
-      if (Array.isArray(payload.rows)) {
-        sudogwonApts = payload.rows.map((row, idx) => ({
-          id: `${idx}:${String(row[0] ?? '')}`,
-          name: String(row[0] ?? ''),
-          region: String(row[1] ?? ''),
-          dong: String(row[2] ?? ''),
-          lng: Number(row[3]) || 127.0,
-          lat: Number(row[4]) || 37.5,
-          buildYear: Number(row[5]) || 0,
-          latestPrice: Number(row[6]) || 0,
-          latestArea: Number(row[7]) || 84,
-          latestDate: String(row[8] ?? ''),
-          avgPrice: Number(row[9]) || 0,
-          tradeCount: Number(row[10]) || 0,
-          jeonse: Number(row[11]) || 0,
-          jeonseRate: Number(row[12]) || 0,
-          households: Number(row[13]) || 0,
-        }));
-      }
+      const res = await fetch(`${LIVE_API_BASE}${path}`, { signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return null;
+      const json = (await res.json()) as { results?: T[] };
+      return Array.isArray(json.results) && json.results.length ? json.results : null;
     } catch {
-      sudogwonApts = [];
+      return null;
     }
+  };
+  const [regions, dev, cyk, weights] = await Promise.all([
+    get<RawRegion>('/api/regions'),
+    get<DevelopmentProject>('/api/development'),
+    get<CheongyakItem>('/api/cheongyak?limit=1000'),
+    get<WeightRow>('/api/evaluation/weights'),
+  ]);
+  const hits = [regions, dev, cyk, weights].filter(Boolean).length;
+  if (!hits) return null;
+  return buildCore(geojson, snapshot, {
+    regionsRaw: regions ?? snapshot.regions,
+    devRaw: dev ?? snapshot.development ?? [],
+    cykRaw: deduplicateCheongyak(cyk ?? snapshot.cheongyak ?? []),
+    weightsRaw: weights ?? snapshot.weights ?? [],
+    sourceMode: hits >= 3 ? 'live' : 'hybrid',
+    fetchedAt: hits >= 3 ? new Date().toISOString() : snapshot.fetchedAt,
+  });
+}
+
+function buildCore(
+  geojson: GeoJSON.FeatureCollection,
+  snapshot: SnapshotPayload,
+  raw: {
+    regionsRaw: RawRegion[];
+    devRaw: DevelopmentProject[];
+    cykRaw: CheongyakItem[];
+    weightsRaw: WeightRow[];
+    sourceMode: CoreDataset['sourceMode'];
+    fetchedAt: string;
   }
-
-  let regionsRaw = snapshot.regions;
-  let devRaw = deduplicateDev(snapshot.development || []);
-  let cykRaw = snapshot.cheongyak || [];
-  let weightsRaw = snapshot.weights || [];
-  const monthlyMap: Record<string, RegionMonthlyBundle> = { ...(snapshot.monthly || {}) };
-  let sourceMode: LoadedDataset['sourceMode'] = 'snapshot';
-  let fetchedAt = snapshot.fetchedAt;
-
-  // Try refreshing from live Cloudflare Worker API (CORS * enabled).
-  try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4500);
-    const [rResp, dResp, cResp, wResp] = await Promise.allSettled([
-      fetch(`${LIVE_API_BASE}/api/regions`, { signal: controller.signal }),
-      fetch(`${LIVE_API_BASE}/api/development`, { signal: controller.signal }),
-      fetch(`${LIVE_API_BASE}/api/cheongyak?limit=100`, { signal: controller.signal }),
-      fetch(`${LIVE_API_BASE}/api/evaluation/weights`, { signal: controller.signal }),
-    ]);
-    window.clearTimeout(timer);
-
-    let liveHits = 0;
-    if (rResp.status === 'fulfilled' && rResp.value.ok) {
-      const json = await rResp.value.json();
-      if (Array.isArray(json.results) && json.results.length > 0) {
-        regionsRaw = json.results;
-        liveHits++;
-      }
-    }
-    if (dResp.status === 'fulfilled' && dResp.value.ok) {
-      const json = await dResp.value.json();
-      if (Array.isArray(json.results) && json.results.length > 0) {
-        devRaw = deduplicateDev(json.results);
-        liveHits++;
-      }
-    }
-    if (cResp.status === 'fulfilled' && cResp.value.ok) {
-      const json = await cResp.value.json();
-      if (Array.isArray(json.results) && json.results.length > 0) {
-        cykRaw = json.results;
-        liveHits++;
-      }
-    }
-    if (wResp.status === 'fulfilled' && wResp.value.ok) {
-      const json = await wResp.value.json();
-      if (Array.isArray(json.results) && json.results.length > 0) {
-        weightsRaw = json.results;
-        liveHits++;
-      }
-    }
-
-    if (liveHits >= 3) {
-      sourceMode = 'live';
-      fetchedAt = new Date().toISOString();
-    } else if (liveHits > 0) {
-      sourceMode = 'hybrid';
-    }
-  } catch {
-    // Graceful silent fallback to bundled snapshot.
-    sourceMode = 'snapshot';
-  }
+): CoreDataset {
+  const { regionsRaw, devRaw, cykRaw, weightsRaw, sourceMode, fetchedAt } = raw;
+  const monthlyMap: Record<string, RegionMonthlyBundle> = snapshot.monthly || {};
 
   // Build centroid + code lookup from GeoJSON features
   const geoLookup = new Map<string, { code: string; lng: number; lat: number }>();
@@ -301,12 +335,11 @@ export async function loadDataset(): Promise<LoadedDataset> {
     sourceMode,
     fetchedAt,
     regions: enriched,
-    geojson,
     development: devRaw,
     cheongyak: cykRaw,
     weights: weightsRaw,
-    districtReports,
-    sudogwonApts,
+    scoreDate: latestDay(enriched.map((r) => r.scoredAt)),
+    cheongyakEnd: latestDay(cykRaw.map((c) => c.pblanc_end || '')),
   };
 }
 
@@ -324,8 +357,8 @@ export async function fetchLiveRegionDetail(
       : [];
     return {
       monthly,
-      development: deduplicateDev(Array.isArray(data.development) ? data.development : []),
-      cheongyak: Array.isArray(data.cheongyak) ? data.cheongyak : [],
+      development: (Array.isArray(data.development) ? data.development : []),
+      cheongyak: deduplicateCheongyak(Array.isArray(data.cheongyak) ? data.cheongyak : []),
     };
   } catch {
     return null;

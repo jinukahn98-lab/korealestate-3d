@@ -1,0 +1,411 @@
+/**
+ * 화면 시험. 설치된 Chrome 으로 dist 를 열고, 장소 검색·로드뷰만 가짜로 바꾼다(시설 타일은 실제 서버).
+ * 사용: npm run build && npm run test:ui   (DIST=다른/dist SHOTS=폴더 ONLY=이름일부)
+ */
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+// 2026-12-24 카카오 장소 검색에서 받은 실제 응답 (이름, 분류, 주소, 경도, 위도)
+const APT = '부동산 > 주거시설 > 아파트';
+const PLACES = [
+  ['은마아파트', APT, '서울 강남구 대치동 316', 127.06532735974666, 37.49741836284779],
+  ['은마아파트입구교차로', '교통,수송 > 도로시설 > 교차로', '서울 강남구 대치동 1011-8', 127.06091255319973, 37.498883955867186],
+  ['신동아아파트', APT, '서울 강남구 수서동 736', 127.0980084255632, 37.48649718938998],
+  ['신동아아파트', APT, '인천 계양구 오류동 180', 126.73336542261175, 37.58040032235141],
+  // 좌표는 OpenStreetMap 의 주거 구역 중심
+  ['아크로리버파크아파트', APT, '서울 서초구 반포동', 126.99387, 37.50617],
+];
+const EUNMA = [37.497418, 127.065327];
+const SUSEO = [37.486497, 127.098008];
+const ORYU = [37.5804, 126.733365];
+const ACRO = [37.50617, 126.99387];
+
+const server = await preview({
+  preview: { port: 0, host: '127.0.0.1' },
+  build: { outDir: process.env.DIST || 'dist' },
+  logLevel: 'error',
+});
+const base = server.resolvedUrls.local[0];
+// 앞 시험의 그래픽 자원이 다음 시험에 쌓이지 않게 시험마다 새로 띄운다 (동시에는 WORKERS 개만).
+const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+
+/** 페이지 안에서 도는 가짜 카카오 SDK. window.__qa 로 실패·응답 보류를 조절한다. */
+function stubKakao(places) {
+  window.__KAKAO_JS_KEY__ = 'test';
+  window.__qa = { hold: false, held: [], fail: false, panos: [], searches: [] };
+  class LatLng { constructor(lat, lng) { this.lat = lat; this.lng = lng; } getLat() { return this.lat; } getLng() { return this.lng; } }
+  window.kakao = { maps: {
+    load: (cb) => cb(),
+    LatLng,
+    Roadview: class {
+      constructor(el) { this.el = el; }
+      setPanoId(_, p) { this.el.dataset.pano = `${p.lat},${p.lng}`; window.__qa.panos.push([p.lat, p.lng]); }
+    },
+    RoadviewClient: class { getNearestPanoId(p, r, cb) { setTimeout(() => cb(1), 30); } },
+    services: { Places: class {
+      keywordSearch(q, cb) {
+        window.__qa.searches.push(q);
+        const fail = window.__qa.fail;
+        const answer = () => {
+          if (fail) return cb([], 'ERROR');
+          // 실제 검색처럼 지역이 다른 동명 단지도 섞어 돌려준다
+          const hits = places.filter(([n]) => q.replace(/\s|아파트/g, '').includes(n.replace(/아파트.*/, '')));
+          cb(hits.map(([place_name, category_name, address_name, x, y]) => ({ place_name, category_name, address_name, x: String(x), y: String(y) })), hits.length ? 'OK' : 'ZERO_RESULT');
+        };
+        if (window.__qa.hold) window.__qa.held.push([q, answer]);
+        else setTimeout(answer, 60);
+      }
+    } },
+  } };
+  // 시험에서 지도를 들여다보기 위한 손잡이
+  Object.defineProperty(Object.prototype, '_canvasContainer', {
+    configurable: true,
+    set(v) { window.__map = this; Object.defineProperty(this, '_canvasContainer', { value: v, writable: true, configurable: true }); },
+  });
+}
+
+async function open({ mobile = false, live = 'real', raw = false } = {}) {
+  const browser = await launch();
+  const ctx = await browser.newContext(mobile
+    ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+    : { viewport: { width: 1360, height: 860 } });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await page.addInitScript(stubKakao, PLACES);
+  page.osm = { mode: 'empty', calls: 0 };
+  await page.route('https://nominatim.openstreetmap.org/**', (r) => {
+    page.osm.calls++;
+    return page.osm.mode === 'fail' ? r.abort() : r.fulfill({ json: [] });
+  });
+  if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
+  if (raw) return page;
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(() => window.__map?.getSource('analysis-rings') && window.__map.getSource('sudogwon-apts'), null, { timeout: 60000 });
+  if (mobile) {
+    await page.evaluate(() => { window.__cardsWhileClosed = document.querySelectorAll('.complex-card').length; });
+    await page.evaluate(() => { const p = document.getElementById('left-panel'); if (p.classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); });
+  }
+  await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 });
+  return page;
+}
+
+/** 단지 검색창으로 고른다. 카드 글자에 동 이름이 있는 것을 누른다. */
+async function pick(page, name, dong, region) {
+  await page.evaluate(() => {
+    // 닫힌 패널의 목록은 그리지 않으므로, 쓰는 사람처럼 먼저 연다
+    if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click();
+    const bar = document.getElementById('apt-active-region-bar');
+    if (bar && !bar.classList.contains('hidden')) bar.querySelector('button')?.click();
+  });
+  await page.evaluate((v) => {
+    const el = document.querySelector('#pane-complex input');
+    el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, name);
+  const card = page.locator('.complex-card[data-apt-id]').filter({ hasText: dong }).filter({ hasText: region }).filter({ hasText: name }).first();
+  await card.waitFor({ state: 'attached', timeout: 30000 });
+  await card.evaluate((el) => el.click());
+}
+
+const state = (page) => page.evaluate(() => {
+  const text = (id) => document.getElementById(id)?.innerText || '';
+  const pin = document.querySelector('.picked-pin');
+  const m = window.__map;
+  return {
+    title: text('d-title'), eyebrow: text('d-eyebrow'), open: document.body.classList.contains('drawer-open'),
+    val: text('valuation-host'), near: text('nearby-analysis-host'), rv: text('roadview-host'), bench: text('complex-benchmark-host'),
+    amenities: document.querySelectorAll('.amenity-row').length,
+    links: [...document.querySelectorAll('#roadview-host a')].map((a) => decodeURIComponent(a.href)),
+    pano: document.getElementById('kakao-roadview-stage')?.dataset.pano?.split(',').map(Number) ?? null,
+    pin: !!pin,
+    rings: m.queryRenderedFeatures({ layers: ['analysis-rings-fill', 'analysis-rings-line', 'complex-halos-fill'].filter((id) => m.getLayer(id) && m.getLayoutProperty(id, 'visibility') !== 'none') }).length,
+    center: [m.getCenter().lat, m.getCenter().lng],
+    panos: window.__qa.panos,
+  };
+});
+const settle = (page, what = '/ 100') =>
+  page.waitForFunction((w) => document.getElementById('valuation-host')?.innerText.includes(w), what, { timeout: 60000 });
+const ringCenter = (page) => page.evaluate(() => {
+  const d = window.__map.getSource('analysis-rings').serialize().data;
+  const c = d.features?.[0]?.geometry.coordinates[0].slice(0, -1);
+  return c ? [c.reduce((s, p) => s + p[1], 0) / c.length, c.reduce((s, p) => s + p[0], 0) / c.length] : null;
+});
+const near = (a, b, tol = 0.0003) => !!a && Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol;
+function ok(cond, msg, detail) { if (!cond) throw new Error(`${msg}${detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 500)}`}`); }
+
+/** 핀·원·로드뷰·점수가 모두 같은 자리인지 */
+async function expectResolved(page, at) {
+  await settle(page);
+  await page.waitForFunction(() => document.getElementById('kakao-roadview-stage')?.dataset.pano);
+  const s = await state(page);
+  ok(s.pin, '핀 없음'); ok(near(s.pano, at), '로드뷰 위치', s.pano);
+  ok(near(await ringCenter(page), at), '원 중심', await ringCenter(page));
+  ok(s.amenities > 0, '시설 없음'); ok(/직선 [\d,]+m · 도보 약 \d+분\(추정\)/.test(s.near), '도보 추정 문구', s.near.slice(0, 200));
+  return s;
+}
+async function expectHidden(page) {
+  const s = await state(page);
+  ok(!/\/ 100/.test(s.val + s.near), '점수가 보임', s.val); ok(!/적정가[^·]*\d+(\.\d+)?억/.test(s.val), '적정가가 보임', s.val);
+  ok(s.amenities === 0, '시설이 보임'); ok(!s.pano, '로드뷰가 보임'); ok(!s.pin, '핀이 보임'); ok(s.rings === 0, '원이 보임');
+  ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)), '좌표 링크가 보임', s.links);
+  ok(!/역세권|초품아/.test(s.bench), '입지 판단이 보임', s.bench);
+  return s;
+}
+const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
+
+const tests = {
+  '아크로리버파크: 확정 위치로 모두 표시': async (page) => {
+    await pick(page, '아크로리버파크', '반포동', '서초구');
+    await expectResolved(page, ACRO); await page.waitForTimeout(1200); await shot(page, 'acro');
+  },
+  '은마: 정류장·교차로가 아닌 단지로': async (page) => {
+    await pick(page, '은마', '대치동', '강남구');
+    await expectResolved(page, EUNMA); await page.waitForTimeout(1200);
+    const gap = await page.evaluate(() => {
+      const box = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; };
+      const flag = [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')); const [a, b] = [box(flag), box(document.querySelector('.picked-pin'))];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    });
+    ok(gap < 60, '대표 핀이 따로 떨어져 있음', gap); await shot(page, 'eunma');
+  },
+  '신동아 수서동 → 오류동: 각자 위치': async (page) => {
+    await pick(page, '신동아', '수서동', '강남구'); await expectResolved(page, SUSEO);
+    // 새 위치가 확정되기 전에는 앞 단지의 핀·로드뷰·점수가 남아 있으면 안 된다
+    await page.evaluate(() => { window.__qa.hold = true; });
+    await pick(page, '신동아', '오류동', '계양구'); await page.waitForTimeout(800); await expectHidden(page);
+    await page.evaluate(() => window.__qa.held.forEach(([, f]) => f()));
+    const s = await expectResolved(page, ORYU); ok(s.eyebrow.includes('오류동'), '제목', s.eyebrow);
+    await page.waitForTimeout(1200); await shot(page, 'oryu');
+  },
+  '미확인: 점수·시설·로드뷰 없음 (신동아 본동)': async (page) => {
+    await pick(page, '신동아', '본동', '동작구');
+    await settle(page, '찾지 못해'); await page.waitForTimeout(1500);
+    const s = await expectHidden(page);
+    ok(s.links.some((l) => l.includes('link/search/')), '이름 검색 링크', s.links); ok(s.panos.length === 0, '로드뷰 호출됨');
+    await shot(page, 'unresolved');
+  },
+  '빠른 전환: 늦게 온 앞 결과 무시': async (page) => {
+    // 세 검색을 모두 붙잡아 두고, 마지막 선택의 응답부터 거꾸로 돌려준다.
+    await page.evaluate(() => { window.__qa.hold = true; });
+    await pick(page, '신동아', '수서동', '강남구'); await pick(page, '은마', '대치동', '강남구'); await pick(page, '신동아', '오류동', '계양구');
+    const release = (dong) => page.evaluate((d) => { const h = window.__qa.held.filter(([q]) => q.includes(d)); h.forEach(([, f]) => f()); return h.length; }, dong);
+    ok(await release('오류동') === 1, '오류동 검색 없음'); await expectResolved(page, ORYU);
+    ok(await release('대치동') === 1, '은마 검색 없음'); ok(await release('수서동') === 1, '수서동 검색 없음');
+    await page.waitForTimeout(3000);
+    const s = await expectResolved(page, ORYU);
+    ok(s.eyebrow.includes('오류동'), '제목', s.eyebrow); ok(s.panos.every((p) => near(p, ORYU)), '다른 단지 로드뷰가 섞임', s.panos);
+  },
+  '위치 검색 실패 → 다시 시도': async (page) => {
+    page.osm.mode = 'fail'; await page.evaluate(() => { window.__qa.fail = true; });
+    await pick(page, '은마', '대치동', '강남구'); await settle(page, '위치 검색에 실패'); await expectHidden(page); await shot(page, 'geocode-fail');
+    await page.evaluate(() => { window.__qa.fail = false; document.querySelector('[data-retry-analysis]').click(); });
+    await expectResolved(page, EUNMA);
+  },
+  '시설 실패: 핀·로드뷰만, 점수 숨김 → 다시 시도': async (page) => {
+    const url = /tiles\.openfreemap\.org\/planet\/.*\/14\/\d+\/\d+\.pbf/;
+    await page.route(url, (r) => r.abort());
+    await pick(page, '은마', '대치동', '강남구'); await settle(page, '주변 시설을 불러오지 못해');
+    await page.waitForFunction(() => document.getElementById('kakao-roadview-stage')?.dataset.pano);
+    const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/\/ 100/.test(s.val), '점수가 보임'); ok(s.amenities === 0, '시설이 보임');
+    await page.unroute(url); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click());
+    await expectResolved(page, EUNMA);
+  },
+  '바로 닫기: 원이 남지 않음': async (page) => {
+    await pick(page, '은마', '대치동', '강남구'); await settle(page);
+    for (const wait of [0, 20, 80, 200]) {
+      await pick(page, '신동아', '수서동', '강남구'); await page.waitForTimeout(wait);
+      await page.evaluate(() => document.getElementById('btn-drawer-close').click());
+      await page.waitForTimeout(1500);
+      const s = await state(page); ok(!s.open, '창이 안 닫힘'); ok(s.rings === 0, `닫은 뒤 원 ${s.rings}개 (${wait}ms)`); ok(!s.pin, '핀 남음');
+      await pick(page, '은마', '대치동', '강남구'); await settle(page);
+      await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(900);
+      const t = await state(page); ok(t.rings === 0, `확정 뒤 닫았는데 원 ${t.rings}개`);
+    }
+    await shot(page, 'closed');
+  },
+  '대표 핀: 확정된 동안만 원, 닫으면 사라짐': async (page) => {
+    await page.evaluate(() => { window.__qa.hold = true; [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')).click(); });
+    await page.waitForTimeout(1500); let s = await state(page); ok(s.rings === 0 && !s.pano && !/\/ 100/.test(s.val), '확인 전에 표시됨', s.val);
+    await page.evaluate(() => { window.__qa.hold = false; window.__qa.held.forEach(([, f]) => f()); });
+    await settle(page);
+    await page.waitForFunction(() => window.__map.queryRenderedFeatures({ layers: ['complex-halos-fill'] }).length && window.__map.queryRenderedFeatures({ layers: ['analysis-rings-fill'] }).length && ['complex-halos-fill', 'analysis-rings-fill'].every((id) => window.__map.getLayoutProperty(id, 'visibility') !== 'none'), null, { timeout: 30000 });
+    s = await state(page); ok(near(s.pano, EUNMA), '확정 후 로드뷰', s.pano);
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(1500);
+    s = await state(page); ok(s.rings === 0, `닫은 뒤 원 ${s.rings}개`); await shot(page, 'flagship-closed');
+  },
+  '지도 점 클릭으로 선택': async (page) => {
+    const at = await page.evaluate(() => window.__map.getSource('sudogwon-apts').serialize().data.features
+      .find((f) => f.properties.name === '은마' && f.properties.dong === '대치동').geometry.coordinates);
+    await page.evaluate((c) => window.__map.jumpTo({ center: c, zoom: 16, pitch: 0 }), at);
+    const p = await page.waitForFunction((c) => {
+      const m = window.__map; if (m.isMoving()) return false;
+      const q = m.project(c);
+      if (m.queryRenderedFeatures([q.x, q.y], { layers: ['sudogwon-unclustered-dot'] })[0]?.properties.name !== '은마') return false;
+      const r = m.getCanvas().getBoundingClientRect(); return [q.x + r.left, q.y + r.top];
+    }, at, { timeout: 60000 }).then((h) => h.jsonValue());
+    ok(p, '은마 점이 없음'); await page.mouse.click(p[0], p[1]);
+    const title = await page.waitForFunction(() => document.body.classList.contains('drawer-open') && document.getElementById('d-title').innerText).then((h) => h.jsonValue());
+    ok(title.includes('은마'), '다른 단지가 열림', title); await expectResolved(page, EUNMA);
+  },
+  '의심 좌표는 지도 점에서 제외': async (page) => {
+    const r = await page.evaluate(() => { const f = window.__map.getSource('sudogwon-apts').serialize().data.features;
+      return { n: f.length, bad: f.filter((x) => x.geometry.coordinates[0] === 127.09801 && x.geometry.coordinates[1] === 37.4865).length }; });
+    ok(r.bad === 0 && r.n > 13000, '점 수', r); console.log(`     지도 점 ${r.n}개`);
+  },
+  '기준일 경고와 청약 경쟁률': async (page) => {
+    await page.evaluate(() => document.querySelector('#panel-tabs [data-tab="cyk"]').click());
+    const pill = await page.locator('#source-pill').innerText(); ok(pill.includes('2026-07-23'), '기준일', pill);
+    const all = await page.evaluate(() => document.body.textContent); ok(!/237(\.0+)?\s*(:|대)\s*1/.test(all), '237:1 이 보임');
+    ok(all.includes('경쟁률 확인 필요'), '확인 필요 문구 없음');
+  },
+  'hover: 자료 재전송 없이 상태만 바뀜': async (page) => {
+    await page.evaluate(() => window.__map.jumpTo({ center: [127.0, 37.5], zoom: 9.3, pitch: 0 }));
+    await page.waitForFunction(() => window.__map.areTilesLoaded() && window.__map.queryRenderedFeatures({ layers: ['sigungu-fill'] }).length > 20, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const m = window.__map, c = m.getCanvas(), box = c.getBoundingClientRect(), n = { set: 0, query: 0, state: 0, tip: 0, frames: 0 };
+      const frame = () => new Promise(requestAnimationFrame);
+      for (const id of ['korea-sigungu', 'region-labels', 'native-district-towers', 'native-selected-ring']) for (const k of ['setData', 'updateData']) { const s = m.getSource(id), f = s[k]; s[k] = function (...a) { n.set++; return f.apply(this, a); }; }
+      const q = m.queryRenderedFeatures; m.queryRenderedFeatures = function (...a) { n.query++; return q.apply(this, a); };
+      const st = m.setFeatureState; m.setFeatureState = function (...a) { n.state++; return st.apply(this, a); };
+      const tip = document.getElementById('map-tooltip'); const mo = new MutationObserver((l) => (n.tip += l.filter((x) => x.type === 'childList').length)); mo.observe(tip, { childList: true });
+      const move = (x, y) => c.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: box.left + x, clientY: box.top + y, view: window }));
+      for (let i = 0; i < 80; i++) { for (let j = 0; j < 4; j++) move(400 + i * 6 + j, 200 + i * 5); await frame(); n.frames++; }
+      await frame(); const sweep = { ...n };
+      // 같은 지역 안에서 조금씩 움직이면 글은 그대로, 위치만 따라간다
+      const spot = q.call(m, { layers: ['sigungu-fill'] }).filter((f) => f.properties.hasData).map((f) => f.properties.region)[0];
+      let at = null; for (let y = 150; y < 700 && !at; y += 12) for (let x = 330; x < 980; x += 12) { const a = [[x, y], [x + 8, y]].map((p) => q.call(m, p, { layers: ['sigungu-fill', 'sudogwon-clusters', 'region-labels-layer'] })); if (a.every((h) => h.length === 1 && h[0].layer.id === 'sigungu-fill' && h[0].properties.hasData) && a[0][0].properties.region === a[1][0].properties.region) { at = [x, y, a[0][0].properties.region, a[0][0].id]; break; } }
+      move(at[0], at[1]); await frame(); await frame(); const t0 = n.tip, left = tip.style.left;
+      for (let i = 1; i <= 8; i++) { move(at[0] + i, at[1]); await frame(); } await frame();
+      const res = { sweep, spot, at, same: n.tip - t0, moved: tip.style.left !== left, text: tip.innerText, hover: m.getFeatureState({ source: 'korea-sigungu', id: at[3] }) };
+      c.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, view: window })); await frame();
+      return { ...res, after: m.getFeatureState({ source: 'korea-sigungu', id: at[3] }), shown: tip.classList.contains('show') };
+    });
+    ok(r.sweep.set === 0, '자료를 다시 보냄', r.sweep); ok(r.sweep.query <= r.sweep.frames + 1, '프레임당 조회가 많음', r.sweep);
+    ok(r.sweep.state > 0 && r.hover.hover === true && r.text.includes(r.at[2]), '가리킨 지역 표시', r); ok(r.same === 0 && r.moved, '툴팁', r);
+    ok(!r.after.hover && !r.shown, '벗어난 뒤 남음', r);
+  },
+  '기둥: 숨기면 보내지 않고, 켜면 가리킨 것만 굵게': async (page) => {
+    const r = await page.evaluate(async () => {
+      const m = window.__map, src = m.getSource('native-district-towers'); const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+      const count = async () => (await src.getData()).features.length; const hidden = await count();
+      document.querySelector('.layer-chip[data-layer="towers"]').click(); m.jumpTo({ center: [127.0, 37.5], zoom: 9.3, pitch: 0 });
+      for (let i = 0; i < 80 && !(m.areTilesLoaded() && m.queryRenderedFeatures({ layers: ['district-towers-3d'] }).length > 10); i++) await wait(500);
+      const shown = await count(); const n = { set: 0, ids: [] };
+      const f = src.setData, g = src.updateData; src.setData = function (...a) { n.set++; return f.apply(this, a); }; src.updateData = function (d, ...a) { n.ids.push(d.update.length); return g.call(this, d, ...a); };
+      const c = m.getCanvas(), box = c.getBoundingClientRect(), p = m.project([127.06, 37.5]);
+      let hit = null; for (let y = -200; y < 200 && !hit; y += 6) for (let x = -200; x < 200; x += 6) { const X = Math.round(p.x + x), Y = Math.round(p.y + y), h = m.queryRenderedFeatures([X, Y], { layers: ['district-towers-3d', 'sudogwon-clusters', 'sudogwon-unclustered-dot', 'sudogwon-unclustered-label'] }); if (h.length && h.every((k) => k.layer.id === 'district-towers-3d')) { hit = [X, Y, h[0].properties.region]; break; } }
+      const size = async () => { const x = (await src.getData()).features.find((k) => k.properties.region === hit[2]).geometry.coordinates[0].map((k) => k[0]); return Math.max(...x) - Math.min(...x); };
+      const w0 = await size(); c.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: box.left + hit[0], clientY: box.top + hit[1], view: window })); for (let i = 0; i < 40 && Math.abs((await size()) / w0 - 1.15) > 0.01; i++) await wait(250);
+      return { hidden, shown, n, grow: (await size()) / w0, hit, tip: document.getElementById('map-tooltip').innerText.slice(0, 60), under: m.queryRenderedFeatures([hit[0], hit[1]]).slice(0, 4).map((h) => h.layer.id), busy: [m.isZooming(), m.isMoving()] };
+    });
+    ok(r.hidden === 0 && r.shown === 78, '기둥 수', r); ok(r.n.set === 0 && r.n.ids.length && r.n.ids.every((k) => k <= 2), '전체를 다시 보냄', r); ok(Math.abs(r.grow - 1.15) < 0.01, '굵기', r);
+  },
+  '실시간 서버가 멈춰도 먼저 뜨고 기준일 경고 유지': async (page) => {
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 });
+    const r = await page.evaluate(() => ({ pill: document.getElementById('source-pill').innerText, title: document.getElementById('source-pill').title, stale: document.getElementById('source-pill').classList.contains('snapshot'), chart: performance.getEntriesByType('resource').some((e) => /charts-/.test(e.name)) }));
+    ok(r.pill.includes('2026-07-23') && r.stale && r.title.includes('저장된 자료'), '기준일·출처', r); ok(!r.chart, '차트를 미리 받음');
+    await page.waitForFunction(() => window.__map?.getLayer('sigungu-fill'), null, { timeout: 60000 });
+    await page.evaluate(() => document.querySelector('#panel-tabs [data-tab="ranking"]').click()); await page.locator('.region-row').first().evaluate((e) => e.click());
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some((e) => /charts-/.test(e.name)), null, { timeout: 20000 });
+  },
+  '단지 자료 실패 → 다시 시도': async (page) => {
+    await page.route('**/data/sudogwon-apts.json', (r) => r.abort()); await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForSelector('#btn-retry-apts', { state: 'attached', timeout: 60000 }); ok((await page.locator('#source-pill').innerText()).includes('미상'), '기준일');
+    await page.unroute('**/data/sudogwon-apts.json'); await page.evaluate(() => document.getElementById('btn-retry-apts').click());
+    await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 });
+  },
+};
+tests['실시간 서버가 멈춰도 먼저 뜨고 기준일 경고 유지'].opt = { raw: true, live: 'hang' };
+tests['단지 자료 실패 → 다시 시도'].opt = { raw: true };
+const dev = (page) => page.evaluate(async () => {
+  const m = window.__map, src = m.getSource('development-focus'), fs = src ? (await src.getData()).features : [];
+  const of = (p) => fs.filter((f) => f.properties.part === p);
+  const pressed = [...document.querySelectorAll('#dev-list [aria-pressed="true"]')].map((e) => [e.dataset.dev, e.dataset.devRegion ?? null].join('|'));
+  return { areas: of('area').length, others: of('other').length, line: of('line').length, stops: of('stop').map((f) => f.properties.name).join(), minor: of('minor').length, shown: !!m.getLayer('development-outline') && m.getLayoutProperty('development-outline', 'visibility') !== 'none', title: document.getElementById('d-title').textContent, eyebrow: document.getElementById('d-eyebrow').textContent, text: document.getElementById('drawer-content').innerText, links: [...document.querySelectorAll('.dev-facts a')].map((a) => a.href), open: document.getElementById('detail-drawer').classList.contains('open'), pressed, card: [...document.querySelectorAll('#dev-list .dev-card.active')].map((e) => e.dataset.devCard).join(), focus: document.activeElement?.id || document.activeElement?.dataset?.dev || document.activeElement?.tagName };
+});
+const devReady = (page) => page.waitForFunction(() => { const m = window.__map; return m.getLayer('development-outline') && m.getLayoutProperty('development-outline', 'visibility') !== 'none' && !m.isMoving() && m.queryRenderedFeatures({ layers: ['development-outline'] }).length; }, null, { timeout: 60000 });
+const devTab = (page) => page.evaluate(() => document.querySelector('#panel-tabs [data-tab="dev"]').click());
+const pickDev = async (page, id, region) => {
+  await page.evaluate(([k, r]) => document.querySelector(`#dev-list [data-dev="${k}"]${r ? `[data-dev-region="${r}"]` : ':not([data-dev-region])'}`).click(), [id, region]);
+  await devReady(page);
+};
+Object.assign(tests, {
+  '호재: 12개 사업, GTX-A 네 지역과 GTX-C 구분': async (page) => {
+    await devTab(page);
+    const list = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#dev-list .dev-card')].map((e) => e.dataset.devCard), a: [...document.querySelectorAll('[data-dev-card="gtx-a"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort(), c: [...document.querySelectorAll('[data-dev-card="gtx-c"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort() }));
+    ok(list.cards.length === 12 && new Set(list.cards).size === 12, '사업 수', list.cards); ok(list.a.join() === '경기도 성남시,경기도 화성시,서울특별시 강남구,서울특별시 서초구', 'GTX-A 지역', list.a); ok(list.c.join() === '경기도 수원시,서울특별시 강동구,서울특별시 송파구', 'GTX-C 지역', list.c);
+    await pickDev(page, 'gtx-a'); let s = await dev(page); ok(s.areas === 6 && s.line === 1 && s.card === 'gtx-a' && s.eyebrow.includes('4곳'), 'GTX-A 전체', s);
+    await shot(page, 'dev-gtx-a');
+    for (const [r, stops] of [['서울특별시 강남구', '강남 삼성,수서'], ['경기도 화성시', '동탄·화성'], ['경기도 성남시', '성남'], ['서울특별시 서초구', '']]) {
+      await pickDev(page, 'gtx-a', r); s = await dev(page);
+      ok(s.stops === stops && s.line === 1 && s.pressed.join() === `gtx-a|${r}` && s.eyebrow.includes(r), `GTX-A ${r}`, s); ok(s.text.includes('개략도') && s.text.includes('2026-12-21') && s.links.some((l) => l.includes('khan.co.kr')), '근거 표시', s);
+      ok(s.text.includes('역이 없습니다') === !stops, '역 없음 안내', s);
+    }
+    await pickDev(page, 'gtx-c', '경기도 수원시'); s = await dev(page); ok(s.title === 'GTX-C' && s.stops === '수원' && s.areas === 4 && s.card === 'gtx-c' && s.text.includes('2031'), 'GTX-C 수원', s);
+  },
+  '호재: 부산은 수도권 GTX-B가 아님, 위치 미확인은 경계만': async (page) => {
+    await devTab(page); await pickDev(page, 'busan-gtx-b'); let s = await dev(page);
+    ok(s.line === 0 && s.minor === 0 && s.stops === '' && s.areas === 16 && s.text.includes('수도권 GTX-B와는 다른') && s.text.includes('출처 미확인'), '부산', s); await shot(page, 'dev-busan');
+    await pickDev(page, 'suwon-dangsu'); s = await dev(page); ok(s.areas === 1 && s.line === 0 && s.stops === '' && s.text.includes('좌표는 확인되지 않아'), '당수', s);
+    ok(await page.evaluate(() => !document.querySelector('.picked-pin') && !/\d+\s?m\b/.test(document.getElementById('dev-where').innerText)), '만든 핀이나 거리');
+    // 이동·탭 전환·밤 모드·빈 곳 클릭에도 유지되고, 해제하면 모두 지워진다
+    await page.evaluate(() => { document.querySelector('#panel-tabs [data-tab="complex"]').click(); window.__map.jumpTo({ center: [126.95, 37.27], zoom: 13.4 }); document.getElementById('btn-darklight').click(); });
+    await devReady(page); await devTab(page); s = await dev(page); ok(s.areas === 1 && s.card === 'suwon-dangsu' && s.title === '수원 당수지구' && s.open, '선택 유지', s);
+    await page.evaluate(() => document.getElementById('btn-dev-clear').click()); s = await dev(page); ok(!s.open && s.areas === 0 && !s.shown && s.card === '' && !s.pressed.length, '해제', s);
+  },
+  '호재: 검색과 지역 상세에서도 같은 선택': async (page) => {
+    await devTab(page);
+    const find = async (q) => { await page.evaluate(() => document.getElementById('global-search-trigger').click()); await page.locator('#global-search-overlay input, .gs-overlay input').first().fill(q); await page.waitForFunction(() => document.querySelector('.gs-row')); await page.evaluate(() => [...document.querySelectorAll('.gs-row')].find((r) => r.innerText.includes('호재')).click()); await devReady(page); return dev(page); };
+    let s = await find('GTX-A 화성'); ok(s.title === 'GTX-A' && s.pressed.join() === 'gtx-a|경기도 화성시' && s.focus === 'd-title', '지역 포함 검색', s);
+    s = await find('용산국제'); ok(s.title === '용산국제업무지구' && s.areas === 1 && s.card === 'yongsan-ibd', '사업 검색', s);
+    // 지역 상세의 호재 카드 → 그 지역 맥락으로 열린다
+    await page.evaluate(() => document.querySelector('[data-open-district]').click()); s = await dev(page); ok(!s.shown && s.card === '' && s.title.includes('용산구'), '지역으로 이동', s);
+    await page.evaluate(() => document.querySelector('#drawer-content [data-dev="yongsan-ibd"]').click()); await devReady(page); s = await dev(page); ok(s.title === '용산국제업무지구' && s.card === 'yongsan-ibd', '상세의 카드', s);
+  },
+  '호재: 키보드': async (page) => {
+    await devTab(page); await page.evaluate(() => document.querySelector('#dev-list [data-dev="gtx-a"]').focus());
+    await page.keyboard.press('Enter'); await devReady(page); let s = await dev(page); ok(s.title === 'GTX-A' && s.pressed.join() === 'gtx-a|' && s.focus === 'gtx-a', 'Enter로 선택, 초점 유지', s);
+    await page.keyboard.press('Tab'); await page.keyboard.press('Space'); await devReady(page); s = await dev(page); ok(s.pressed.length === 1 && s.pressed[0].startsWith('gtx-a|') && s.pressed[0] !== 'gtx-a|' && s.focus === 'gtx-a', '지역 단추', s);
+    await page.keyboard.press('Escape'); s = await dev(page); ok(!s.open && !s.shown && s.card === '', 'Esc 해제', s);
+  },
+});
+const mobileTests = {
+  '모바일 호재: 설명과 지도': async (page) => {
+    await devTab(page); await pickDev(page, 'gtx-c', '경기도 수원시'); const s = await dev(page);
+    const v = await page.evaluate(() => { const m = window.__map, p = m.project([127.0, 37.266]), d = document.getElementById('detail-drawer').getBoundingClientRect(); return { y: p.y, x: p.x, top: d.top, panel: document.getElementById('left-panel').classList.contains('collapsed'), wide: document.documentElement.scrollWidth, chip: document.querySelector('#drawer-content .dev-chip').getBoundingClientRect().height, dark: document.getElementById('btn-darklight').getBoundingClientRect().bottom, presets: [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '반포·압구정').getBoundingClientRect().top }; });
+    await shot(page, 'dev-mobile');
+    ok(s.open && s.areas === 4 && s.stops === '수원' && s.focus === 'd-title' && v.panel, '모바일 선택', { s, v }); ok(v.y > 0 && v.y < v.top && v.x > 0 && v.x < 375, '정차역이 설명에 가려짐', v); ok(v.wide <= 375 && v.chip >= 40, '폭·단추 크기', v); ok(v.dark <= v.presets, '상단 단추 겹침', v);
+    await page.evaluate(() => document.getElementById('btn-dev-clear').click()); const c = await dev(page); ok(!c.open && !c.shown, '해제', c);
+  },
+  '모바일: 확정·미확인·닫기': async (page) => {
+    const m = await page.evaluate(() => ({ closed: window.__cardsWhileClosed, ratio: window.__map.getPixelRatio(), blur: getComputedStyle(document.getElementById('left-panel')).backdropFilter }));
+    ok(m.closed === 0 && m.ratio <= 2 && m.blur === 'none', '모바일 설정', m);
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await page.waitForTimeout(900); await shot(page, 'm-eunma');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '가로 넘침');
+    await page.evaluate(() => document.getElementById('roadview-host').scrollIntoView()); await shot(page, 'm-roadview');
+    await pick(page, '신동아', '본동', '동작구'); await settle(page, '찾지 못해'); await expectHidden(page);
+    await page.evaluate(() => document.getElementById('valuation-host').scrollIntoView()); await shot(page, 'm-unresolved');
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(1200);
+    const s = await state(page); ok(s.rings === 0 && !s.open, '닫은 뒤 상태');
+  },
+};
+
+const jobs = [...Object.entries(tests).map(([n, f]) => [n, f, f.opt ?? {}]), ...Object.entries(mobileTests).map((t) => [...t, { mobile: true }])]
+  .filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').some((k) => n.includes(k)));
+let failed = 0;
+async function worker() {
+  for (let job; (job = jobs.shift()); ) {
+    const [name, fn, opt] = job; const t0 = Date.now(); let page;
+    try {
+      page = await open(opt); await fn(page); ok(!page.errors.length, '페이지 오류', page.errors);
+      console.log(`통과 ${name} (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
+    } catch (e) { failed++; console.log(`실패 ${name}: ${e.message.split('\n')[0]}`); if (page) await shot(page, `fail-${failed}`); }
+    await page?.context().browser().close();
+  }
+}
+await Promise.all(Array.from({ length: Number(process.env.WORKERS) || 1 }, worker));
+console.log(failed ? `${failed}개 실패` : '모두 통과'); process.exit(failed ? 1 : 0);

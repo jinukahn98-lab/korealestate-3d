@@ -1,6 +1,6 @@
+import type { Development } from './developments';
 import type {
   CheongyakItem,
-  DevelopmentProject,
   EnrichedRegion,
   FlagshipComplex,
   RealAptComplex,
@@ -61,8 +61,7 @@ export type UnifiedSearchItem =
       subtitle: string;
       badge: string;
       meta: string;
-      dev: DevelopmentProject;
-      targetRegion: string | null;
+      project: Development;
       score: number;
     }
   | {
@@ -125,10 +124,10 @@ export class UnifiedSearchEngine {
     regions: EnrichedRegion[];
     complexes: FlagshipComplex[];
     sudogwonApts: RealAptComplex[];
-    development: DevelopmentProject[];
+    projects: Development[];
     cheongyak: CheongyakItem[];
   }) {
-    const { regions, complexes, sudogwonApts, development, cheongyak } = params;
+    const { regions, complexes, sudogwonApts, projects, cheongyak } = params;
     const regionMap = new Map<string, EnrichedRegion>();
     regions.forEach((r) => regionMap.set(r.region, r));
 
@@ -283,22 +282,21 @@ export class UnifiedSearchEngine {
     }
 
     // 5. Development projects
-    for (const d of development) {
+    for (const d of projects) {
       pushEntry(
         {
           kind: 'dev',
-          key: `dev:${d.id}:${d.project_name}`,
-          title: d.project_name,
-          subtitle: `${d.region} · ${d.expected_completion || '일정미정'}`,
+          key: `dev:${d.id}`,
+          title: d.name,
+          subtitle: d.regions.map(shortRegion).join(', '),
           badge: '호재',
-          meta: `영향도 ${d.impact_score}/5`,
-          dev: d,
-          targetRegion: resolveRegion(d.region),
+          meta: d.fact?.sources.length && d.fact.level !== 'unverified' ? '출처 있음' : '출처 미확인',
+          project: d,
           score: 0,
         },
-        d.project_name,
-        `${d.region} ${d.project_type}`,
-        65 + (d.impact_score || 0) * 6
+        d.name,
+        `${d.regions.join(' ')} ${d.rows[0].project_name} ${d.type}`,
+        65 + d.impact * 6
       );
     }
 

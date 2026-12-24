@@ -183,6 +183,8 @@ export interface RealAptComplex {
   jeonse: number;
   jeonseRate: number;
   households: number;
+  /** 동 단위 추정 좌표로라도 지도에 찍을 수 있는지. 단지의 확정 위치라는 뜻은 아니다. */
+  coordUsable: boolean;
 }
 
 export interface LayerToggles {

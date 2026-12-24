@@ -196,7 +196,7 @@ export const GTX_CORRIDORS: CorridorDef[] = [
     id: 'gtx-a',
     name: 'GTX-A',
     color: '#22d3ee',
-    status: '부분개통 · 삼성연결 2028',
+    status: '2027 전 구간 연결 예정',
     stops: [
       { name: '파주 운정', lng: 126.727, lat: 37.716 },
       { name: '고양 킨텍스', lng: 126.745, lat: 37.669 },
@@ -231,7 +231,7 @@ export const GTX_CORRIDORS: CorridorDef[] = [
     id: 'gtx-c',
     name: 'GTX-C',
     color: '#e879f9',
-    status: '착공 · 2029 목표',
+    status: '2031 개통 전망',
     stops: [
       { name: '양주 덕정', lng: 127.061, lat: 37.843 },
       { name: '의정부', lng: 127.046, lat: 37.738 },

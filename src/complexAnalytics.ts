@@ -219,11 +219,11 @@ export function analyzeComplexBenchmark(
     checkpoints.push({ kind: 'pro', label: `안정적 전세가율 (${target.jeonseRate.toFixed(1)}%) · 갭투자 하방 지지` });
   }
 
-  if (analysis?.hasElementary300m) checkpoints.push({ kind: 'pro', label: '초품아 (초등학교 도보 300m 내)' });
+  if (analysis?.hasElementary300m) checkpoints.push({ kind: 'pro', label: '초품아 (초등학교 직선 약 300m 안)' });
   if (analysis?.stations.length && analysis.stations[0].distanceM <= 450) {
-    checkpoints.push({ kind: 'pro', label: `역세권 (${analysis.stations[0].name} ${analysis.stations[0].distanceM}m)` });
+    checkpoints.push({ kind: 'pro', label: `역세권 (${analysis.stations[0].name} 직선 ${analysis.stations[0].distanceM}m)` });
   } else if (analysis && analysis.stations.length === 0) {
-    checkpoints.push({ kind: 'warn', label: '반경 1.2km 내 지하철역 없음 (자차·버스 의존)' });
+    checkpoints.push({ kind: 'warn', label: '직선 1.2km 안에 지하철역 없음 (자차·버스 의존)' });
   }
 
   return {

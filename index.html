@@ -7,7 +7,10 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Crect x='6' y='15' width='5' height='11' rx='2' fill='%2338bdf8'/%3E%3Crect x='13.5' y='6' width='5' height='20' rx='2' fill='%23ff4d6d'/%3E%3Crect x='21' y='11' width='5' height='15' rx='2' fill='%2310e8a5'/%3E%3C/svg%3E" />
   <meta name="description" content="OpenFreeMap 실제 3D 아파트 건물 + 순수 MapLibre WebGL + Cloudflare Worker 연동 한국 부동산 3D 투자 지도" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-</head>
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <link rel="preload" href="./data/korea-sigungu.geojson" as="fetch" crossorigin />
+    <link rel="preload" href="./data/snapshot.json" as="fetch" crossorigin />
+  </head>
 <body>
   <div id="map" aria-label="한국 부동산 3D 아파트 단지 지도"></div>
 
@@ -18,7 +21,7 @@
     <div class="loading-card">
       <div class="loading-spinner"></div>
       <div class="loading-title">K-RE 3D 단지 지도 불러오는 중</div>
-      <div class="loading-sub">실제 3D 건물 · 대표 단지 좌표 · 라이브 스코어 연동</div>
+      <div class="loading-sub">실제 3D 건물 · 대표 단지 좌표 · 지역 점수</div>
     </div>
   </div>
 
@@ -34,7 +37,7 @@
         <div class="brand-title">
           K-RE 3D
           <span id="mode-pill" class="mode-pill">단지 3D</span>
-          <span id="source-pill" class="source-pill">연동 중</span>
+          <span id="source-pill" class="source-pill">기준일 확인 중</span>
         </div>
         <div class="brand-kpis" id="brand-kpis">
           <span>단지 <strong>17</strong></span>
@@ -212,7 +215,7 @@
     <div class="drawer-head">
       <div>
         <div class="drawer-eyebrow" id="d-eyebrow">RANK #1 · v3.0</div>
-        <h2 class="drawer-title" id="d-title">아크로리버파크</h2>
+        <h2 class="drawer-title" id="d-title" tabindex="-1">아크로리버파크</h2>
       </div>
       <button id="btn-drawer-close" class="icon-btn" aria-label="상세 패널 닫기">✕</button>
     </div>

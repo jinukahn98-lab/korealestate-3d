@@ -10,20 +10,26 @@ import {
   GRADE_STYLES,
   LIGHTING_MOODS,
 } from './constants';
+import { loadPoisAround, type PoiFeature } from './amenityTiles';
 import { colorForMetric, computeMetricBounds, getMetricNormalized } from './data';
 import {
   AMENITY_META,
   classifySchool,
   computeLocationScores,
-  distanceMeters,
   findNearestJobHubs,
+  estimateWalkMin,
   makeCircleFeature,
   schoolLevelColor,
   type AmenityCategory,
+  type AnalysisStatus,
   type NearbyAmenity,
   type NearbyAnalysis,
 } from './geoAnalysis';
+import type { DevelopmentPlace } from './developments';
+import { showWhenTilesReady } from './mapReady';
+import { hoverLayers, pickHover, sameTarget, TOWER_LAYERS, type HoverTarget } from './hover';
 import { JOB_HUBS } from './locationData';
+import { normalizeName, type ConfirmedLocation, type LocationResolver, type LocationTarget } from './locationResolver';
 import { Native3DLayers } from './native3dLayers';
 import type {
   BuildingColorMode,
@@ -144,12 +150,22 @@ function architecturalBuildingColor(mood: TimeOfDay): maplibregl.ExpressionSpeci
   ];
 }
 
+const OVERLAY_LAYERS = ['analysis-rings-fill', 'analysis-rings-line', 'analysis-lines-layer'];
+const DEVELOPMENT_LAYERS = ['area', 'other', 'outline', 'line', 'minor', 'stop', 'stop-name'].map((k) => `development-${k}`);
+
+// 가리킴·선택은 자료를 다시 보내지 않고 도형의 상태만 바꿔 표시한다.
+const IS_SELECTED: maplibregl.ExpressionSpecification = ['boolean', ['feature-state', 'selected'], false];
+const IS_HOVERED: maplibregl.ExpressionSpecification = ['boolean', ['feature-state', 'hover'], false];
+const REGION_FILL_OPACITY: maplibregl.ExpressionSpecification = [
+  'case', IS_SELECTED, ['get', 'opSelected'], IS_HOVERED, ['get', 'opHover'], ['get', 'opBase'],
+];
+
 export class MapApp {
   public map: maplibregl.Map;
   public native3d: Native3DLayers;
   private regions: EnrichedRegion[];
   private complexes: FlagshipComplex[];
-  private sudogwonApts: RealAptComplex[];
+  private sudogwonApts: RealAptComplex[] = [];
   private aptById = new Map<string, RealAptComplex>();
   private aptCountByRegion = new Map<string, number>();
   private regionByName = new Map<string, EnrichedRegion>();
@@ -162,10 +178,14 @@ export class MapApp {
   private selectedRealAptId: string | null = null;
   private highlightRegion: string | null = null;
   private highlightDong: string | null = null;
-  private hoveredName: string | null = null;
-  private activeAnalysisCenter: [number, number] | null = null;
+  private analysisTarget: (LocationTarget & { flagshipId?: string; fly: boolean; zoom: number }) | null = null;
+  private analysisAbort: AbortController | null = null;
   private activeAnalysisFilter: AmenityCategory | 'all' = 'all';
   private lastAnalysis: NearbyAnalysis | null = null;
+  /** 선택이 바뀔 때마다 올려, 늦게 도착한 이전 단지의 결과를 버린다. */
+  private analysisSeq = 0;
+  private overlayGen = 0;
+  private overlayAt = '';
   private mood: TimeOfDay = 'day';
   private sunAzimuth = LIGHTING_MOODS.day.defaultAzimuth;
   private buildingColorMode: BuildingColorMode = 'architectural';
@@ -190,32 +210,30 @@ export class MapApp {
   private orbitLast = 0;
   private complexMarkers: { marker: maplibregl.Marker; el: HTMLElement; complex: FlagshipComplex }[] = [];
   private pickedPinMarker: maplibregl.Marker | null = null;
+  /** 지역 이름 → 경계 도형의 고정 ID */
+  private regionFeatureId = new Map<string, string>();
+  private readonly lite = window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
+  private hover: HoverTarget = null;
+  private pointer: { point: maplibregl.Point; x: number; y: number } | null = null;
+  private hoverFrame = 0;
+  private markerState = '';
+  private development: DevelopmentPlace | null = null;
   private cb: MapCallbacks;
 
   constructor(
     container: HTMLElement,
     regions: EnrichedRegion[],
     complexes: FlagshipComplex[],
-    sudogwonApts: RealAptComplex[],
     geojson: GeoJSON.FeatureCollection,
+    private resolver: LocationResolver,
     callbacks: MapCallbacks
   ) {
     this.regions = regions;
     this.complexes = complexes;
-    this.sudogwonApts = sudogwonApts;
     this.baseGeojson = geojson;
     this.cb = callbacks;
     regions.forEach((r) => this.regionByName.set(r.region, r));
-    sudogwonApts.forEach((a) => {
-      this.aptById.set(a.id, a);
-      this.aptCountByRegion.set(a.region, (this.aptCountByRegion.get(a.region) || 0) + 1);
-    });
-    for (const feat of geojson.features) {
-      const regName = feat.properties?.region as string | undefined;
-      if (!regName) continue;
-      const b = computeGeomBounds(feat.geometry);
-      if (b) this.regionBoundsMap.set(regName, b);
-    }
+    this.indexRegions();
 
     const startPreset = CAMERA_PRESETS[0];
 
@@ -229,7 +247,9 @@ export class MapApp {
       maxPitch: 75,
       minZoom: 5.5,
       maxZoom: 17.5,
-      canvasContextAttributes: { antialias: true },
+      // 휴대폰은 픽셀 수가 많아(3배율) 그리는 비용이 크다. 2배율이면 계단 현상도 거의 보이지 않는다.
+      canvasContextAttributes: { antialias: !this.lite },
+      ...(this.lite ? { pixelRatio: Math.min(window.devicePixelRatio || 1, 2) } : {}),
       attributionControl: false,
     });
     if (window.innerWidth >= 1024) {
@@ -246,6 +266,8 @@ export class MapApp {
       this.applyLighting();
       this.installSatelliteLayer();
       this.installDataLayers();
+      this.setRegionState(this.selectedName, { selected: true });
+      this.drawDevelopment();
       this.installLanduseAndAmenityLayers();
       this.installRealBuildings3D();
       this.installAnalysisOverlayLayers();
@@ -264,11 +286,7 @@ export class MapApp {
       this.native3d.updateTargets(this.regions, this.currentMetric);
       this.syncMarkerVisibility();
 
-      if (this.activeAnalysisCenter) {
-        const [lng, lat] = this.activeAnalysisCenter;
-        const analysis = this.analyzeNearby(lng, lat);
-        this.renderAnalysisOverlay(analysis);
-      }
+      this.renderAnalysisOverlay(this.lastAnalysis);
     });
 
     this.map.on('zoom', () => {
@@ -279,18 +297,54 @@ export class MapApp {
     this.map.on('zoomend', () => this.syncMarkerVisibility());
     this.map.on('moveend', () => this.syncMarkerVisibility());
 
-    // Refresh nearby schools after flyTo loads fresh vector tiles
-    this.map.on('idle', () => {
-      this.syncMarkerVisibility();
-      if (this.activeAnalysisCenter && this.map.getZoom() >= 11.8) {
-        const [lng, lat] = this.activeAnalysisCenter;
-        const analysis = this.analyzeNearby(lng, lat);
-        this.renderAnalysisOverlay(analysis);
-        this.cb.onUpdateAnalysis(analysis);
-      }
-    });
+    this.map.on('idle', () => this.syncMarkerVisibility());
 
+    if (this.lite) this.lowerResolutionWhenSlow();
     this.bindInteractions();
+  }
+
+  private indexRegions(): void {
+    for (const feat of this.baseGeojson.features) {
+      const regName = feat.properties?.region as string | undefined;
+      if (!regName || this.regionFeatureId.has(regName)) continue;
+      this.regionFeatureId.set(regName, String(feat.properties!.fullKey));
+      const b = computeGeomBounds(feat.geometry);
+      if (b) this.regionBoundsMap.set(regName, b);
+    }
+  }
+
+  /** 단지 자료는 첫 화면 뒤에 도착한다. */
+  public setApts(apts: RealAptComplex[]): void {
+    this.sudogwonApts = apts;
+    this.aptById.clear();
+    this.aptCountByRegion.clear();
+    for (const a of apts) {
+      this.aptById.set(a.id, a);
+      this.aptCountByRegion.set(a.region, (this.aptCountByRegion.get(a.region) || 0) + 1);
+    }
+    this.indexRegions();
+    // 아직 양식을 읽는 중이면 style.load 에서 함께 설치된다.
+    if (!this.map.getSource('korea-sigungu')) return;
+    this.installSudogwonAptsLayer();
+    this.syncSelectedAptStyle();
+    this.refreshGeoJson();
+  }
+
+  /** 움직이는 동안 프레임이 계속 늦으면 해상도를 한 단계만 낮춘다. */
+  private lowerResolutionWhenSlow(): void {
+    let last = 0;
+    let total = 0;
+    let frames = 0;
+    this.map.on('movestart', () => { last = 0; total = 0; frames = 0; });
+    this.map.on('render', () => {
+      if (!this.map.isMoving()) return;
+      const now = performance.now();
+      if (last) { total += now - last; frames++; }
+      last = now;
+    });
+    this.map.on('moveend', () => {
+      if (frames >= 20 && total / frames > 40 && this.map.getPixelRatio() > 1.5) this.map.setPixelRatio(1.5);
+    });
   }
 
   private createComplexMarkers(): void {
@@ -327,6 +381,9 @@ export class MapApp {
 
   private syncMarkerVisibility(): void {
     const show = this.toggles.complexPins && this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD;
+    const next = `${show}|${this.selectedComplexId}`;
+    if (next === this.markerState) return;
+    this.markerState = next;
     for (const item of this.complexMarkers) {
       item.el.classList.toggle('is-visible', show);
       item.el.classList.toggle('is-selected', item.complex.id === this.selectedComplexId);
@@ -342,8 +399,6 @@ export class MapApp {
       const regName = feat.properties?.region as string | undefined;
       const r = regName ? this.regionByName.get(regName) : undefined;
       const aptCount = regName ? (this.aptCountByRegion.get(regName) || 0) : 0;
-      const isSelected = !!regName && regName === this.selectedName;
-      const isHovered = !!regName && regName === this.hoveredName;
       if (!r) {
         return {
           ...feat,
@@ -354,9 +409,9 @@ export class MapApp {
             aptCount,
             visible: aptCount > 0 && this.gradeFilter === 'all',
             fillColor: aptCount > 0 ? (isDark ? '#334155' : '#94a3b8') : (isDark ? '#111827' : '#cbd5e1'),
-            fillOpacity: isSelected ? 0.22 : isHovered && aptCount > 0 ? 0.16 : isDark ? 0.1 : 0.06,
-            selected: isSelected,
-            hovered: isHovered,
+            opBase: isDark ? 0.1 : 0.06,
+            opHover: aptCount > 0 ? 0.16 : isDark ? 0.1 : 0.06,
+            opSelected: 0.22,
           },
         };
       }
@@ -375,9 +430,9 @@ export class MapApp {
           shortName: r.shortName,
           visible: matches,
           fillColor: color,
-          fillOpacity: !matches ? 0.02 : isSelected ? 0.26 : isHovered ? 0.2 : isDark ? 0.13 : 0.11,
-          selected: isSelected,
-          hovered: isHovered,
+          opBase: !matches ? 0.02 : isDark ? 0.13 : 0.11,
+          opHover: matches ? 0.2 : 0.02,
+          opSelected: matches ? 0.26 : 0.02,
           score: r.score,
         },
       };
@@ -406,7 +461,6 @@ export class MapApp {
             region: r.region,
             name: r.shortName,
             labelText: `${r.shortName}\n${sub}`,
-            selected: r.region === this.selectedName,
           },
           geometry: { type: 'Point', coordinates: [r.lng, r.lat] },
         };
@@ -421,7 +475,7 @@ export class MapApp {
     if (this.map.getSource('korea-sigungu')) {
       (this.map.getSource('korea-sigungu') as maplibregl.GeoJSONSource).setData(styled);
     } else {
-      this.map.addSource('korea-sigungu', { type: 'geojson', data: styled });
+      this.map.addSource('korea-sigungu', { type: 'geojson', data: styled, promoteId: 'fullKey' });
     }
 
     const labelLayerId = this.findFirstLabelLayer();
@@ -439,7 +493,7 @@ export class MapApp {
               'interpolate',
               ['linear'],
               ['zoom'],
-              10.5, ['get', 'fillOpacity'],
+              10.5, REGION_FILL_OPACITY,
               13.2, this.buildingColorMode === 'heatmap' ? 0.16 : 0.03,
             ],
           },
@@ -458,12 +512,12 @@ export class MapApp {
           paint: {
             'line-color': [
               'case',
-              ['get', 'selected'], isDark ? '#38bdf8' : '#0284c7',
-              ['get', 'hovered'], '#38bdf8',
+              IS_SELECTED, isDark ? '#38bdf8' : '#0284c7',
+              IS_HOVERED, '#38bdf8',
               ['get', 'hasData'], ['get', 'fillColor'],
               isDark ? 'rgba(148,163,184,0.16)' : 'rgba(71,85,105,0.22)',
             ],
-            'line-width': ['case', ['get', 'selected'], 2.8, ['get', 'hovered'], 1.9, ['get', 'hasData'], 1.15, 0.4],
+            'line-width': ['case', IS_SELECTED, 2.8, IS_HOVERED, 1.9, ['get', 'hasData'], 1.15, 0.4],
             'line-opacity': ['interpolate', ['linear'], ['zoom'], 10.0, 0.8, 13.8, 0.42],
           },
         },
@@ -473,7 +527,7 @@ export class MapApp {
 
     const labelPoints = this.buildRegionLabelsGeoJson();
     if (!this.map.getSource('region-labels')) {
-      this.map.addSource('region-labels', { type: 'geojson', data: labelPoints });
+      this.map.addSource('region-labels', { type: 'geojson', data: labelPoints, promoteId: 'region' });
     } else {
       (this.map.getSource('region-labels') as maplibregl.GeoJSONSource).setData(labelPoints);
     }
@@ -496,7 +550,7 @@ export class MapApp {
         paint: {
           'text-color': [
             'case',
-            ['get', 'selected'], isDark ? '#7dd3fc' : '#0369a1',
+            IS_SELECTED, isDark ? '#7dd3fc' : '#0369a1',
             isDark ? 'rgba(241,245,249,0.94)' : 'rgba(15,23,42,0.92)',
           ],
           'text-halo-color': isDark ? 'rgba(9,13,22,0.92)' : 'rgba(255,255,255,0.96)',
@@ -1019,7 +1073,7 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'building',
         type: 'line',
-        minzoom: 13.0,
+        minzoom: this.lite ? 15.5 : 13.0,
         filter: ['!=', ['get', 'hide_3d'], true],
         layout: { visibility: vis },
         paint: {
@@ -1076,7 +1130,8 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'building',
         type: 'fill-extrusion',
-        minzoom: 13.0,
+        // 지붕은 건물을 한 번 더 그리는 단계라, 휴대폰에서는 가까이 볼 때만 그린다.
+        minzoom: this.lite ? 15 : 13.0,
         filter: ['!=', ['get', 'hide_3d'], true],
         layout: { visibility: isArch && this.toggles.buildings3d ? 'visible' : 'none' },
         paint: {
@@ -1150,12 +1205,16 @@ export class MapApp {
   private installSudogwonAptsLayer(): void {
     if (!this.sudogwonApts.length) return;
     const isDark = this.mood === 'night';
+    // 나중에 도착해도 GTX·기둥 아래의 원래 순서에 끼워 넣는다.
+    const before = this.map.getLayer('gtx-lines-glow') ? 'gtx-lines-glow' : undefined;
+    const add = (layer: maplibregl.LayerSpecification) => this.map.addLayer(layer, before);
     const vis = this.toggles.allApts ? 'visible' : 'none';
 
     if (!this.map.getSource('sudogwon-apts')) {
       const geo: GeoJSON.FeatureCollection = {
         type: 'FeatureCollection',
-        features: this.sudogwonApts.map((a) => ({
+        // 엉뚱한 지역에 찍힐 단지는 지도에서 빼고 목록·검색으로만 연다.
+        features: this.sudogwonApts.filter((a) => a.coordUsable).map((a) => ({
           type: 'Feature',
           properties: {
             id: a.id,
@@ -1180,7 +1239,7 @@ export class MapApp {
 
     // Cluster bubbles (macro zoom)
     if (!this.map.getLayer('sudogwon-clusters')) {
-      this.map.addLayer({
+      add({
         id: 'sudogwon-clusters',
         type: 'circle',
         source: 'sudogwon-apts',
@@ -1211,7 +1270,7 @@ export class MapApp {
     }
 
     if (!this.map.getLayer('sudogwon-cluster-count')) {
-      this.map.addLayer({
+      add({
         id: 'sudogwon-cluster-count',
         type: 'symbol',
         source: 'sudogwon-apts',
@@ -1230,7 +1289,7 @@ export class MapApp {
 
     // Individual apartment dots (unclustered)
     if (!this.map.getLayer('sudogwon-unclustered-dot')) {
-      this.map.addLayer({
+      add({
         id: 'sudogwon-unclustered-dot',
         type: 'circle',
         source: 'sudogwon-apts',
@@ -1264,7 +1323,7 @@ export class MapApp {
 
     // Individual apartment labels (plain Korean + price, NO emoji)
     if (!this.map.getLayer('sudogwon-unclustered-label')) {
-      this.map.addLayer({
+      add({
         id: 'sudogwon-unclustered-label',
         type: 'symbol',
         source: 'sudogwon-apts',
@@ -1288,7 +1347,82 @@ export class MapApp {
     }
   }
 
-  public analyzeNearby(lng: number, lat: number): NearbyAnalysis {
+  /** 진행 중이던 이전 선택을 끊고 확인 중 상태로 시작한다. */
+  private beginAnalysis(target: NonNullable<MapApp['analysisTarget']>): NearbyAnalysis {
+    this.clearDevelopment();
+    this.cancelAnalysis();
+    this.analysisTarget = target;
+    this.clearPin();
+    this.lastAnalysis = this.buildAnalysis(null, [], 'pending');
+    this.renderAnalysisOverlay(null);
+    return this.lastAnalysis;
+  }
+
+  private cancelAnalysis(): void {
+    this.analysisSeq++;
+    this.analysisAbort?.abort();
+    this.analysisAbort = null;
+    this.analysisTarget = null;
+    this.lastAnalysis = null;
+  }
+
+  /** 위치를 확정하고 시설까지 받은 뒤 핀·반경·시설·점수·로드뷰를 한 번에 바꾼다. */
+  private async runAnalysis(): Promise<void> {
+    const target = this.analysisTarget;
+    if (!target) return;
+    const seq = this.analysisSeq;
+    const abort = (this.analysisAbort = new AbortController());
+    const found = await this.resolver.resolve(target, abort.signal);
+    if (seq !== this.analysisSeq) return;
+
+    let analysis: NearbyAnalysis;
+    if (found.status !== 'resolved') {
+      analysis = this.buildAnalysis(null, [], found.status === 'error' ? 'location-error' : 'unresolved');
+    } else {
+      try {
+        analysis = this.buildAnalysis(found, await loadPoisAround(found.lng, found.lat, 1250), 'ready');
+      } catch (err) {
+        console.warn('주변 시설을 불러오지 못했습니다.', err);
+        analysis = this.buildAnalysis(found, [], 'poi-failed');
+      }
+      if (seq !== this.analysisSeq) return;
+      this.showResolvedPosition(found, target);
+    }
+    this.lastAnalysis = analysis;
+    this.renderAnalysisOverlay(analysis);
+    this.cb.onUpdateAnalysis(analysis);
+  }
+
+  public retryAnalysis(): void {
+    if (!this.analysisTarget) return;
+    this.cb.onUpdateAnalysis(this.beginAnalysis(this.analysisTarget));
+    void this.runAnalysis();
+  }
+
+  private showResolvedPosition(loc: ConfirmedLocation, target: NonNullable<MapApp['analysisTarget']>): void {
+    // 목록에서 고른 단지가 대표 단지와 같은 곳이면, 손으로 넣은 대표 핀 좌표도 함께 바로잡는다.
+    const flagship = this.complexMarkers.find(({ complex: c }) =>
+      target.flagshipId
+        ? c.id === target.flagshipId
+        : c.region === target.region && c.dong === target.dong && normalizeName(c.name, c) === normalizeName(target.name, target)
+    );
+    if (flagship) {
+      flagship.marker.setLngLat([loc.lng, loc.lat]);
+      this.native3d.moveComplex(flagship.complex.id, loc.lng, loc.lat);
+    }
+    if (!target.flagshipId) this.placePickedPin(loc.lng, loc.lat);
+    if (!target.fly) return;
+    const isWide = window.innerWidth >= 1024;
+    this.map.easeTo({
+      center: [loc.lng, loc.lat],
+      zoom: target.zoom,
+      pitch: 60,
+      padding: { top: 72, bottom: 40, left: isWide ? 240 : 0, right: isWide ? 360 : 0 },
+      duration: 750,
+    });
+  }
+
+  private buildAnalysis(location: ConfirmedLocation | null, pois: PoiFeature[], status: AnalysisStatus): NearbyAnalysis {
     const schools: NearbyAmenity[] = [];
     const stations: NearbyAmenity[] = [];
     const parks: NearbyAmenity[] = [];
@@ -1297,118 +1431,100 @@ export class MapApp {
     const culture: NearbyAmenity[] = [];
     const seen = new Set<string>();
 
-    try {
-      const features = this.map.querySourceFeatures('openmaptiles', { sourceLayer: 'poi' });
-      for (const f of features) {
-        if (f.geometry.type !== 'Point') continue;
-        const [fLng, fLat] = f.geometry.coordinates;
-        const d = distanceMeters(lat, lng, fLat, fLng);
-        if (d > 1250) continue;
+    // pois 는 가까운 순이라, 같은 이름이 여럿이면 가장 가까운 것만 남는다.
+    for (const { lng: fLng, lat: fLat, distanceM: d, props } of pois) {
+      const cls = String(props.class || '');
+      const sub = String(props.subclass || '');
+      const name = String(props['name:ko'] || props.name || '').trim();
+      if (!name) continue;
 
-        const props = f.properties || {};
-        const cls = String(props.class || '');
-        const sub = String(props.subclass || '');
-        const name = String(props['name:ko'] || props.name || '').trim();
-        if (!name) continue;
+      const distM = Math.round(d);
+      const walkMin = estimateWalkMin(distM);
 
-        const distM = Math.round(d);
-        const walkMin = Math.max(1, Math.round(distM / 78));
+      const isRail =
+        cls === 'rail' ||
+        cls === 'railway' ||
+        cls === 'subway' ||
+        cls === 'tram' ||
+        sub === 'subway' ||
+        sub === 'station' ||
+        sub === 'light_rail' ||
+        sub === 'halt' ||
+        (props.agg_stop != null && name.endsWith('역'));
 
-        const isRail =
-          cls === 'rail' ||
-          cls === 'railway' ||
-          cls === 'subway' ||
-          cls === 'tram' ||
-          sub === 'subway' ||
-          sub === 'station' ||
-          sub === 'light_rail' ||
-          sub === 'halt' ||
-          (props.agg_stop != null && name.endsWith('역'));
+      const isNonSchool =
+        name.includes('학원') ||
+        name.includes('혁신파크') ||
+        name.includes('교습소') ||
+        name.includes('공부방') ||
+        name.includes('어학원');
+      const isSchool =
+        !isNonSchool &&
+        (cls === 'school' || cls === 'college' || cls === 'kindergarten' || cls === 'university');
 
-        const isNonSchool =
-          name.includes('학원') ||
-          name.includes('혁신파크') ||
-          name.includes('교습소') ||
-          name.includes('공부방') ||
-          name.includes('어학원');
-        const isSchool =
-          !isNonSchool &&
-          (cls === 'school' || cls === 'college' || cls === 'kindergarten' || cls === 'university');
+      const isPark = cls === 'park' || cls === 'garden' || sub === 'park' || sub === 'garden';
+      const isRetail =
+        cls === 'grocery' ||
+        cls === 'shopping' ||
+        cls === 'marketplace' ||
+        sub === 'supermarket' ||
+        sub === 'department_store' ||
+        sub === 'mall' ||
+        sub === 'marketplace';
+      const isHospital = cls === 'hospital' || cls === 'doctors' || sub === 'hospital' || sub === 'clinic';
+      const isCulture =
+        cls === 'library' ||
+        cls === 'museum' ||
+        cls === 'theatre' ||
+        cls === 'cinema' ||
+        cls === 'stadium' ||
+        cls === 'attraction';
 
-        const isPark = cls === 'park' || cls === 'garden' || sub === 'park' || sub === 'garden';
-        const isRetail =
-          cls === 'grocery' ||
-          cls === 'shopping' ||
-          cls === 'marketplace' ||
-          sub === 'supermarket' ||
-          sub === 'department_store' ||
-          sub === 'mall' ||
-          sub === 'marketplace';
-        const isHospital = cls === 'hospital' || cls === 'doctors' || sub === 'hospital' || sub === 'clinic';
-        const isCulture =
-          cls === 'library' ||
-          cls === 'museum' ||
-          cls === 'theatre' ||
-          cls === 'cinema' ||
-          cls === 'stadium' ||
-          cls === 'attraction';
+      let cat: AmenityCategory | null = null;
+      if (isRail) cat = 'rail';
+      else if (isSchool) cat = 'school';
+      else if (isHospital) cat = 'hospital';
+      else if (isPark) cat = 'park';
+      else if (isRetail) cat = 'retail';
+      else if (isCulture) cat = 'culture';
 
-        let cat: AmenityCategory | null = null;
-        if (isRail) cat = 'rail';
-        else if (isSchool) cat = 'school';
-        else if (isHospital) cat = 'hospital';
-        else if (isPark) cat = 'park';
-        else if (isRetail) cat = 'retail';
-        else if (isCulture) cat = 'culture';
+      if (!cat) continue;
+      const key = `${cat}:${name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
 
-        if (!cat) continue;
-        const key = `${cat}:${name}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        if (cat === 'school') {
-          const { level, label } = classifySchool(name, cls, sub);
-          schools.push({
-            name,
-            category: 'school',
-            schoolLevel: level,
-            levelLabel: label,
-            color: schoolLevelColor(level),
-            lng: fLng,
-            lat: fLat,
-            distanceM: distM,
-            walkMin,
-          });
-        } else if (cat === 'rail') {
-          stations.push({ name, category: 'rail', levelLabel: '역', color: AMENITY_META.rail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-        } else if (cat === 'park') {
-          parks.push({ name, category: 'park', levelLabel: '공원', color: AMENITY_META.park.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-        } else if (cat === 'retail') {
-          retail.push({ name, category: 'retail', levelLabel: '상권', color: AMENITY_META.retail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-        } else if (cat === 'hospital') {
-          hospitals.push({ name, category: 'hospital', levelLabel: '의료', color: AMENITY_META.hospital.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-        } else {
-          culture.push({ name, category: 'culture', levelLabel: '문화', color: AMENITY_META.culture.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-        }
+      if (cat === 'school') {
+        const { level, label } = classifySchool(name, cls, sub);
+        schools.push({
+          name,
+          category: 'school',
+          schoolLevel: level,
+          levelLabel: label,
+          color: schoolLevelColor(level),
+          lng: fLng,
+          lat: fLat,
+          distanceM: distM,
+          walkMin,
+        });
+      } else if (cat === 'rail') {
+        stations.push({ name, category: 'rail', levelLabel: '역', color: AMENITY_META.rail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
+      } else if (cat === 'park') {
+        parks.push({ name, category: 'park', levelLabel: '공원', color: AMENITY_META.park.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
+      } else if (cat === 'retail') {
+        retail.push({ name, category: 'retail', levelLabel: '상권', color: AMENITY_META.retail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
+      } else if (cat === 'hospital') {
+        hospitals.push({ name, category: 'hospital', levelLabel: '의료', color: AMENITY_META.hospital.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
+      } else {
+        culture.push({ name, category: 'culture', levelLabel: '문화', color: AMENITY_META.culture.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
       }
-    } catch {
-      // Source not loaded yet
     }
 
-    const byDist = (a: NearbyAmenity, b: NearbyAmenity) => a.distanceM - b.distanceM;
-    schools.sort(byDist);
-    stations.sort(byDist);
-    parks.sort(byDist);
-    retail.sort(byDist);
-    hospitals.sort(byDist);
-    culture.sort(byDist);
-
-    const nearestJobs = findNearestJobHubs(lat, lng, 2);
+    const nearestJobs = location ? findNearestJobHubs(location.lat, location.lng, 2) : [];
     const { scores, badges } = computeLocationScores(schools, stations, parks, retail, hospitals, nearestJobs);
 
-    const result: NearbyAnalysis = {
-      centerLng: lng,
-      centerLat: lat,
+    return {
+      status,
+      location,
       schools: schools.slice(0, 12),
       stations: stations.slice(0, 8),
       parks: parks.slice(0, 8),
@@ -1422,8 +1538,6 @@ export class MapApp {
       hasSchool500m: schools.some((s) => s.distanceM <= 550),
       hasStation500m: stations.some((s) => s.distanceM <= 550),
     };
-    this.lastAnalysis = result;
-    return result;
   }
 
   public setAnalysisFilter(filter: AmenityCategory | 'all'): void {
@@ -1436,19 +1550,29 @@ export class MapApp {
     const lineSrc = this.map.getSource('analysis-lines') as maplibregl.GeoJSONSource | undefined;
     if (!ringSrc || !lineSrc) return;
 
-    if (!analysis) {
+    // 자료를 비워도 화면은 작업 스레드가 타일을 다시 만들 때까지 그대로다. 그래서 바로 숨기고,
+    // 새 원은 타일이 준비된 뒤에 보인다. 같은 자리(시설 종류만 바꿀 때)는 숨기지 않는다.
+    const gen = ++this.overlayGen;
+    const at = analysis?.location ? `${analysis.location.lng},${analysis.location.lat}` : '';
+    if (at !== this.overlayAt || !at) {
+      this.overlayAt = at;
+      showWhenTilesReady(this.map, ['analysis-rings', 'analysis-lines'], OVERLAY_LAYERS, () => at !== '' && this.overlayAt === at);
+    }
+    for (const id of OVERLAY_LAYERS) if (this.map.getLayer(id)) this.map.setFilter(id, ['==', ['get', 'gen'], gen]);
+
+    if (!analysis?.location) {
       ringSrc.setData({ type: 'FeatureCollection', features: [] });
       lineSrc.setData({ type: 'FeatureCollection', features: [] });
       return;
     }
 
-    const { centerLng: lng, centerLat: lat } = analysis;
+    const { lng, lat } = analysis.location;
     ringSrc.setData({
       type: 'FeatureCollection',
       features: [
-        makeCircleFeature(lng, lat, 1000, { color: '#6366f1', fillOpacity: 0.03 }),
-        makeCircleFeature(lng, lat, 500, { color: '#0ea5e9', fillOpacity: 0.05 }),
-        makeCircleFeature(lng, lat, 300, { color: '#10b981', fillOpacity: 0.09 }),
+        makeCircleFeature(lng, lat, 1000, { color: '#6366f1', fillOpacity: 0.03, gen }),
+        makeCircleFeature(lng, lat, 500, { color: '#0ea5e9', fillOpacity: 0.05, gen }),
+        makeCircleFeature(lng, lat, 300, { color: '#10b981', fillOpacity: 0.09, gen }),
       ],
     });
 
@@ -1472,7 +1596,7 @@ export class MapApp {
 
     const lineFeatures: GeoJSON.Feature[] = targets.map((s) => ({
       type: 'Feature',
-      properties: { color: s.color },
+      properties: { color: s.color, gen },
       geometry: {
         type: 'LineString',
         coordinates: [
@@ -1497,12 +1621,14 @@ export class MapApp {
     }
   }
 
+  private clearPin(): void {
+    this.pickedPinMarker?.remove();
+    this.pickedPinMarker = null;
+  }
+
   private clearPickedPin(): void {
-    if (this.pickedPinMarker) {
-      this.pickedPinMarker.remove();
-      this.pickedPinMarker = null;
-    }
-    this.activeAnalysisCenter = null;
+    this.clearPin();
+    this.cancelAnalysis();
     this.renderAnalysisOverlay(null);
   }
 
@@ -1570,98 +1696,19 @@ export class MapApp {
   }
 
   private bindInteractions(): void {
-    const canvas = this.map.getCanvas();
-
+    const schedule = () => {
+      if (this.pointer && !this.hoverFrame) this.hoverFrame = requestAnimationFrame(() => this.updateHover());
+    };
     this.map.on('mousemove', (e) => {
-      const z = this.map.getZoom();
-
-      // Priority 1: hover over any real 수도권 apartment dot or label
-      if (this.toggles.allApts) {
-        const aptLayers = ['sudogwon-unclustered-dot', 'sudogwon-unclustered-label'].filter((id) =>
-          this.map.getLayer(id)
-        );
-        if (aptLayers.length) {
-          const aFeats = this.map.queryRenderedFeatures(e.point, { layers: aptLayers });
-          if (aFeats.length > 0) {
-            const aid = String(aFeats[0].properties?.id || '');
-            const apt = this.aptById.get(aid) || null;
-            if (apt) {
-              canvas.style.cursor = 'pointer';
-              this.cb.onHoverRegion(null, 0, 0);
-              this.cb.onHoverBuilding(null, 0, 0);
-              this.cb.onHoverRealApt(apt, e.originalEvent.clientX, e.originalEvent.clientY);
-              return;
-            }
-          }
-        }
-      }
-      this.cb.onHoverRealApt(null, 0, 0);
-      this.cb.onHoverBuilding(null, 0, 0);
-
-      // Priority 2: hover over cluster bubbles
-      if (this.toggles.allApts && this.map.getLayer('sudogwon-clusters')) {
-        const cFeats = this.map.queryRenderedFeatures(e.point, { layers: ['sudogwon-clusters'] });
-        if (cFeats.length > 0) {
-          canvas.style.cursor = 'pointer';
-          this.cb.onHoverRegion(null, 0, 0);
-          return;
-        }
-      }
-
-      // Close zoom: do NOT react to empty ground, roads, or non-apartment 3D buildings
-      if (z >= COMPLEX_ZOOM_THRESHOLD) {
-        if (this.hoveredName) {
-          this.hoveredName = null;
-          this.native3d.setHovered(null);
-          this.refreshGeoJson();
-        }
-        canvas.style.cursor = '';
-        this.cb.onHoverRegion(null, 0, 0);
-        return;
-      }
-
-      // Macro zoom: hover over region labels, optional towers, or district polygons
-      const towerHit = this.native3d.pickTower(e.point);
-      let hitName: string | null = towerHit;
-      if (!hitName && this.map.getLayer('region-labels-layer')) {
-        const lFeats = this.map.queryRenderedFeatures(e.point, { layers: ['region-labels-layer'] });
-        if (lFeats.length > 0 && lFeats[0].properties?.region) {
-          hitName = String(lFeats[0].properties.region);
-        }
-      }
-      if (!hitName && this.toggles.boundaries && this.map.getLayer('sigungu-fill')) {
-        const feats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
-        for (const f of feats) {
-          if ((f.properties?.hasData || f.properties?.hasApts) && f.properties?.visible) {
-            hitName = String(f.properties.region);
-            break;
-          }
-        }
-      }
-
-      if (hitName !== this.hoveredName) {
-        this.hoveredName = hitName;
-        this.native3d.setHovered(hitName);
-        this.refreshGeoJson();
-      }
-      canvas.style.cursor = hitName ? 'pointer' : '';
-
-      if (hitName) {
-        this.cb.onHoverRegion(this.regionByName.get(hitName) || null, e.originalEvent.clientX, e.originalEvent.clientY);
-      } else {
-        this.cb.onHoverRegion(null, 0, 0);
-      }
+      this.pointer = { point: e.point, x: e.originalEvent.clientX, y: e.originalEvent.clientY };
+      schedule();
     });
-
+    // 끌거나 확대하는 동안 건너뛴 판정을 멈춘 자리에서 다시 한다.
+    this.map.on('dragend', schedule);
+    this.map.on('zoomend', schedule);
     this.map.on('mouseout', () => {
-      if (this.hoveredName) {
-        this.hoveredName = null;
-        this.native3d.setHovered(null);
-        this.refreshGeoJson();
-      }
-      this.cb.onHoverRegion(null, 0, 0);
-      this.cb.onHoverBuilding(null, 0, 0);
-      this.cb.onHoverRealApt(null, 0, 0);
+      this.pointer = null;
+      this.setHover(null);
     });
 
     this.map.on('click', (e) => {
@@ -1713,7 +1760,8 @@ export class MapApp {
       // Close zoom: ignore empty space / roads / non-apartment 3D buildings.
       // If a detail drawer is open, close it quietly.
       if (z >= COMPLEX_ZOOM_THRESHOLD) {
-        if (document.body.classList.contains('drawer-open')) {
+        // 고른 호재는 직접 해제하거나 다른 대상을 고를 때까지 유지한다.
+        if (document.body.classList.contains('drawer-open') && !this.development) {
           this.selectRegion(null, false);
         }
         return;
@@ -1733,8 +1781,9 @@ export class MapApp {
         }
       }
 
-      const towerHit = this.native3d.pickTower(e.point);
-      let hitName: string | null = towerHit;
+      const towerLayers = this.toggles.towers ? TOWER_LAYERS.filter((id) => this.map.getLayer(id)) : [];
+      const tower = towerLayers.length ? pickHover(this.map.queryRenderedFeatures(e.point, { layers: towerLayers })) : null;
+      let hitName: string | null = tower?.key ?? null;
       if (!hitName && this.toggles.boundaries && this.map.getLayer('sigungu-fill')) {
         const feats = this.map.queryRenderedFeatures(e.point, { layers: ['sigungu-fill'] });
         for (const f of feats) {
@@ -1762,6 +1811,53 @@ export class MapApp {
         window.dispatchEvent(new CustomEvent('kre:orbit-stopped'));
       }
     });
+  }
+
+  /** 프레임마다 한 번, 지도 조회도 한 번만 한다. */
+  private updateHover(): void {
+    this.hoverFrame = 0;
+    if (!this.pointer) return;
+    if (this.map.isZooming() || this.map.dragPan.isActive() || this.map.dragRotate.isActive()) {
+      this.setHover(null);
+      return;
+    }
+    const layers = hoverLayers({
+      close: this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD,
+      apts: this.toggles.allApts,
+      towers: this.toggles.towers,
+      boundaries: this.toggles.boundaries,
+    }).filter((id) => this.map.getLayer(id));
+    this.setHover(layers.length ? pickHover(this.map.queryRenderedFeatures(this.pointer.point, { layers })) : null);
+  }
+
+  private setHover(next: HoverTarget): void {
+    const before = this.hover;
+    this.hover = next;
+    if (!sameTarget(before, next)) {
+      const from = before?.kind === 'region' ? before.key : null;
+      const to = next?.kind === 'region' ? next.key : null;
+      this.setRegionState(from, { hover: false });
+      this.setRegionState(to, { hover: true });
+      this.native3d.setHovered(to);
+      this.map.getCanvas().style.cursor = next ? 'pointer' : '';
+    }
+    const { x, y } = this.pointer ?? { x: 0, y: 0 };
+    if (next?.kind === 'apt') this.cb.onHoverRealApt(this.aptById.get(next.key) ?? null, x, y);
+    else if (next?.kind === 'region') this.cb.onHoverRegion(this.regionByName.get(next.key) ?? null, x, y);
+    else if (before) this.cb.onHoverRegion(null, 0, 0);
+  }
+
+  private setRegionState(regionName: string | null, state: { hover?: boolean; selected?: boolean }): void {
+    if (!regionName) return;
+    const id = this.regionFeatureId.get(regionName);
+    if (id && this.map.getSource('korea-sigungu')) this.map.setFeatureState({ source: 'korea-sigungu', id }, state);
+    if (this.map.getSource('region-labels')) this.map.setFeatureState({ source: 'region-labels', id: regionName }, state);
+  }
+
+  private setSelectedName(regionName: string | null): void {
+    if (this.selectedName !== regionName) this.setRegionState(this.selectedName, { selected: false });
+    this.selectedName = regionName;
+    this.setRegionState(regionName, { selected: true });
   }
 
   public refreshGeoJson(): void {
@@ -1812,7 +1908,7 @@ export class MapApp {
         'interpolate',
         ['linear'],
         ['zoom'],
-        10.5, ['get', 'fillOpacity'],
+        10.5, REGION_FILL_OPACITY,
         13.2, mode === 'heatmap' ? 0.2 : 0.03,
       ]);
     }
@@ -1943,9 +2039,8 @@ export class MapApp {
     if (presetId === 'metro' || presetId === 'korea') {
       this.highlightRegion = null;
       this.highlightDong = null;
-      this.selectedName = null;
+      this.setSelectedName(null);
       this.native3d.setSelected(null);
-      this.refreshGeoJson();
       this.syncSelectedAptStyle();
     }
     this.map.flyTo({
@@ -2018,6 +2113,13 @@ export class MapApp {
     const reg = this.highlightRegion;
     const dong = this.highlightDong;
 
+    // 선택한 단지는 확정 위치의 핀으로만 보여 주고, 추정 좌표의 점은 감춘다.
+    for (const id of ['sudogwon-unclustered-dot', 'sudogwon-unclustered-label']) {
+      if (this.map.getLayer(id)) {
+        this.map.setFilter(id, ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'id'], sel]]);
+      }
+    }
+
     const matchCond: maplibregl.ExpressionSpecification | null = reg
       ? dong
         ? ['all', ['==', ['get', 'region'], reg], ['==', ['get', 'dong'], dong]]
@@ -2078,21 +2180,15 @@ export class MapApp {
     const c = this.complexes.find((x) => x.id === complexId);
     if (!c) return;
 
-    this.selectedName = c.region;
+    this.setSelectedName(c.region);
     this.highlightRegion = c.region;
     this.highlightDong = null;
     this.syncSelectedAptStyle();
     this.native3d.setSelected(c.region);
-    this.refreshGeoJson();
-    if (this.pickedPinMarker) {
-      this.pickedPinMarker.remove();
-      this.pickedPinMarker = null;
-    }
 
-    this.activeAnalysisCenter = [c.lng, c.lat];
-    const analysis = this.analyzeNearby(c.lng, c.lat);
-    this.renderAnalysisOverlay(analysis);
-    this.cb.onSelectComplex(c, analysis);
+    const { region, dong, name } = c;
+    this.cb.onSelectComplex(c, this.beginAnalysis({ region, dong, name, flagshipId: c.id, fly, zoom: c.cameraZoom }));
+    void this.runAnalysis();
 
     if (fly) {
       const isWide = window.innerWidth >= 1024;
@@ -2126,66 +2222,111 @@ export class MapApp {
       return;
     }
 
-    this.selectedName = apt.region;
+    this.setSelectedName(apt.region);
     this.highlightRegion = apt.region;
     this.syncSelectedAptStyle();
     this.native3d.setSelected(apt.region);
-    this.refreshGeoJson();
 
-    this.activeAnalysisCenter = [apt.lng, apt.lat];
-    this.placePickedPin(apt.lng, apt.lat);
-    const analysis = this.analyzeNearby(apt.lng, apt.lat);
-    this.renderAnalysisOverlay(analysis);
-    this.cb.onSelectRealApt(apt, analysis);
+    const { region, dong, name } = apt;
+    const zoom = Math.max(this.map.getZoom(), 15.1);
+    this.cb.onSelectRealApt(apt, this.beginAnalysis({ region, dong, name, fly, zoom }));
+    void this.runAnalysis();
 
-    if (fly) {
-      const isWide = window.innerWidth >= 1024;
-      this.map.flyTo({
-        center: [apt.lng, apt.lat],
-        zoom: Math.max(this.map.getZoom(), 14.5),
-        pitch: 60,
-        bearing: this.map.getBearing(),
-        padding: {
-          top: 72,
-          bottom: 40,
-          left: isWide ? 240 : 0,
-          right: isWide ? 360 : 0,
-        },
-        duration: 1050,
-        essential: true,
-      });
-    }
+    // 위치가 확정될 때까지는 핀 없이 동네(또는 시군구)만 보여 준다.
+    if (fly && apt.coordUsable) this.flyToPoints([[apt.lng, apt.lat]], 13.8);
+    else if (fly) this.fitRegion(apt.region);
   }
 
-  public recenterAnalysis(lng: number, lat: number, fly = true): NearbyAnalysis {
-    this.activeAnalysisCenter = [lng, lat];
-    this.placePickedPin(lng, lat);
-    const analysis = this.analyzeNearby(lng, lat);
-    this.renderAnalysisOverlay(analysis);
-    if (fly) {
-      const isWide = window.innerWidth >= 1024;
-      this.map.easeTo({
-        center: [lng, lat],
-        zoom: Math.max(this.map.getZoom(), 15.1),
-        pitch: 60,
-        padding: {
-          top: 72,
-          bottom: 40,
-          left: isWide ? 240 : 0,
-          right: isWide ? 360 : 0,
-        },
-        duration: 750,
-      });
+  private fitRegion(regionName: string): void {
+    const bounds = this.regionBoundsMap.get(regionName);
+    if (bounds) this.map.fitBounds(bounds, { padding: 60, maxZoom: 12.8, pitch: 42, duration: 950, essential: true });
+  }
+
+  /** 고른 사업의 영향 지역(노선이면 개략 노선과 역까지)을 강조한다. 다른 선택은 비운다. */
+  public selectDevelopment(place: DevelopmentPlace, wholeLine: boolean): void {
+    this.selectRegion(null, false);
+    this.development = place;
+    this.drawDevelopment();
+    const box = new maplibregl.LngLatBounds();
+    for (const f of place.focus) {
+      const b = computeGeomBounds(f.geometry);
+      if (b) box.extend(b);
     }
-    return analysis;
+    if (wholeLine) place.corridor?.stops.forEach((s) => box.extend([s.lng, s.lat]));
+    if (box.isEmpty()) return;
+    const isWide = window.innerWidth >= 1024;
+    this.map.fitBounds(box, {
+      padding: isWide
+        ? { top: 84, bottom: 48, left: 310, right: 390 }
+        : { top: 70, bottom: Math.round(window.innerHeight * 0.66), left: 28, right: 28 },
+      maxZoom: 12.8,
+      pitch: 30,
+      duration: 1050,
+      essential: true,
+    });
+  }
+
+  private clearDevelopment(): void {
+    if (!this.development) return;
+    this.development = null;
+    this.drawDevelopment();
+  }
+
+  private drawDevelopment(): void {
+    const { focus = [], others = [], corridor = null, stops = [] } = this.development ?? {};
+    const area = (part: string) => (f: GeoJSON.Feature): GeoJSON.Feature => ({ type: 'Feature', properties: { part }, geometry: f.geometry });
+    const point = (part: string) => (s: { name: string; lng: number; lat: number }): GeoJSON.Feature => ({
+      type: 'Feature',
+      properties: { part, name: s.name },
+      geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
+    });
+    const line = corridor?.stops ?? [];
+    const data: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        ...focus.map(area('area')),
+        ...others.map(area('other')),
+        ...(line.length
+          ? [{ type: 'Feature' as const, properties: { part: 'line' }, geometry: { type: 'LineString' as const, coordinates: line.map((s) => [s.lng, s.lat]) } }]
+          : []),
+        ...line.filter((s) => !stops.includes(s)).map(point('minor')),
+        ...stops.map(point('stop')),
+      ],
+    };
+    // 비울 때는 타일이 다시 만들어지길 기다리지 않고 바로 숨긴다.
+    showWhenTilesReady(this.map, ['development-focus'], DEVELOPMENT_LAYERS, () => this.development !== null);
+    const src = this.map.getSource('development-focus') as maplibregl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(data);
+      return;
+    }
+    if (!this.development || !this.map.getSource('korea-sigungu')) return;
+    this.map.addSource('development-focus', { type: 'geojson', data });
+    const isDark = this.mood === 'night';
+    const color = isDark ? '#fbbf24' : '#b45309';
+    const part = (name: string): maplibregl.FilterSpecification => ['==', ['get', 'part'], name];
+    this.map.addLayer({ id: 'development-area', type: 'fill', source: 'development-focus', filter: part('area'), paint: { 'fill-color': color, 'fill-opacity': 0.12 } });
+    this.map.addLayer({ id: 'development-other', type: 'line', source: 'development-focus', filter: part('other'), paint: { 'line-color': color, 'line-width': 1.4, 'line-opacity': 0.7, 'line-dasharray': [2, 3] } });
+    this.map.addLayer({ id: 'development-outline', type: 'line', source: 'development-focus', filter: part('area'), paint: { 'line-color': color, 'line-width': 2.4, 'line-dasharray': [3, 2] } });
+    this.map.addLayer({ id: 'development-line', type: 'line', source: 'development-focus', filter: part('line'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': 4, 'line-dasharray': [2, 1.2] } });
+    this.map.addLayer({ id: 'development-minor', type: 'circle', source: 'development-focus', filter: part('minor'), paint: { 'circle-radius': 4, 'circle-color': '#ffffff', 'circle-stroke-color': color, 'circle-stroke-width': 2 } });
+    this.map.addLayer({ id: 'development-stop', type: 'circle', source: 'development-focus', filter: part('stop'), paint: { 'circle-radius': 8, 'circle-color': color, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } });
+    this.map.addLayer({
+      id: 'development-stop-name',
+      type: 'symbol',
+      source: 'development-focus',
+      filter: part('stop'),
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 13, 'text-offset': [0, 1.4], 'text-anchor': 'top', 'text-allow-overlap': true },
+      paint: { 'text-color': isDark ? '#fde68a' : '#78350f', 'text-halo-color': isDark ? 'rgba(9,13,22,0.95)' : '#ffffff', 'text-halo-width': 2 },
+    });
   }
 
   public selectRegion(regionName: string | null, fly = true): void {
-    this.selectedName = regionName;
+    this.clearDevelopment();
+    this.setSelectedName(regionName);
     this.selectedRealAptId = null;
     this.highlightRegion = regionName;
     this.highlightDong = null;
-    this.activeAnalysisCenter = null;
     this.renderAnalysisOverlay(null);
     this.clearPickedPin();
     this.selectedComplexId = null;
@@ -2193,7 +2334,6 @@ export class MapApp {
     this.native3d.setSelected(regionName);
     this.syncSelectedAptStyle();
     this.syncMarkerVisibility();
-    this.refreshGeoJson();
 
     if (!regionName) {
       this.cb.onSelectRegion(null);

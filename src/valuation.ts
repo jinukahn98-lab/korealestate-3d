@@ -1,5 +1,5 @@
 import { calculateFairValue, type FairValueOptions, type FairValueOutput } from './fairValueEngine';
-import type { NearbyAnalysis } from './geoAnalysis';
+import { straightWalkLabel, type NearbyAnalysis } from './geoAnalysis';
 import type { DistrictReport, EnrichedRegion, FlagshipComplex, RealAptComplex } from './types';
 
 export interface ComplexFactorScore {
@@ -64,7 +64,7 @@ export function evaluateComplex(
   // (1) 교통·역세권 (18)
   const fTransit = clamp(Math.round((loc.transit / 100) * 18 * 10) / 10, 0, 18);
   const st0 = analysis.stations[0];
-  const transitDetail = st0 ? `${st0.name} ${st0.distanceM}m (${st0.walkMin}분)` : '반경 1.2km 역 없음';
+  const transitDetail = st0 ? `${st0.name} ${straightWalkLabel(st0)}` : '직선 1.2km 안에 역 없음';
 
   // (2) 학군·교육 (15)
   const regSchoolRaw = Number(region?.factors?.['학군']?.score);

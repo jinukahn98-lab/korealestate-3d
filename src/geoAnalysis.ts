@@ -1,3 +1,4 @@
+import type { ConfirmedLocation } from './locationResolver';
 import { JOB_HUBS, type JobHub } from './locationData';
 
 export type SchoolLevel = 'elementary' | 'middle' | 'high' | 'kindergarten' | 'university' | 'other';
@@ -30,9 +31,17 @@ export interface LocationScores {
   job: number;
 }
 
+/**
+ * pending: 위치·시설 확인 중 / ready: 모두 확정 / poi-failed: 위치는 확정, 시설 실패
+ * unresolved: 위치를 확정할 수 없음 / location-error: 위치 검색 통신 실패
+ * ready 일 때만 점수·적정가를 보여 줄 수 있다.
+ */
+export type AnalysisStatus = 'pending' | 'ready' | 'poi-failed' | 'unresolved' | 'location-error';
+
 export interface NearbyAnalysis {
-  centerLng: number;
-  centerLat: number;
+  status: AnalysisStatus;
+  /** 확정된 위치. 없으면 핀·반경·로드뷰도 표시하지 않는다. */
+  location: ConfirmedLocation | null;
   schools: NearbyAmenity[];
   stations: NearbyAmenity[];
   parks: NearbyAmenity[];
@@ -75,6 +84,15 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
       Math.sin(dLng / 2) *
       Math.sin(dLng / 2);
   return 2 * EARTH_R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** 직선거리를 분속 78m 로 나눈 어림값. 실제 보행 경로가 아니다. */
+export function estimateWalkMin(straightM: number): number {
+  return Math.max(1, Math.round(straightM / 78));
+}
+
+export function straightWalkLabel(a: Pick<NearbyAmenity, 'distanceM' | 'walkMin'>): string {
+  return `직선 ${a.distanceM.toLocaleString('ko-KR')}m · 도보 약 ${a.walkMin}분(추정)`;
 }
 
 export function classifySchool(name: string, cls: string, subclass: string): { level: SchoolLevel; label: string } {
@@ -273,56 +291,6 @@ export async function reverseGeocodeBuilding(
     return out;
   } catch {
     reverseCache.set(key, null);
-    return null;
-  }
-}
-
-const forwardCache = new Map<string, { lng: number; lat: number } | null>();
-
-export async function forwardGeocodeComplex(
-  region: string,
-  dong: string,
-  name: string,
-  nearLat: number,
-  nearLng: number
-): Promise<{ lng: number; lat: number } | null> {
-  const key = `${region}|${dong}|${name}`;
-  if (forwardCache.has(key)) return forwardCache.get(key)!;
-
-  try {
-    const q = encodeURIComponent(`${region} ${dong} ${name}`.trim());
-    const dLng = 0.08;
-    const dLat = 0.06;
-    const viewbox = `${(nearLng - dLng).toFixed(4)},${(nearLat + dLat).toFixed(4)},${(nearLng + dLng).toFixed(4)},${(nearLat - dLat).toFixed(4)}`;
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=3&accept-language=ko&viewbox=${viewbox}&bounded=1&q=${q}`;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3200);
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
-    window.clearTimeout(timer);
-    if (!res.ok) {
-      forwardCache.set(key, null);
-      return null;
-    }
-    const items = await res.json();
-    if (!Array.isArray(items) || !items.length) {
-      forwardCache.set(key, null);
-      return null;
-    }
-    const best = items[0];
-    const lat = Number(best.lat);
-    const lng = Number(best.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || distanceMeters(nearLat, nearLng, lat, lng) > 7000) {
-      forwardCache.set(key, null);
-      return null;
-    }
-    const out = { lng, lat };
-    forwardCache.set(key, out);
-    return out;
-  } catch {
-    forwardCache.set(key, null);
     return null;
   }
 }

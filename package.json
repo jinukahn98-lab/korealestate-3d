@@ -7,14 +7,20 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:ui": "node tests/ui/run.mjs"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^2.0.5",
     "chart.js": "^4.4.7",
-    "maplibre-gl": "^5.1.0"
+    "maplibre-gl": "^5.1.0",
+    "pbf": "^4.0.2"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.2",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "vitest": "^4.1.12"
   }
 }

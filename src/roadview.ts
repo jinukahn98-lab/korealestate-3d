@@ -16,7 +16,22 @@ interface KakaoRoadviewClientInstance {
   ): void;
 }
 
+export interface KakaoPlace {
+  place_name: string;
+  category_name: string;
+  address_name: string;
+  x: string;
+  y: string;
+}
+
+interface KakaoServices {
+  Places: new () => {
+    keywordSearch(query: string, cb: (data: KakaoPlace[], status: string) => void): void;
+  };
+}
+
 interface KakaoMapsNamespace {
+  services?: KakaoServices;
   load(cb: () => void): void;
   LatLng: new (lat: number, lng: number) => KakaoLatLng;
   Roadview: new (container: HTMLElement) => KakaoRoadviewInstance;
@@ -56,11 +71,15 @@ export function buildKakaoMapUrl(name: string, lat: number, lng: number): string
   return `https://map.kakao.com/link/map/${safeName},${lat.toFixed(6)},${lng.toFixed(6)}`;
 }
 
+export function buildKakaoSearchUrl(query: string): string {
+  return `https://map.kakao.com/link/search/${encodeURIComponent(query.trim())}`;
+}
+
 export function buildNaverMapUrl(query: string): string {
   return `https://map.naver.com/p/search/${encodeURIComponent(query.trim())}`;
 }
 
-function loadKakaoMapsSdk(appKey: string): Promise<KakaoMapsNamespace> {
+export function loadKakaoMapsSdk(appKey: string): Promise<KakaoMapsNamespace> {
   if (window.kakao?.maps?.Roadview) {
     return Promise.resolve(window.kakao.maps);
   }
@@ -92,7 +111,7 @@ function loadKakaoMapsSdk(appKey: string): Promise<KakaoMapsNamespace> {
     }
 
     const script = document.createElement('script');
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false`;
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`;
     script.async = true;
     script.dataset.kakaoSdk = 'true';
     script.addEventListener('load', onReady, { once: true });
@@ -117,6 +136,8 @@ export async function mountKakaoRoadview(
   if (!key) return 'no-key';
 
   container.dataset.rvKey = mountToken;
+  // 다른 단지로 바뀌었거나 상세 창이 다시 그려졌으면 늦게 온 결과를 버린다.
+  const isStale = () => container.dataset.rvKey !== mountToken || !container.isConnected;
   if (statusEl) {
     statusEl.textContent = '주변 360° 로드뷰 불러오는 중…';
     statusEl.classList.remove('hidden');
@@ -124,7 +145,7 @@ export async function mountKakaoRoadview(
 
   try {
     const maps = await loadKakaoMapsSdk(key);
-    if (container.dataset.rvKey !== mountToken) return 'error';
+    if (isStale()) return 'error';
 
     const position = new maps.LatLng(lat, lng);
     const client = new maps.RoadviewClient();
@@ -136,7 +157,7 @@ export async function mountKakaoRoadview(
 
     let panoId = await tryFind(100);
     if (panoId === null) panoId = await tryFind(250);
-    if (container.dataset.rvKey !== mountToken) return 'error';
+    if (isStale()) return 'error';
 
     if (panoId === null) {
       if (statusEl) {
@@ -153,7 +174,7 @@ export async function mountKakaoRoadview(
     window.setTimeout(() => rv.relayout?.(), 180);
     return 'ok';
   } catch {
-    if (container.dataset.rvKey === mountToken && statusEl) {
+    if (!isStale() && statusEl) {
       statusEl.textContent = '로드뷰 SDK를 불러오지 못했습니다. 도메인 등록 또는 키를 확인해 주세요.';
       statusEl.classList.remove('hidden');
     }

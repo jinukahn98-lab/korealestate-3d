@@ -1,8 +1,11 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { FLAGSHIP_COMPLEXES } from './complexes';
-import { loadDataset } from './data';
+import { loadApts, loadCore, loadLive, loadReports } from './data';
+import { kakaoProvider, osmProvider } from './locationProviders';
+import { LocationResolver } from './locationResolver';
 import { MapApp } from './mapApp';
+import { getKakaoJsKey } from './roadview';
 import { MapUI } from './ui';
 
 async function bootstrap(): Promise<void> {
@@ -10,15 +13,29 @@ async function bootstrap(): Promise<void> {
   const mapContainer = document.getElementById('map')!;
 
   try {
-    const dataset = await loadDataset();
+    // 1) 묶음 스냅샷만으로 지도와 화면을 먼저 띄운다.
+    const { core, geojson, districts, snapshot } = await loadCore();
     let ui: MapUI | null = null;
+
+    // 같은 동의 단지 이름은 부분 일치를 막는 데 필요하므로, 단지 자료가 올 때까지 기다린다.
+    let setNames!: (names: Map<string, string[]> | null) => void;
+    const namesReady = new Promise<Map<string, string[]> | null>((r) => (setNames = r));
+    const kakaoKey = getKakaoJsKey();
+    const resolver = new LocationResolver(
+      [...(kakaoKey ? [kakaoProvider(kakaoKey)] : []), osmProvider()],
+      districts,
+      async (t) => {
+        const names = await namesReady;
+        return names && (names.get(`${t.region}|${t.dong}`) ?? []);
+      }
+    );
 
     const mapApp = new MapApp(
       mapContainer,
-      dataset.regions,
+      core.regions,
       FLAGSHIP_COMPLEXES,
-      dataset.sudogwonApts,
-      dataset.geojson,
+      geojson,
+      resolver,
       {
         onHoverRegion: (region, x, y) => ui?.showHoverTooltip(region, x, y),
         onHoverBuilding: (info, x, y) => ui?.showBuildingTooltip(info, x, y),
@@ -33,23 +50,37 @@ async function bootstrap(): Promise<void> {
       }
     );
 
-    ui = new MapUI(mapApp, {
-      regions: dataset.regions,
-      complexes: FLAGSHIP_COMPLEXES,
-      sudogwonApts: dataset.sudogwonApts,
-      development: dataset.development,
-      cheongyak: dataset.cheongyak,
-      weights: dataset.weights,
-      districtReports: dataset.districtReports,
-      sourceMode: dataset.sourceMode,
-      fetchedAt: dataset.fetchedAt,
-    });
+    const view = (ui = new MapUI(mapApp, core, FLAGSHIP_COMPLEXES, geojson));
 
-    mapApp.map.once('load', () => {
-      overlay.classList.add('done');
-    });
-
+    // 바탕 지도 양식이 준비되면 바로 보여 준다. 모든 타일을 기다리지 않는다.
+    mapApp.map.once('style.load', () => requestAnimationFrame(() => overlay.classList.add('done')));
     window.setTimeout(() => overlay.classList.add('done'), 4500);
+
+    // 2) 나머지는 뒤에서 받아 도착하는 대로 채운다.
+    const fillApts = async () => {
+      view.setAptsStatus('loading');
+      try {
+        const { apts, tradeDate } = await loadApts(geojson, districts);
+        const names = new Map<string, string[]>();
+        for (const a of apts) {
+          const key = `${a.region}|${a.dong}`;
+          const list = names.get(key);
+          if (list) list.push(a.name);
+          else names.set(key, [a.name]);
+        }
+        setNames(names);
+        mapApp.setApts(apts);
+        view.setApts(apts, tradeDate);
+      } catch (err) {
+        console.warn('단지 자료를 불러오지 못했습니다.', err);
+        setNames(null);
+        view.setAptsStatus('failed', () => void fillApts());
+      }
+    };
+    void fillApts().then(() =>
+      loadReports().then((r) => view.setReports(r)).catch((err) => console.warn('동별 리포트를 불러오지 못했습니다.', err))
+    );
+    void loadLive(geojson, snapshot).then((live) => live && view.setCore(live));
   } catch (err) {
     console.error('Failed to bootstrap K-RE 3D:', err);
     overlay.innerHTML = `
