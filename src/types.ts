@@ -146,7 +146,8 @@ export interface EnrichedRegion {
   score: number | null;
   quality: RegionQuality;
   scoreDelta: number;
-  rank: number;
+  /** 모든 지역 점수를 믿을 수 있을 때만 있다 */
+  rank: number | null;
   gradeRaw: string;
   gradeKey: GradeKey;
   gradeLabel: string;

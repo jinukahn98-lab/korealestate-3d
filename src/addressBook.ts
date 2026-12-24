@@ -1,3 +1,4 @@
+import { fetchDataset } from './dataset';
 import type { LocationTarget } from './locationResolver';
 
 /** 공식 자료에서 단지명·법정동·지번이 하나로 정해진 주소 (scripts/build-addresses.mjs 가 만든다) */
@@ -63,13 +64,8 @@ let book: Promise<AddressBook> | null = null;
 
 /** 단지를 처음 고를 때 한 번만 받는다. 실패는 기억하지 않는다. */
 export function loadAddressBook(): Promise<AddressBook> {
-  book ??= fetch('./data/apt-addresses.json', { signal: AbortSignal.timeout(15000) })
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`공식 주소 자료 ${res.status}`);
-      const data = (await res.json()) as AddressBookData;
-      if (!data?.regions || !data.sources?.length) throw new Error('공식 주소 자료 형식이 다릅니다.');
-      return new AddressBook(data);
-    })
+  book ??= fetchDataset<AddressBookData>('apt-addresses.json', (d) => (d?.regions && d.sources?.length ? null : '주소 자료 형식이 다름'))
+    .then((data) => new AddressBook(data))
     .catch((err) => {
       book = null;
       throw err;

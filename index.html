@@ -6,13 +6,40 @@
   <title>K-RE 3D · 실제 아파트 단지 3D 투자 지도</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1120'/%3E%3Crect x='6' y='15' width='5' height='11' rx='2' fill='%2338bdf8'/%3E%3Crect x='13.5' y='6' width='5' height='20' rx='2' fill='%23ff4d6d'/%3E%3Crect x='21' y='11' width='5' height='15' rx='2' fill='%2310e8a5'/%3E%3C/svg%3E" />
   <meta name="description" content="OpenStreetMap 외곽 기반 3D 건물 + 순수 MapLibre WebGL + Cloudflare Worker 연동 한국 부동산 3D 투자 지도" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <!-- 글꼴 서버가 느려도 첫 화면을 막지 않는다 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'" />
+  <script>
+    /* 프로그램 파일 자체가 끊기면 본 프로그램이 안내할 수 없으므로 여기서 두 번까지 새로고침하고, 그래도 안 되면 알린다. */
+    (function () {
+      var KEY = 'kre:reload', n = 0, handled = false;
+      try { n = Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { n = 9; }
+      function show() {
+        var o = document.getElementById('loading-overlay');
+        if (!o || window.__kreBooted) return;
+        o.innerHTML = '<div class="loading-card" role="alert"><div class="loading-title">지도를 열지 못했습니다</div><div class="loading-sub">프로그램 파일을 다 받지 못했습니다.</div><button type="button" class="loading-retry">다시 시도</button></div>';
+        o.querySelector('button').onclick = function () { try { sessionStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+      }
+      function fail() {
+        if (handled || window.__kreBooted) return;
+        handled = true;
+        if (n >= 2) { document.getElementById('loading-overlay') ? show() : addEventListener('DOMContentLoaded', show); return; }
+        try { sessionStorage.setItem(KEY, String(n + 1)); } catch (e) { show(); return; }
+        setTimeout(function () { location.reload(); }, 600 * (n + 1));
+      }
+      addEventListener('error', function (e) {
+        var t = e.target, url = t && (t.src || t.href);
+        if (url && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet|modulepreload/.test(t.rel))) && url.indexOf(location.origin) === 0) fail();
+      }, true);
+      setTimeout(function () { window.__kreBooted ? 0 : show(); }, 45000);
+    })();
+  </script>
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <link rel="preload" href="./data/korea-sigungu.geojson" as="fetch" crossorigin />
     <link rel="preload" href="./data/snapshot.json" as="fetch" crossorigin />
   </head>
 <body>
   <div id="map" aria-label="한국 부동산 3D 아파트 단지 지도"></div>
+  <div id="map-alert" class="map-alert glass hidden" role="alert"></div>
 
   <div class="map-vignette" aria-hidden="true"></div>
 
@@ -44,7 +71,7 @@
           <span class="dot">·</span>
           <span>지역 <strong>—</strong></span>
           <span class="dot">·</span>
-          <span>최고 <strong>—</strong></span>
+          <span>개발 사업 <strong>—</strong></span>
         </div>
       </div>
     </div>
@@ -118,6 +145,7 @@
         <button class="chip" data-metric="score">과거 점수</button>
       </div>
       <div class="data-note" id="score-note"></div>
+      <button type="button" id="btn-score-history" class="mini-btn hidden" aria-pressed="false">과거 점수 기록 보기</button>
       <div class="grade-chips" id="grade-chips">
         <button class="chip active" data-grade="all">전체</button>
         <button class="chip" data-grade="strong_buy"><span class="cdot" style="--c:#ff4d6d"></span>강력</button>
@@ -163,6 +191,15 @@
       </div>
 
       <div id="pane-cyk" class="pane hidden">
+        <div class="apt-filter-row" id="cyk-views" role="group" aria-label="청약 자료 종류">
+          <button class="chip active" data-cyk="notices" aria-pressed="true">공식 공고</button>
+          <button class="chip" data-cyk="remainders" aria-pressed="false">잔여세대 결과</button>
+          <button class="chip" data-cyk="collected" aria-pressed="false">수집 공고</button>
+        </div>
+        <div class="search-box">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input id="cyk-search" type="search" placeholder="단지명·지역·주택관리번호" aria-label="청약 검색" autocomplete="off" />
+        </div>
         <div id="cyk-list" class="card-list"></div>
       </div>
 
@@ -215,9 +252,10 @@
   <aside id="detail-drawer" class="detail-drawer glass" aria-label="단지 및 지역 상세 분석" aria-hidden="true">
     <div class="drawer-head">
       <div>
-        <div class="drawer-eyebrow" id="d-eyebrow">RANK #1 · v3.0</div>
-        <h2 class="drawer-title" id="d-title" tabindex="-1">아크로리버파크</h2>
+        <div class="drawer-eyebrow" id="d-eyebrow"></div>
+        <h2 class="drawer-title" id="d-title" tabindex="-1"></h2>
       </div>
+      <button id="btn-drawer-peek" class="drawer-peek" type="button" aria-expanded="true" aria-controls="drawer-content">지도 보기</button>
       <button id="btn-drawer-close" class="icon-btn" aria-label="상세 패널 닫기">✕</button>
     </div>
     <div id="drawer-content" class="drawer-content"></div>

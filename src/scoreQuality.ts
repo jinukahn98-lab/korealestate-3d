@@ -41,6 +41,8 @@ export function assessRegion(
   // 월 자료는 그 달의 마지막 날까지로 본다.
   const [y, m] = month.split('-').map(Number);
   const monthEnd = y && m ? new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) : '';
+  const monthlyStale = isStale(monthEnd, today);
+  if (monthlyStale) reasons.push(month ? `월간 시세가 ${month}까지` : '월간 시세 없음');
   return {
     reliable: reasons.length === 0,
     reasons,
@@ -49,6 +51,6 @@ export function assessRegion(
     devUnique,
     devInflated,
     month,
-    monthlyStale: isStale(monthEnd, today),
+    monthlyStale,
   };
 }

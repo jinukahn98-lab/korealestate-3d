@@ -2,6 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { FLAGSHIP_COMPLEXES } from './complexes';
 import { loadApts, loadCore, loadLive, loadReports } from './data';
+import { failureText } from './dataset';
 import { loadAddressBook } from './addressBook';
 import { kakaoGeocoder, kakaoProvider, osmGeocoder, osmProvider } from './locationProviders';
 import { LocationResolver } from './locationResolver';
@@ -10,13 +11,34 @@ import { MapApp } from './mapApp';
 import { getKakaoJsKey } from './roadview';
 import { MapUI } from './ui';
 
+/** 끝내 실패하면 빈 화면 대신 이유와 다시 시도 단추를 남긴다. */
+function showFatal(overlay: HTMLElement, err: unknown, retry: () => void): void {
+  overlay.classList.remove('done');
+  overlay.innerHTML = `
+    <div class="loading-card" role="alert">
+      <div class="loading-title">지도를 열지 못했습니다</div>
+      <div class="loading-sub">${failureText(err)}</div>
+      <button type="button" class="loading-retry" id="btn-boot-retry">다시 시도</button>
+    </div>`;
+  overlay.querySelector('#btn-boot-retry')!.addEventListener('click', retry);
+}
+
 async function bootstrap(): Promise<void> {
+  (window as { __kreBooted?: boolean }).__kreBooted = true;
   const overlay = document.getElementById('loading-overlay')!;
   const mapContainer = document.getElementById('map')!;
 
+  const waiting = overlay.innerHTML;
+  let started = false;
   try {
     // 1) 묶음 스냅샷만으로 지도와 화면을 먼저 띄운다.
-    const { core, geojson, districts, snapshot } = await loadCore();
+    const { core, geojson, districts, snapshot } = await loadCore({
+      onRetry: (n, of) => {
+        const sub = overlay.querySelector('.loading-sub');
+        if (sub) sub.textContent = `전송이 끊겨 다시 받는 중 (${n}/${of})`;
+      },
+    });
+    started = true;
     let ui: MapUI | null = null;
 
     // 같은 동의 단지 이름은 부분 일치를 막는 데 필요하므로, 단지 자료가 올 때까지 기다린다.
@@ -54,6 +76,7 @@ async function bootstrap(): Promise<void> {
         onSelectBuilding: (ctx) => ui?.openBuildingDrawer(ctx),
         onUpdateAnalysis: (analysis) => ui?.updateNearbyAnalysis(analysis),
         onBuildingBasis: (basis) => ui?.showBuildingBasis(basis),
+        onBasemapState: (state, retry) => ui?.setBasemapState(state, retry),
         onZoomChange: (zoom, isComplexView) => ui?.setZoomMode(zoom, isComplexView),
       }
     );
@@ -68,7 +91,7 @@ async function bootstrap(): Promise<void> {
     const fillApts = async () => {
       view.setAptsStatus('loading');
       try {
-        const { apts, tradeDate } = await loadApts(geojson, districts);
+        const { apts, tradeDate } = await loadApts(geojson, districts, { onRetry: (n, of) => view.setAptsStatus('loading', undefined, `전송이 끊겨 다시 받는 중 (${n}/${of})`) });
         const names = new Map<string, string[]>();
         for (const a of apts) {
           const key = `${a.region}|${a.dong}`;
@@ -82,20 +105,24 @@ async function bootstrap(): Promise<void> {
       } catch (err) {
         console.warn('단지 자료를 불러오지 못했습니다.', err);
         setNames(null);
-        view.setAptsStatus('failed', () => void fillApts());
+        view.setAptsStatus('failed', () => void fillApts(), failureText(err));
       }
     };
     void fillApts().then(() =>
-      loadReports().then((r) => view.setReports(r)).catch((err) => console.warn('동별 리포트를 불러오지 못했습니다.', err))
+      loadReports().then((r) => view.setReports(r)).catch((err) => {
+        console.warn('동별 리포트를 불러오지 못했습니다.', err);
+        view.setReportsFailed();
+      })
     );
     void loadLive(geojson, snapshot).then((live) => live && view.setCore(live));
   } catch (err) {
     console.error('Failed to bootstrap K-RE 3D:', err);
-    overlay.innerHTML = `
-      <div class="loading-card">
-        <div class="loading-title" style="color:#fb7185">초기화 오류</div>
-        <div class="loading-sub">${err instanceof Error ? err.message : '데이터를 불러오지 못했습니다.'}</div>
-      </div>`;
+    // 자료를 받기 전이면 그 자리에서 다시 시작하고, 지도를 만들다 실패했으면 새로고침한다.
+    showFatal(overlay, err, () => {
+      if (started) return location.reload();
+      overlay.innerHTML = waiting;
+      void bootstrap();
+    });
   }
 }
 

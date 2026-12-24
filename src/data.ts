@@ -1,5 +1,6 @@
 import { FACTOR_MAX, LIVE_API_BASE, SIMULATOR_FACTORS } from './constants';
 import { isStale, todayKst } from './dates';
+import { CHECKS, fetchDataset, type DatasetOptions } from './dataset';
 import { DistrictIndex, fillMissingRegionKeys, findInvalidCoordinates } from './districts';
 import { assessRegion, uniqueProjects } from './scoreQuality';
 import type {
@@ -127,20 +128,12 @@ function deduplicateCheongyak(items: CheongyakItem[]): CheongyakItem[] {
   return [...byKey.values()].sort((a, b) => (b.pblanc_end || '').localeCompare(a.pblanc_end || ''));
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url} ${res.status}`);
-  return (await res.json()) as T;
-}
-
 /** 첫 화면용: 지도 경계와 묶음 스냅샷만 읽는다. 단지·동 리포트·실시간 자료는 화면이 뜬 뒤에 받는다. */
-export async function loadCore(): Promise<CoreBundle> {
+export async function loadCore(opts: DatasetOptions = {}): Promise<CoreBundle> {
   const [geojson, snapshot] = await Promise.all([
-    fetchJson<GeoJSON.FeatureCollection>('./data/korea-sigungu.geojson'),
-    fetchJson<SnapshotPayload>('./data/snapshot.json'),
-  ]).catch(() => {
-    throw new Error('기본 지도 또는 스냅샷 데이터를 불러오지 못했습니다.');
-  });
+    fetchDataset<GeoJSON.FeatureCollection>('korea-sigungu.geojson', CHECKS.geojson, opts),
+    fetchDataset<SnapshotPayload>('snapshot.json', CHECKS.snapshot, opts),
+  ]);
   const core = buildCore(geojson, snapshot, {
     regionsRaw: snapshot.regions,
     devRaw: snapshot.development || [],
@@ -153,7 +146,7 @@ export async function loadCore(): Promise<CoreBundle> {
 }
 
 export async function loadReports(): Promise<Record<string, DistrictReport>> {
-  return fetchJson('./data/district-reports.json');
+  return fetchDataset<Record<string, DistrictReport>>('district-reports.json', CHECKS.object);
 }
 
 const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -161,10 +154,10 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 /** 수도권 전체 단지. 좌표 검증까지 끝난 것만 돌려주며, 화면이 멈추지 않게 나눠서 검사한다. */
 export async function loadApts(
   geojson: GeoJSON.FeatureCollection,
-  districts: DistrictIndex
+  districts: DistrictIndex,
+  opts: DatasetOptions = {}
 ): Promise<{ apts: RealAptComplex[]; tradeDate: string }> {
-  const payload = await fetchJson<{ rows?: (string | number)[][] }>('./data/sudogwon-apts.json');
-  if (!Array.isArray(payload.rows) || !payload.rows.length) throw new Error('단지 자료가 비어 있습니다.');
+  const payload = await fetchDataset<{ rows: (string | number)[][] }>('sudogwon-apts.json', CHECKS.apts, opts);
   await nextTask();
   const apts = payload.rows.map(
     (row, idx): RealAptComplex => ({
@@ -195,21 +188,22 @@ export async function loadApts(
 
 /** 실시간 자료. 화면을 막지 않고 뒤에서 받으며, 하나도 못 받으면 null (스냅샷 유지). */
 export async function loadLive(geojson: GeoJSON.FeatureCollection, snapshot: SnapshotPayload): Promise<CoreDataset | null> {
-  const get = async <T>(path: string): Promise<T[] | null> => {
+  // 줄어들거나 형식이 다른 응답은 버리고 저장본을 쓴다. 일부만 온 자료를 전부인 것처럼 보이지 않는다.
+  const get = async <T>(path: string, valid: (row: T) => boolean, atLeast = 1): Promise<T[] | null> => {
     try {
       const res = await fetch(`${LIVE_API_BASE}${path}`, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) return null;
       const json = (await res.json()) as { results?: T[] };
-      return Array.isArray(json.results) && json.results.length ? json.results : null;
+      return Array.isArray(json.results) && json.results.length >= atLeast && json.results.every((r) => r && valid(r)) ? json.results : null;
     } catch {
       return null;
     }
   };
   const [regions, dev, cyk, weights] = await Promise.all([
-    get<RawRegion>('/api/regions'),
-    get<DevelopmentProject>('/api/development'),
-    get<CheongyakItem>('/api/cheongyak?limit=1000'),
-    get<WeightRow>('/api/evaluation/weights'),
+    get<RawRegion>('/api/regions', (r) => typeof r.region === 'string', snapshot.regions.length),
+    get<DevelopmentProject>('/api/development', (d) => Boolean(d.region && d.project_name), snapshot.development?.length),
+    get<CheongyakItem>('/api/cheongyak?limit=1000', (c) => typeof c.pblanc_name === 'string'),
+    get<WeightRow>('/api/evaluation/weights', () => true),
   ]);
   const hits = [regions, dev, cyk, weights].filter(Boolean).length;
   if (!hits) return null;
@@ -218,8 +212,8 @@ export async function loadLive(geojson: GeoJSON.FeatureCollection, snapshot: Sna
     devRaw: dev ?? snapshot.development ?? [],
     cykRaw: deduplicateCheongyak(cyk ?? snapshot.cheongyak ?? []),
     weightsRaw: weights ?? snapshot.weights ?? [],
-    sourceMode: hits >= 3 ? 'live' : 'hybrid',
-    fetchedAt: hits >= 3 ? new Date().toISOString() : snapshot.fetchedAt,
+    sourceMode: hits === 4 ? 'live' : 'hybrid',
+    fetchedAt: hits === 4 ? new Date().toISOString() : snapshot.fetchedAt,
   });
 }
 
@@ -266,8 +260,7 @@ function buildCore(
     cykByRegion.set(c.region, arr);
   }
 
-  const enriched: EnrichedRegion[] = regionsRaw
-    .map((r) => {
+  const enriched: EnrichedRegion[] = regionsRaw.map((r) => {
       const geo = geoLookup.get(r.region);
       const factors = parseFactors(r.factors);
       const mBundle = monthlyMap[r.region] || null;
@@ -313,7 +306,7 @@ function buildCore(
         score: baseScore,
         quality,
         scoreDelta: 0,
-        rank: 0,
+        rank: null,
         gradeRaw: r.grade,
         gradeKey,
         gradeLabel: gradeLabelFromKey(gradeKey),
@@ -332,12 +325,8 @@ function buildCore(
         tradeCount: latest?.trade_count ?? null,
         momentumPct: parsePct(momFactor?.value),
       };
-    })
-    .sort((a, b) => (b.baseScore ?? -1) - (a.baseScore ?? -1));
-
-  enriched.forEach((r, idx) => {
-    r.rank = idx + 1;
-  });
+    });
+  rankRegions(enriched);
 
   return {
     sourceMode,
@@ -414,10 +403,22 @@ export function applyWeightSimulation(
     }
   }
 
-  const sorted = [...regions].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  sorted.forEach((r, idx) => {
-    r.rank = idx + 1;
-  });
+  rankRegions(regions);
+}
+
+/** 모든 지역 점수를 지금 써도 될 때만 순위를 매긴다. 하나라도 아니면 순위를 비우고 이름순으로 둔다. */
+function rankRegions(regions: EnrichedRegion[]): void {
+  const ok = regions.length > 0 && regions.every((r) => r.quality.reliable);
+  regions.sort((a, b) => (ok ? (b.score ?? -1) - (a.score ?? -1) : a.region.localeCompare(b.region, 'ko')));
+  regions.forEach((r, i) => (r.rank = ok ? i + 1 : null));
+}
+
+/** 이 지표를 지금 값으로 써도 되는지. 아니면 값과 기준 달만 보이고 줄 세우지 않는다. */
+export function isMetricCurrent(r: EnrichedRegion, metric: MetricKey): boolean {
+  if (getMetricValue(r, metric) == null) return false;
+  if (metric === 'score') return r.quality.reliable;
+  if (metric === 'momentum') return !isStale(r.quality.scoreDate);
+  return metric === 'development' || !r.quality.monthlyStale;
 }
 
 export function getMetricValue(r: EnrichedRegion, metric: MetricKey): number | null {

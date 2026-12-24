@@ -1,3 +1,5 @@
+import { failureText } from './dataset';
+import { loadSubscriptions, maxPriceText, resultText, type OfficialSet, type SubscriptionBook } from './subscriptions';
 import { analyzeComplexBenchmark } from './complexAnalytics';
 import {
   FACTOR_MAX,
@@ -15,6 +17,7 @@ import {
   getMetricNormalized,
   isCheongyakClosed,
   todayKst,
+  isMetricCurrent,
   isStale,
   fmt,
   getMetricValue,
@@ -180,6 +183,14 @@ export class MapUI {
   private searchIndex: UnifiedSearchEngine | null = null;
   private aptsStatus: 'loading' | 'ready' | 'failed' = 'loading';
   private retryApts: (() => void) | null = null;
+  private aptsNote = '';
+  private reportsFailed = false;
+  private scoreHistoryOpen = false;
+  private cykView: 'notices' | 'remainders' | 'collected' = 'notices';
+  private cykQuery = '';
+  private cykLimit = 30;
+  private subscriptions: SubscriptionBook | null = null;
+  private subscriptionError = '';
   private aptsByRegion = new Map<string, RealAptComplex[]>();
   private aptsSorted = new Map<string, RealAptComplex[]>();
   private activeTab: PanelTab = 'complex';
@@ -260,8 +271,9 @@ export class MapUI {
     else if (this.activeTab === 'cyk') this.renderCheongyakList();
   }
 
-  public setAptsStatus(status: 'loading' | 'failed', retry?: () => void): void {
+  public setAptsStatus(status: 'loading' | 'failed', retry?: () => void, note = ''): void {
     this.aptsStatus = status;
+    this.aptsNote = note;
     this.retryApts = retry ?? null;
     this.renderSourcePill();
     this.renderKPIs();
@@ -292,6 +304,22 @@ export class MapUI {
   public setReports(reports: Record<string, DistrictReport>): void {
     this.state.districtReports = reports;
     this.refreshOpenDrawer();
+  }
+
+  public setReportsFailed(): void {
+    this.reportsFailed = true;
+    this.refreshOpenDrawer();
+  }
+
+  /** 배경 지도가 끊겼을 때 빈 지도 대신 이유를 보인다. */
+  public setBasemapState(state: 'retrying' | 'failed' | 'partial' | 'ok', retry: () => void): void {
+    const el = document.getElementById('map-alert')!;
+    el.classList.toggle('hidden', state === 'ok');
+    if (state === 'ok') return;
+    el.innerHTML = state === 'retrying'
+      ? '배경 지도를 다시 받는 중입니다.'
+      : `${state === 'partial' ? '지도 일부를' : '배경 지도를'} 불러오지 못했습니다. <button type="button" class="drawer-link-btn" id="btn-retry-map">다시 시도</button>`;
+    el.querySelector('#btn-retry-map')?.addEventListener('click', retry);
   }
 
   /** 뒤에서 받은 실시간 자료로 바꾼다. 가중치 조절·선택·열린 화면은 그대로 둔다. */
@@ -351,7 +379,7 @@ export class MapUI {
 
   /** 모든 지역 점수를 지금 의견으로 써도 되는지. 하나라도 아니면 순위·의견이 섞여 틀리므로 모두 숨긴다. */
   private scoresReliable(): boolean {
-    return this.state.regions.length > 0 && this.state.regions.every((r) => r.quality.reliable);
+    return this.state.regions.length > 0 && this.state.regions.every((r) => r.rank != null);
   }
 
   /** 월간 시세가 어느 달까지 있는지: '2026-05 42곳, …' */
@@ -365,16 +393,28 @@ export class MapUI {
   private renderScoreState(): void {
     const ok = this.scoresReliable();
     document.body.classList.toggle('score-hold', !ok);
-    document.querySelector('#metric-bar [data-metric="score"]')!.textContent = ok ? '점수' : '과거 점수';
+    if (ok) this.scoreHistoryOpen = false;
+    const historyBtn = document.getElementById('btn-score-history')!;
+    historyBtn.classList.toggle('hidden', ok);
+    historyBtn.textContent = this.scoreHistoryOpen ? '현재 자료로 돌아가기' : '과거 점수 기록 보기';
+    historyBtn.setAttribute('aria-pressed', String(this.scoreHistoryOpen));
+    if (!ok && this.currentMetric === 'score') {
+      this.currentMetric = 'price';
+      this.mapApp.setMetric('price');
+      document.querySelectorAll<HTMLElement>('#metric-bar .chip').forEach((c) => c.classList.toggle('active', c.dataset.metric === 'price'));
+    }
     if (!ok && this.gradeFilter !== 'all') {
       this.gradeFilter = 'all';
       this.mapApp.setGradeFilter('all');
       document.querySelectorAll<HTMLElement>('#grade-chips .chip').forEach((c) => c.classList.toggle('active', c.dataset.grade === 'all'));
     }
     const inflated = this.state.regions.filter((r) => r.quality.devInflated).length;
+    const staleMonths = this.state.regions.filter((r) => r.quality.monthlyStale).length;
     document.getElementById('score-note')!.innerHTML = ok
       ? ''
-      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. 월간 시세: ${esc(this.monthCoverage())}.`;
+      : this.scoreHistoryOpen
+        ? `<strong>과거 기록입니다. 지금의 순위나 투자 의견이 아닙니다.</strong> ${esc(this.state.dataDates.score || '계산일 미상')}에 kr-realestate 서버(ScorerV3)가 계산한 값입니다${inflated ? `. ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 부풀어 있습니다` : ''}. 순위 없이 이름순으로 보입니다.`
+      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. ${staleMonths ? `월간 시세도 ${staleMonths}개 지역이 45일 넘게 지나 순위를 매기지 않고 이름순으로 보입니다: ` : '월간 시세: '}${esc(this.monthCoverage())}.`;
   }
 
   private renderSourcePill(): void {
@@ -388,8 +428,9 @@ export class MapUI {
       `실거래: ${trade || '미상'}까지`,
       `지역 점수: ${score || '미상'} 계산${this.scoresReliable() ? '' : ' (의견 표시 안 함)'}`,
       `월간 시세: ${this.monthCoverage()}`,
-      `청약: 마지막 마감 ${cheongyakEnd || '미상'}`,
-      this.state.sourceMode === 'snapshot' ? '서버에 연결하지 못해 저장된 자료를 표시 중' : '',
+      `수집 청약 공고: 마지막 마감 ${cheongyakEnd || '미상'}`,
+      this.state.sourceMode === 'snapshot' ? '서버에 연결하지 못해 저장된 자료를 표시 중' : this.state.sourceMode === 'hybrid' ? '일부 자료는 서버에서 받지 못해 저장된 자료를 표시 중' : '',
+      this.reportsFailed ? '동별 리포트를 받지 못함' : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -653,8 +694,11 @@ export class MapUI {
         this.mapApp.selectRegion(item.targetRegion, true);
         if (window.innerWidth <= 820) this.setPanelOpen(false);
       } else {
+        this.cykView = 'collected';
+        (document.getElementById('cyk-search') as HTMLInputElement).value = this.cykQuery = item.cyk.pblanc_name;
         this.setPanelOpen(true);
         this.setTab('cyk');
+        document.querySelector<HTMLElement>('#cyk-views [data-cyk="collected"]')!.click();
       }
     }
   }
@@ -675,6 +719,15 @@ export class MapUI {
     rankingControls.classList.toggle('hidden', key !== 'ranking');
     this.activeTab = key;
     this.showStalePane();
+  }
+
+  /** 휴대폰에서 상세 창을 제목만 남기고 내려 지도를 보게 한다. */
+  private setDrawerPeek(peek: boolean): void {
+    document.body.classList.toggle('drawer-peek', peek);
+    const btn = document.getElementById('btn-drawer-peek')!;
+    btn.textContent = peek ? '설명 보기' : '지도 보기';
+    btn.setAttribute('aria-expanded', String(!peek));
+    this.mapApp.syncDrawerInset();
   }
 
   private applyRegionFilter(regionName: string | null, dongName: string | null = null, switchTab = false): void {
@@ -817,8 +870,8 @@ export class MapUI {
       if (countEl) countEl.textContent = '';
       host.innerHTML =
         this.aptsStatus === 'loading'
-          ? '<div class="analysis-wait" role="status"><span class="aw-spin" aria-hidden="true"></span>수도권 단지를 불러오는 중입니다.</div>'
-          : '<div class="analysis-wait failed" role="alert">단지 자료를 불러오지 못했습니다.<button type="button" class="drawer-link-btn" id="btn-retry-apts">다시 시도</button></div>';
+          ? '<div class="analysis-wait" role="status"><span class="aw-spin" aria-hidden="true"></span>' + esc(this.aptsNote || '수도권 단지를 불러오는 중입니다.') + '</div>'
+          : '<div class="analysis-wait failed" role="alert">단지 목록을 불러오지 못했습니다. ' + esc(this.aptsNote) + '<button type="button" class="drawer-link-btn" id="btn-retry-apts">다시 시도</button></div>';
       host.querySelector('#btn-retry-apts')?.addEventListener('click', () => this.retryApts?.());
       return;
     }
@@ -902,20 +955,25 @@ export class MapUI {
         if (this.gradeFilter !== 'all' && r.gradeKey !== this.gradeFilter) return false;
         if (!q) return true;
         return r.region.toLowerCase().includes(q) || r.shortName.toLowerCase().includes(q);
-      })
-      .sort((a, b) => (getMetricValue(b, this.currentMetric) ?? -Infinity) - (getMetricValue(a, this.currentMetric) ?? -Infinity));
+      });
+    const history = this.scoreHistoryOpen;
+    const metric: MetricKey = history ? 'score' : this.currentMetric;
+    // 지금 값이고 같은 달 자료일 때만 줄 세운다. 오래됐거나 달이 섞이면 이름순이다.
+    const ranked = !history && filtered.length > 0 && filtered.every((r) => isMetricCurrent(r, metric))
+      && (metric === 'score' || metric === 'momentum' || new Set(filtered.map((r) => r.quality.month)).size === 1);
+    filtered.sort((a, b) => (ranked ? getMetricValue(b, metric)! - getMetricValue(a, metric)! : 0) || a.region.localeCompare(b.region, 'ko'));
 
     if (!filtered.length) {
       host.innerHTML = `<div style="padding:28px 12px;text-align:center;color:var(--text-muted);font-size:12px;">조건에 맞는 지역이 없습니다.</div>`;
       return;
     }
 
-    const bounds = computeMetricBounds(this.state.regions, this.currentMetric);
+    const bounds = computeMetricBounds(this.state.regions, metric);
     host.innerHTML = filtered
       .map((r, idx) => {
         const gs = GRADE_STYLES[r.gradeKey];
-        const norm = getMetricNormalized(r, this.currentMetric, bounds);
-        const metricColor = colorForMetric(r, this.currentMetric, norm, GRADE_COLORS);
+        const metricColor = ranked ? colorForMetric(r, metric, getMetricNormalized(r, metric, bounds), GRADE_COLORS) : 'var(--text-sub)';
+        const asOf = metric === 'score' || metric === 'momentum' ? `${r.quality.scoreDate || '계산일 미상'} 계산` : r.quality.month || '월 미상';
         const isSel = !this.selectedComplex && !this.selectedBuilding && this.selectedRegion?.region === r.region;
         const aptCnt = this.aptCountByRegion.get(r.region) || 0;
         const deltaHtml =
@@ -926,17 +984,18 @@ export class MapUI {
         return `
           <button class="region-row ${isSel ? 'selected' : ''}" data-region="${esc(r.region)}">
             <div class="r-left">
-              <span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>
+              ${ranked ? `<span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>` : ''}
               <div class="r-names">
                 <div class="r-name">${esc(r.shortName)}${aptCnt > 0 ? `<small class="r-apt-cnt">${aptCnt}단지</small>` : ''}</div>
-                <div class="r-sub">${esc(r.province)} · ${esc(r.quality.month || '월 미상')} · ${fmt(r.avgPrice, 1, '억')} · 전세 ${fmt(r.jeonseRate, 0, '%')}</div>
+                <div class="r-sub">${esc(r.province)} · ${history ? `${esc(asOf)}${r.quality.devInflated ? ' · 호재 중복 집계' : ''}` : `${esc(r.quality.month || '월 미상')} · ${fmt(r.avgPrice, 1, '억')} · 전세 ${fmt(r.jeonseRate, 0, '%')}`}</div>
               </div>
             </div>
             <div class="r-right">
-              <span class="r-metric" style="color:${metricColor}">${formatMetricValue(r, this.currentMetric)}</span>
+              <span class="r-metric" style="color:${metricColor}">${formatMetricValue(r, metric)}</span>
+              ${ranked ? '' : `<small class="r-asof">${esc(asOf)}</small>`}
               <div style="display:flex;align-items:center;gap:4px;">
                 ${deltaHtml}
-                ${r.quality.reliable ? `<span class="r-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.short}</span>` : ''}
+                ${r.rank != null ? `<span class="r-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.short}</span>` : ''}
               </div>
             </div>
           </button>`;
@@ -1087,12 +1146,79 @@ export class MapUI {
 
   private renderCheongyakList(): void {
     if (this.deferPane('cyk')) return;
+    if (this.cykView === 'collected') this.renderCollectedCheongyak();
+    else this.renderOfficialSubscriptions();
+  }
+
+  private renderOfficialSubscriptions(): void {
     const host = document.getElementById('cyk-list')!;
-    const items = this.state.cheongyak;
+    const book = this.subscriptions;
+    if (!book) {
+      if (this.subscriptionError) {
+        host.innerHTML = `<div class="analysis-wait failed" role="alert">청약 자료를 불러오지 못했습니다. ${esc(this.subscriptionError)}<button type="button" class="drawer-link-btn" id="btn-retry-cyk">다시 시도</button></div>`;
+        host.querySelector('#btn-retry-cyk')!.addEventListener('click', () => { this.subscriptionError = ''; this.renderCheongyakList(); });
+        return;
+      }
+      host.innerHTML = '<div class="analysis-wait" role="status"><span class="aw-spin" aria-hidden="true"></span>공식 청약 자료를 불러오는 중입니다.</div>';
+      loadSubscriptions()
+        .then((b) => { this.subscriptions = b; })
+        .catch((err) => { this.subscriptionError = failureText(err); })
+        .finally(() => this.renderCheongyakList());
+      return;
+    }
+    const words = this.cykQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (text: string) => { const t = text.toLowerCase(); return words.every((w) => t.includes(w)); };
+    const src = (s: OfficialSet) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> ${esc(s.date)} 기준`;
+    const { notices, types, remainders } = book.sources;
+    const num = (v: number | null) => (v == null ? '미상' : v.toLocaleString('ko-KR'));
+    let note: string;
+    let cards: string[];
+    if (this.cykView === 'notices') {
+      note = `<strong>${esc(notices.date)}까지 올라온 공고입니다.</strong> 그 뒤 공고는 공식 파일이 아직 갱신되지 않아 없습니다. ${book.from}년 이후 공고만 담았습니다. 분양 최고가는 공고에 적힌 금액이며 시세가 아닙니다.<br>출처: ${src(notices)}, ${src(types)}`;
+      cards = book.notices.filter((n) => matches(`${n.name} ${n.area} ${n.location} ${n.houseManageNo}`)).map((n) => {
+        const priceLabel = n.lease === '분양주택' ? '분양 최고가' : '공급금액 최고';
+        const results = n.types.map((t) => book.result({ houseManageNo: n.houseManageNo, pblancNo: n.pblancNo, category: 'general', state: '', type: t.type }));
+        return `
+          <details class="mini-card cyk-card" data-house="${esc(n.houseManageNo)}">
+            <summary>
+              <span class="mc-region">${esc(n.area)} · ${esc(n.kind)} ${esc(n.detail)}</span>
+              <span class="mc-title">${esc(n.name)}</span>
+              <span class="mc-meta"><span>접수 ${esc(n.start || '미상')} ~ ${esc(n.end.slice(5) || '미상')}</span><span>${n.units == null ? '세대수 미상' : `${num(n.units)}세대`}</span></span>
+            </summary>
+            <div class="cyk-body">
+              <p>${esc(n.location)}</p>
+              <p>주택관리번호 ${esc(n.houseManageNo)} · 공고 ${esc(n.announced || '미상')} · 발표 ${esc(n.winners || '미상')} · 입주 ${esc(n.moveIn || '미상')} · ${esc(n.lease)}</p>
+              <p class="cyk-result">${esc(results[0] ? resultText(results[0]) : '주택형 자료 없음')}</p>
+              <table><thead><tr><th>주택형</th><th>일반</th><th>특별</th><th>${priceLabel}</th></tr></thead><tbody>${n.types
+                .map((t) => `<tr><td>${esc(t.type)}</td><td>${num(t.general)}</td><td>${num(t.special)}</td><td>${maxPriceText(t.maxPriceMan)}</td></tr>`)
+                .join('')}</tbody></table>
+              <a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">청약홈 공고 열기</a>
+            </div>
+          </details>`;
+      });
+    } else {
+      note = `<strong>${esc(remainders.date)}까지 발표된 잔여세대 접수 결과입니다.</strong> 이 파일에는 단지 이름과 지역이 없고 분양 공고 파일에도 같은 번호가 없어 번호로만 보입니다. 접수 0은 실제로 0건이라고 발표된 값입니다. ${book.from}년 이후만 담았습니다.<br>출처: ${src(remainders)}`;
+      cards = book.remainders.filter((r) => matches(`${r.houseManageNo} ${r.pblancNo} ${r.types.map((t) => t.type).join(' ')}`)).map((r) => `
+        <div class="mini-card cyk-card" data-house="${esc(r.houseManageNo)}">
+          <span class="mc-region">사전·사후 구분 ${esc(r.state)}</span>
+          <span class="mc-title">주택관리번호 ${esc(r.houseManageNo)}</span>
+          <div class="cyk-body">${r.types.map((t) => `<p><strong>${esc(t.type)}</strong> ${esc(resultText(t.result))}</p>`).join('')}</div>
+        </div>`);
+    }
+    const shown = cards.slice(0, this.cykLimit);
+    host.innerHTML = `<div class="data-note"><span>${note}</span></div>${shown.length ? shown.join('') : '<div class="data-note">조건에 맞는 자료가 없습니다.</div>'}${
+      cards.length > shown.length ? `<button type="button" class="mini-btn" id="btn-cyk-more">더 보기 (${shown.length} / ${cards.length.toLocaleString('ko-KR')})</button>` : ''}`;
+    host.querySelector('#btn-cyk-more')?.addEventListener('click', () => { this.cykLimit += 30; this.renderCheongyakList(); });
+  }
+
+  private renderCollectedCheongyak(): void {
+    const host = document.getElementById('cyk-list')!;
+    const query = this.cykQuery.trim().toLowerCase();
+    const items = this.state.cheongyak.filter((c) => !query || `${c.region} ${c.pblanc_name}`.toLowerCase().includes(query));
     const end = this.state.dataDates.cheongyakEnd;
     const noneOpen = isStale(end) || items.every(isCheongyakClosed);
     const notice = noneOpen
-      ? `<div class="data-note">${isStale(end) ? '오래된 청약 자료입니다. ' : ''}마지막 마감일이 ${esc(end || '미상')}이라 지금 접수 중인 공고는 이 자료로 알 수 없습니다. 아래는 지난 공고입니다.</div>`
+      ? `<div class="data-note">${isStale(end) ? '오래된 청약 자료입니다. ' : ''}kr-realestate 서버가 모은 목록으로, 주택관리번호가 없어 공식 자료와 잇지 않았습니다. 마지막 마감일이 ${esc(end || '미상')}이라 지금 접수 중인 공고는 이 자료로 알 수 없습니다. 아래는 지난 공고입니다.</div>`
       : '';
     const ratioNote = '<div class="data-note">경쟁률은 원자료 값이 보도된 청약 결과와 맞지 않아 표시하지 않습니다. 청약홈에서 확인해 주세요.</div>';
     host.innerHTML = notice + ratioNote + items
@@ -1212,13 +1338,10 @@ export class MapUI {
     }
 
     const meta = METRIC_META[this.currentMetric];
-    const held = this.currentMetric === 'score' && !this.scoresReliable();
-    titleEl.textContent = held
-      ? `과거 점수 (${this.state.dataDates.score || '계산일 미상'})`
-      : `${meta.label} (${this.currentMetric === 'score' ? '등급 컬러' : meta.unit})`;
-    if (held) {
-      bodyEl.innerHTML = '<div class="legend-minmax"><span>높이는 당시 점수입니다. 지금 의견이 아닙니다.</span></div>';
-    } else if (this.currentMetric === 'score') {
+    titleEl.textContent = `${meta.label} (${this.currentMetric === 'score' ? '등급 컬러' : meta.unit})`;
+    const old = this.state.regions.filter((r) => getMetricValue(r, this.currentMetric) != null && !isMetricCurrent(r, this.currentMetric)).length;
+    const oldNote = !old ? '' : `<div class="legend-minmax"><span>${this.currentMetric === 'momentum' ? `${esc(this.state.dataDates.score || '계산일 미상')} 계산값` : `${old}개 지역은 오래된 월 자료`} · 회색은 자료 없음</span></div>`;
+    if (this.currentMetric === 'score') {
       const order: GradeKey[] = ['strong_buy', 'buy', 'watch', 'sell'];
       bodyEl.innerHTML = `<div class="legend-grades">${order
         .map((g) => `<span><i style="background:${GRADE_STYLES[g].color}"></i>${GRADE_STYLES[g].label}</span>`)
@@ -1228,7 +1351,7 @@ export class MapUI {
       const [c0, c1, c2] = meta.palette;
       bodyEl.innerHTML = `
         <div class="legend-grad" style="background:linear-gradient(90deg,${c0},${c1},${c2})"></div>
-        <div class="legend-minmax"><span>${bounds.min.toFixed(1)}${meta.unit}</span><span>${bounds.max.toFixed(1)}${meta.unit}</span></div>`;
+        <div class="legend-minmax"><span>${bounds.min.toFixed(1)}${meta.unit}</span><span>${bounds.max.toFixed(1)}${meta.unit}</span></div>${oldNote}`;
     }
     gtxEl.style.display = this.toggles.gtxArcs ? 'flex' : 'none';
   }
@@ -1244,10 +1367,10 @@ export class MapUI {
       this.tooltipKey = `region:${r.region}`;
       this.tooltipEl.innerHTML = `
       <div class="tt-name">${esc(r.region)}</div>
-      <div class="tt-sub" style="color:${gs.color}">${r.quality.reliable ? `#${r.rank} · ${gs.emoji} ${gs.label} (${fmt(r.score, 1, '점')})` : `과거 점수 ${fmt(r.score, 1, '점')} · ${esc(r.quality.scoreDate || '계산일 미상')}`}</div>
+      <div class="tt-sub" style="color:${gs.color}">${r.rank != null ? `#${r.rank} · ${gs.emoji} ${gs.label} (${fmt(r.score, 1, '점')})` : '순위·의견 없음'}</div>
       <div class="tt-grid">
         <span class="tt-k">시세 기준</span><span class="tt-v">${esc(r.quality.month || '미상')}</span>
-        <span class="tt-k">평균 매매가</span><span class="tt-v">${fmt(r.avgPrice || null, 2, '억')}</span>
+        <span class="tt-k">평균 매매가</span><span class="tt-v">${fmt(r.avgPrice, 2, '억')}</span>
         <span class="tt-k">전세가율</span><span class="tt-v">${fmt(r.jeonseRate, 1, '%')}</span>
         <span class="tt-k">가격모멘텀</span><span class="tt-v">${momentum}</span>
         <span class="tt-k">월 거래량</span><span class="tt-v">${fmt(r.tradeCount, 0, '건')}</span>
@@ -1457,6 +1580,7 @@ export class MapUI {
       document.body.classList.remove('drawer-open');
       this.drawerEl.classList.remove('open');
       this.drawerEl.setAttribute('aria-hidden', 'true');
+      this.setDrawerPeek(false);
       return;
     }
     this.applyRegionFilter(r.region, null, true);
@@ -2206,7 +2330,7 @@ export class MapUI {
       document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건`;
       document.getElementById('d-title')!.textContent = realApt.name;
     } else if (r) {
-      document.getElementById('d-eyebrow')!.textContent = r.quality.reliable ? `RANK #${r.rank} · ${r.province} · ${r.version}` : `${r.province} · 월간 시세 ${r.quality.month || '미상'} 기준`;
+      document.getElementById('d-eyebrow')!.textContent = r.rank != null ? `RANK #${r.rank} · ${r.province} · ${r.version}` : `${r.province} · 월간 시세 ${r.quality.month || '미상'} 기준`;
       document.getElementById('d-title')!.textContent = r.region;
     } else if (this.unscoredRegionName) {
       const cnt = this.getRegionApts(this.unscoredRegionName).length;
@@ -2414,18 +2538,28 @@ export class MapUI {
 
     const relatedHtml = !isComplexFocused ? this.renderRelatedRegionItemsHtml(r.region) : '';
 
+    const factorsSection = `
+      <div>
+        <div class="section-title"><span>7대 핵심 팩터 밸런스</span></div>
+        <div class="radar-wrap">${renderFactorRadarSvg(r.factors, gs.color, isDark)}</div>
+      </div>
+
+      <div>
+        <div class="section-title"><span>13개 팩터 세부 점수</span><span style="font-weight:500;color:var(--text-muted)">${esc(r.quality.scoreDate || '계산일 미상')}</span></div>
+        <div class="factor-list">${factorsHtml}</div>
+      </div>`;
+
     const macroSectionInner = `
-      <div class="hero-score" style="border-color:${gs.border}">
+      ${r.rank != null ? `<div class="hero-score" style="border-color:${gs.border}">
         <div>
           <div class="hs-num" style="color:${gs.color}">${fmt(r.score, 1, '')}${deltaTag}</div>
-          <div class="hs-label">${esc(r.shortName)} ${r.quality.reliable ? 'ScorerV3' : '과거 점수'} (${esc(r.quality.scoreDate || '계산일 미상')})</div>
+          <div class="hs-label">${esc(r.shortName)} ScorerV3 (${esc(r.quality.scoreDate || '계산일 미상')})</div>
         </div>
         <span class="hs-badge" style="color:${gs.color};background:${gs.bg};border-color:${gs.border}">${gs.emoji} ${gs.label}</span>
-      </div>
-      ${r.quality.reliable ? '' : `<div class="data-note" id="region-quality">이 점수는 지금 의견으로 쓰지 마세요. ${r.quality.reasons.map(esc).join(' · ')}. 고친 점수는 원본 서버가 다시 계산해야 나옵니다.</div>`}
+      </div>` : `<div class="data-note" id="region-quality"><strong>지금 쓸 수 있는 지역 점수가 없습니다.</strong> ${(r.quality.reasons.length ? r.quality.reasons : ['다른 지역의 점수가 오래돼 비교할 수 없음']).map(esc).join(' · ')}. 새 점수는 원본 서버가 다시 계산해야 나옵니다.</div>`}
 
       <div class="kpi-grid-4">
-        <div class="kpi-box"><div class="kb-label">평균 매매 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.avgPrice || null, 2, '억')}</div></div>
+        <div class="kpi-box"><div class="kb-label">평균 매매 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.avgPrice, 2, '억')}</div></div>
         <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${fmt(r.jeonseRate, 1, '%')}</div></div>
         <div class="kpi-box"><div class="kb-label">가격 모멘텀 (${esc(r.quality.scoreDate.slice(2) || '미상')})</div><div class="kb-val">${momentum}</div></div>
         <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
@@ -2444,22 +2578,20 @@ export class MapUI {
 
       ${topJeonseHtml}
 
-      <div>
-        <div class="section-title"><span>7대 핵심 팩터 밸런스</span></div>
-        <div class="radar-wrap">${renderFactorRadarSvg(r.factors, gs.color, isDark)}</div>
-      </div>
-
-      <div>
-        <div class="section-title"><span>13개 팩터 세부 점수</span><span style="font-weight:500;color:var(--text-muted)">${esc(r.quality.scoreDate || '계산일 미상')}</span></div>
-        <div class="factor-list">${factorsHtml}</div>
-      </div>
+      ${r.rank != null ? factorsSection : `<details class="macro-details" id="score-history">
+        <summary><span>과거 점수 기록 (${esc(r.quality.scoreDate || '계산일 미상')})</span></summary>
+        <div class="macro-details-body">
+          <div class="data-note">당시 kr-realestate 서버(ScorerV3)가 계산한 ${fmt(r.score, 1, '점')}입니다. 지금의 순위나 투자 의견이 아닙니다.</div>
+          ${factorsSection}
+        </div>
+      </details>`}
     `;
 
     const macroWrapped = isComplexFocused
       ? `<details class="macro-details">
            <summary>
              <span>권역(${esc(r.shortName)}) 배경 지표 보기</span>
-             <strong style="color:${gs.color}">${r.quality.reliable ? `ScorerV3 ${fmt(r.score, 1, '')} · ${gs.label}` : `월간 시세 ${esc(r.quality.month || '미상')}`}</strong>
+             <strong style="color:${gs.color}">${r.rank != null ? `ScorerV3 ${fmt(r.score, 1, '')} · ${gs.label}` : `월간 시세 ${esc(r.quality.month || '미상')}`}</strong>
            </summary>
            <div class="macro-details-body">${macroSectionInner}</div>
          </details>`
@@ -2500,7 +2632,7 @@ export class MapUI {
         }
       }
     };
-    const macroEl = content.querySelector<HTMLDetailsElement>('.macro-details');
+    const macroEl = content.querySelector<HTMLDetailsElement>('.macro-details:not(#score-history)');
     if (macroEl) {
       macroEl.addEventListener('toggle', () => {
         if (macroEl.open) renderChartSafe();
@@ -2582,12 +2714,37 @@ export class MapUI {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#metric-bar .chip').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
+        this.scoreHistoryOpen = false;
         this.currentMetric = btn.dataset.metric as MetricKey;
         this.mapApp.setMetric(this.currentMetric);
+        this.renderScoreState();
         this.renderRegionList();
         this.renderLegend();
       });
     });
+
+    document.getElementById('btn-score-history')!.addEventListener('click', () => {
+      this.scoreHistoryOpen = !this.scoreHistoryOpen;
+      this.renderScoreState();
+      this.renderRegionList();
+    });
+    document.querySelectorAll<HTMLButtonElement>('#cyk-views .chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.cykView = btn.dataset.cyk as typeof this.cykView;
+        this.cykLimit = 30;
+        document.querySelectorAll<HTMLElement>('#cyk-views .chip').forEach((c) => {
+          c.classList.toggle('active', c === btn);
+          c.setAttribute('aria-pressed', String(c === btn));
+        });
+        this.renderCheongyakList();
+      });
+    });
+    document.getElementById('cyk-search')!.addEventListener('input', (e) => {
+      this.cykQuery = (e.target as HTMLInputElement).value;
+      this.cykLimit = 30;
+      this.renderCheongyakList();
+    });
+    document.getElementById('btn-drawer-peek')!.addEventListener('click', () => this.setDrawerPeek(!document.body.classList.contains('drawer-peek')));
 
     // 수도권 apartment search, province filter & sort
     const aptSearchInput = document.getElementById('apt-search') as HTMLInputElement | null;

@@ -82,14 +82,18 @@ function stubKakao(places) {
   });
 }
 
+/** 앱은 파일 크기까지 확인하므로, 내용을 줄인 시험 자료는 빈칸으로 원래 크기를 맞춘다. */
+const DATA = (f) => readFileSync(new URL(`../../public/data/${f}`, import.meta.url));
+const sized = (f, value) => { const b = Buffer.from(JSON.stringify(value)), n = DATA(f).length; if (b.length > n) throw new Error(`${f}: 시험 자료가 더 큼`); return Buffer.concat([b, Buffer.alloc(n - b.length, 32)]); };
+
 /** 공식 좌표를 뺀 주소록. 주소 → 좌표 검색의 실패·지연을 시험할 때 쓴다. */
 const withoutPoints = (() => {
   const d = JSON.parse(readFileSync(new URL('../../public/data/apt-addresses.json', import.meta.url), 'utf8'));
   for (const ds of Object.values(d.regions)) for (const ns of Object.values(ds)) for (const e of Object.values(ns)) if (Array.isArray(e) && e.length > 3) e[3] = e[4] = 0;
-  return JSON.stringify(d);
+  return sized('apt-addresses.json', d);
 })();
 
-async function open({ mobile = false, live = 'real', raw = false, points = false } = {}) {
+async function open({ before = null, mobile = false, live = 'real', raw = false, points = false } = {}) {
   const browser = await launch();
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
@@ -109,6 +113,7 @@ async function open({ mobile = false, live = 'real', raw = false, points = false
   });
   if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
   if (!points) await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints }));
+  if (before) await before(page);
   if (raw) return page;
   await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.__map?.getSource('analysis-rings') && window.__map.getSource('sudogwon-apts'), null, { timeout: 60000 });
@@ -194,14 +199,28 @@ const refreshed = (path) => path !== '/api/regions' ? null : SNAPSHOT.regions.ma
   const now = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
   return { ...r, factors: JSON.stringify(factors), scored_at: now };
 });
+/** 월간 시세의 마지막 달도 지난달로 바꾼 저장본 */
+const freshMonths = (page) => {
+  const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(0); const month = d.toISOString().slice(0, 7);
+  const snap = structuredClone(SNAPSHOT); for (const m of Object.values(snap.monthly)) if (m.latest) m.latest.year_month = month;
+  return page.route('**/data/snapshot.json', (r) => r.fulfill({ contentType: 'application/json', body: sized('snapshot.json', snap) }));
+};
 const visible = (page, sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0; }, sel);
-const regionTab = (page) => page.evaluate(() => { document.querySelector('.tab-item[data-tab="ranking"]').click(); document.querySelector('#metric-bar [data-metric="score"]').click(); return document.getElementById('region-list').innerText; });
+const regionTab = (page, sel) => page.evaluate((q) => { document.querySelector('.tab-item[data-tab="ranking"]').click(); if (q) document.querySelector(q).click(); return document.getElementById('region-list').innerText; }, sel);
 const OPINION = /강력매수|매수|매도|관망|저평가|고평가|강력추천|신뢰구간|신뢰도 (높음|보통|낮음)/;
 
 const tests = {
   '지역 점수: 오래되고 중복 집계된 값에는 의견 없이 이유만': async (page) => {
-    const list = await regionTab(page);
-    ok(/90\.8점/.test(list) && !OPINION.test(list), '목록에 의견이 보임', list.slice(0, 200));
+    const order = () => page.evaluate(() => ({ ranks: document.querySelectorAll('#region-list .r-rank').length, names: [...document.querySelectorAll('.region-row')].map((e) => e.dataset.region) }));
+    const byName = (a) => JSON.stringify(a) === JSON.stringify([...a].sort((x, y) => x.localeCompare(y, 'ko')));
+    const now = await regionTab(page), o1 = await order();
+    ok(!/점\b|계산/.test(now) && !OPINION.test(now) && o1.names.length === 78 && !o1.ranks && byName(o1.names), '기본 화면에 점수·순위가 있음', { o1: o1.names.slice(0, 5), r: o1.ranks, now: now.slice(0, 200) });
+    ok(!(await visible(page, '#metric-bar [data-metric="score"]')), '점수 지표가 보임'); await shot(page, 'score-current');
+    for (const m of ['jeonse', 'momentum', 'volume']) { await regionTab(page, `#metric-bar [data-metric="${m}"]`); const o = await order(); ok(!o.ranks && byName(o.names), `${m} 순위`, o.names.slice(0, 5)); }
+    const list = await regionTab(page, '#btn-score-history'), o2 = await order();
+    ok(/90\.8점/.test(list) && /2026-06-23 계산/.test(list) && !OPINION.test(list) && !o2.ranks && byName(o2.names), '과거 기록', list.slice(0, 200));
+    const warn = await page.evaluate(() => document.getElementById('score-note').innerText); ok(/과거 기록입니다/.test(warn) && /2026-06-23/.test(warn) && /kr-realestate 서버/.test(warn) && /아닙니다/.test(warn), '과거 기록 경고', warn); await shot(page, 'score-history');
+    await page.evaluate(() => document.getElementById('btn-score-history').click()); ok(!/90\.8점/.test(await page.evaluate(() => document.getElementById('region-list').innerText)), '돌아가기');
     ok(!(await visible(page, '#grade-chips')) && !(await visible(page, '.tab-item[data-tab="sim"]')), '등급 필터·가중치가 보임');
     const note = await page.evaluate(() => document.getElementById('score-note').innerText);
     ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-05 42곳/.test(note), '기준일·중복·시세 범위 안내', note);
@@ -209,14 +228,18 @@ const tests = {
     await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 강남구"]').click());
     await page.waitForSelector('#region-quality');
     const d = await page.evaluate(() => ({ why: document.getElementById('region-quality').innerText, all: document.getElementById('drawer-content').innerText, eye: document.getElementById('d-eyebrow').innerText, kpi: document.getElementById('brand-kpis').innerText }));
-    ok(/8건으로 셌지만 고유 사업은 1건/.test(d.why) && /고유 1건 \(8건으로 중복 집계\)/.test(d.all), '중복 설명', d.why);
-    ok(/판단 보류/.test(d.all) && !/강력매수|✅|🔥/.test(d.all) && !/RANK/.test(d.eye), '상세에 의견·순위가 보임', d.eye); ok(/개발 사업 12/.test(d.kpi), '고유 사업 수', d.kpi);
+    ok(/8건으로 셌지만 고유 사업은 1건/.test(d.why) && /월간 시세가 2026-06까지/.test(d.why), '중복 설명', d.why);
+    ok(!/90\.8/.test(d.all) && !/강력매수|판단 보류|✅|🔥/.test(d.all) && !/RANK/.test(d.eye), '상세에 의견·순위가 보임', d.eye); ok(/개발 사업 12/.test(d.kpi), '고유 사업 수', d.kpi);
     await shot(page, 'score-hold-region');
   },
   '지역 점수: 원본이 고쳐지면 의견이 다시 나옴': Object.assign(async (page) => {
     await page.waitForFunction(() => !document.body.classList.contains('score-hold'), null, { timeout: 15000 });
-    const list = await regionTab(page); ok(/강력매수/.test(list) && await visible(page, '#grade-chips') && await visible(page, '.tab-item[data-tab="sim"]'), '의견이 돌아오지 않음', list.slice(0, 200));
+    const list = await regionTab(page, '#metric-bar [data-metric="score"]'); ok(/^1\n/.test(list) && /강력매수/.test(list) && await visible(page, '#grade-chips') && await visible(page, '.tab-item[data-tab="sim"]'), '의견이 돌아오지 않음', list.slice(0, 200));
     ok((await page.evaluate(() => document.getElementById('score-note').innerText)) === '', '안내가 남음');
+  }, { opt: { live: refreshed, before: freshMonths } }),
+  '지역 점수: 점수만 새로 계산되고 월간 시세가 오래되면 계속 숨김': Object.assign(async (page) => {
+    await page.waitForFunction(() => /계산/.test(document.getElementById('source-pill').title) && !/2026-06-23/.test(document.getElementById('source-pill').title), null, { timeout: 15000 });
+    const list = await regionTab(page); ok(!OPINION.test(list) && await page.evaluate(() => document.body.classList.contains('score-hold') && !document.querySelector('#region-list .r-rank')), '의견·순위가 보임', list.slice(0, 200));
   }, { opt: { live: refreshed } }),
   '단지: 빈 값은 비우고, 신뢰도·저평가·등급 없음, 건물 높이 근거': async (page) => {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
@@ -238,9 +261,63 @@ const tests = {
     await pick(page, '마포그랑자이', '대흥동', '마포구'); await expectResolved(page, [37.55557, 126.94451]);
     const s = await state(page); ok(/대흥동 806, 807/.test(s.rv), '필지 표시', s.rv.slice(0, 300));
   }, { opt: { points: true } }),
-  '청약: 오래된 자료라 지난 공고라고 밝힘': async (page) => {
-    const t = await page.evaluate(() => { document.querySelector('.tab-item[data-tab="cyk"]').click(); return document.getElementById('cyk-list').innerText; });
-    ok(/오래된 청약 자료/.test(t) && /2026-07-30/.test(t) && !/접수\/집계중|접수 기간|\b0세대/.test(t), '청약 안내', t.slice(0, 300));
+  '청약: 공식 공고·분양가·결과와 기준일, 발표 0과 미발표 구분': async (page) => {
+    const cyk = (view, q = '') => page.evaluate(([v, t]) => { document.querySelector('.tab-item[data-tab="cyk"]').click(); document.querySelector(`#cyk-views [data-cyk="${v}"]`).click(); const e = document.getElementById('cyk-search'); e.value = t; e.dispatchEvent(new Event('input', { bubbles: true })); }, [view, q]);
+    const text = () => page.evaluate(() => { document.querySelectorAll('.cyk-card').forEach((d) => (d.open = true)); return document.getElementById('cyk-list').innerText; });
+    await cyk('notices'); await page.waitForSelector('.cyk-card', { state: 'attached', timeout: 20000 });
+    await cyk('notices', '2025000560'); let t = await text();
+    ok(/시티오씨엘 8단지/.test(t) && /2025-11-28까지/.test(t) && /자료 기준일 2025-11-28에는 발표 전/.test(t) && /6억 7,080만원/.test(t) && /시세가 아닙니다/.test(t) && !/접수 0/.test(t), '공고', t.slice(0, 700)); await shot(page, 'cyk-notice');
+    await cyk('remainders', '2026910218'); t = await text();
+    ok(/084\.5396A 공급 2 · 접수 0 · 2세대 미달/.test(t) && /2026-08-18까지/.test(t) && /번호로만/.test(t), '잔여세대', t.slice(0, 500)); await shot(page, 'cyk-remainder');
+    ok((await page.evaluate(() => [...document.querySelectorAll('#cyk-list .data-note a')].map((a) => a.href))).join().includes('15128190'), '출처 링크');
+    await cyk('collected'); t = await text(); ok(/오래된 청약 자료/.test(t) && /2026-07-30/.test(t) && /주택관리번호가 없어/.test(t) && !/접수 기간|\b0세대/.test(t), '수집 공고', t.slice(0, 300));
+  },
+  '청약: 자료를 못 받으면 이유와 다시 시도': async (page) => {
+    await page.route('**/data/subscriptions.json', (r) => r.fulfill({ contentType: 'application/json', body: DATA('subscriptions.json').subarray(0, 5000) }));
+    await page.evaluate(() => document.querySelector('.tab-item[data-tab="cyk"]').click()); await page.waitForSelector('#btn-retry-cyk', { state: 'attached', timeout: 20000 });
+    ok(/크기가 맞지 않/.test(await page.evaluate(() => document.getElementById('cyk-list').innerText)), '이유');
+    await page.unroute('**/data/subscriptions.json'); await page.evaluate(() => document.getElementById('btn-retry-cyk').click()); await page.waitForSelector('.cyk-card', { state: 'attached', timeout: 20000 });
+  },
+  '첫 자료가 두 번 끊겨도 스스로 뜸': async (page) => {
+    const n = { snap: 0, apts: 0 };
+    await page.route('**/data/snapshot.json', (r) => (++n.snap <= 2 ? r.abort('connectionreset') : r.continue()));
+    await page.route('**/data/sudogwon-apts.json', (r) => (++n.apts === 1 ? r.abort('connectionreset') : n.apts === 2 ? r.fulfill({ contentType: 'application/json', body: DATA('sudogwon-apts.json').subarray(0, 700000) }) : r.continue()));
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 30000 });
+    ok(n.apts === 3 && n.snap >= 3, '시도 횟수', n); ok(await page.evaluate(() => /13,474/.test(document.getElementById('brand-kpis').textContent)), '단지 수');
+  },
+  '첫 자료를 끝내 못 받으면 이유와 다시 시도': async (page) => {
+    let n = 0; await page.route('**/data/snapshot.json', (r) => { n++; return r.abort('connectionreset'); }); await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => /다시 받는 중 \(\d\/4\)/.test(document.getElementById('loading-overlay').innerText), null, { timeout: 15000 });
+    await page.waitForSelector('#btn-boot-retry', { timeout: 30000 }); await shot(page, 'boot-failed'); ok(n <= 5 && /전송이 끊겨/.test(await page.evaluate(() => document.getElementById('loading-overlay').innerText)), '이유·횟수', n);
+    await page.unroute('**/data/snapshot.json'); await page.click('#btn-boot-retry'); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 30000 });
+  },
+  '프로그램 파일이 끊기면 두 번 새로고침 뒤 안내': async (page) => {
+    let n = 0; await page.route('**/assets/index-*.js', (r) => { n++; return r.abort('connectionreset'); }); await page.goto(base, { waitUntil: 'commit', timeout: 60000 });
+    await page.waitForSelector('.loading-retry', { timeout: 30000 }); ok(n === 3, '새로고침 횟수', n);
+    await page.unroute('**/assets/index-*.js'); await page.click('.loading-retry'); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 30000 });
+  },
+  '배경 지도가 끊기면 다시 받고, 안 되면 안내': async (page) => {
+    let n = 0, down = true; await page.route(/tiles\.openfreemap\.org\/styles\//, (r) => (n++, down ? r.abort('connectionreset') : r.continue()));
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForSelector('#btn-retry-map', { timeout: 30000 }); ok(n === 4, '시도 횟수', n); await shot(page, 'basemap-failed');
+    down = false; await page.click('#btn-retry-map'); await page.waitForFunction(() => window.__map?.getLayer('sigungu-fill') && document.getElementById('map-alert').classList.contains('hidden'), null, { timeout: 30000 });
+  },
+  '지도 타일이 끊기면 그 타일만 다시 받고, 안 되면 안내': async (page) => {
+    const url = /tiles\.openfreemap\.org\/planet\/.*\.pbf/, tries = {}; let down = 1;
+    const drawn = () => page.evaluate(() => window.__map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' }).length);
+    await page.route(url, (r) => { const k = r.request().url(); tries[k] = (tries[k] || 0) + 1; return tries[k] <= down ? r.abort('connectionreset') : r.continue(); });
+    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.waitForFunction(() => window.__map?.getSource('openmaptiles') && window.__map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' }).length > 50, null, { timeout: 30000 });
+    ok(Object.values(tries).some((n) => n === 2) && await page.evaluate(() => document.getElementById('map-alert').classList.contains('hidden')), '한 번 끊긴 타일', tries);
+    down = Infinity; await page.evaluate(() => window.__map.jumpTo({ center: [129.16, 35.16], zoom: 14 })); await page.waitForSelector('#btn-retry-map', { timeout: 30000 });
+    ok(/지도 일부/.test(await page.evaluate(() => document.getElementById('map-alert').innerText)) && Math.max(...Object.values(tries)) <= 5, '횟수·안내', Math.max(...Object.values(tries)));
+    down = 0; await page.click('#btn-retry-map'); await page.waitForFunction(() => window.__map.areTilesLoaded() && window.__map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' }).length > 50 && document.getElementById('map-alert').classList.contains('hidden'), null, { timeout: 30000 }); ok(await drawn() > 50, '다시 그림');
+  },
+  '지도 이름: 한국어만, 시설 이름 겹침 없음': async (page) => {
+    const r = await page.evaluate(async () => { const m = window.__map; m.jumpTo({ center: [127.0276, 37.4979], zoom: 14.3, pitch: 0 }); await new Promise((d) => { const t = setTimeout(d, 12000); m.once('idle', () => { clearTimeout(t); d(); }); });
+      const S = m.getStyle().layers.filter((l) => l.type === 'symbol'), ours = S.filter((l) => /-poi-label$/.test(l.id)).map((l) => l.id), base = S.filter((l) => l.source === 'openmaptiles' && !ours.includes(l.id)).map((l) => l.id);
+      const name = (f) => f.properties['name:ko'] || f.properties.name, a = m.queryRenderedFeatures({ layers: ours }), b = m.queryRenderedFeatures({ layers: base });
+      const set = new Set(a.map(name)); const st = m.queryRenderedFeatures({ layers: ['transit-poi-label'] }).map(name);
+      return { two: S.filter((l) => JSON.stringify(l.layout?.['text-field'] ?? '').includes('concat') && l.source === 'openmaptiles').map((l) => l.id), overlap: b.filter((f) => f.sourceLayer === 'poi' && set.has(name(f))).map(name), bus: b.filter((f) => f.properties.class === 'bus').length, stations: st.length - new Set(st).size, labels: a.length, dots: m.queryRenderedFeatures({ layers: S.length && m.getStyle().layers.filter((l) => /-poi-circle$/.test(l.id)).map((l) => l.id) }).length }; });
+    ok(!r.two.length && !r.overlap.length && !r.bus && !r.stations, '겹친 이름', r); ok(r.labels > 15 && r.dots < 330, '밀도', r); await shot(page, 'labels');
   },
   '아크로리버파크: 확정 위치로 모두 표시': async (page) => {
     await pick(page, '아크로리버파크', '반포동', '서초구');
@@ -375,7 +452,7 @@ const tests = {
     ok(r.bad === 0 && r.n > 13000, '점 수', r); console.log(`     지도 점 ${r.n}개`);
   },
   '기준일 경고와 청약 경쟁률': async (page) => {
-    await page.evaluate(() => document.querySelector('#panel-tabs [data-tab="cyk"]').click());
+    await page.evaluate(() => { document.querySelector('#panel-tabs [data-tab="cyk"]').click(); document.querySelector('#cyk-views [data-cyk="collected"]').click(); });
     const pill = await page.locator('#source-pill').innerText(); ok(pill.includes('2026-07-23'), '기준일', pill);
     const all = await page.evaluate(() => document.body.textContent); ok(!/237(\.0+)?\s*(:|대)\s*1/.test(all), '237:1 이 보임');
     ok(all.includes('경쟁률 확인 필요'), '확인 필요 문구 없음');
@@ -429,6 +506,7 @@ const tests = {
     await page.waitForFunction(() => window.__map?.getLayer('sigungu-fill'), null, { timeout: 60000 });
     await page.evaluate(() => document.querySelector('#panel-tabs [data-tab="ranking"]').click()); await page.locator('.region-row').first().evaluate((e) => e.click());
     await page.waitForFunction(() => performance.getEntriesByType('resource').some((e) => /charts-/.test(e.name)), null, { timeout: 20000 });
+    await page.waitForFunction(() => { const c = document.getElementById('detail-price-chart'); return c && c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v); }, null, { timeout: 10000 });
   },
   '단지 자료 실패 → 다시 시도': async (page) => {
     await page.route('**/data/sudogwon-apts.json', (r) => r.abort()); await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -438,7 +516,7 @@ const tests = {
   },
 };
 tests['실시간 서버가 멈춰도 먼저 뜨고 기준일 경고 유지'].opt = { raw: true, live: 'hang' };
-tests['단지 자료 실패 → 다시 시도'].opt = { raw: true };
+for (const n of ['단지 자료 실패 → 다시 시도', '첫 자료가 두 번 끊겨도 스스로 뜸', '첫 자료를 끝내 못 받으면 이유와 다시 시도', '프로그램 파일이 끊기면 두 번 새로고침 뒤 안내', '배경 지도가 끊기면 다시 받고, 안 되면 안내', '지도 타일이 끊기면 그 타일만 다시 받고, 안 되면 안내']) tests[n].opt = { raw: true };
 const dev = (page) => page.evaluate(async () => {
   const m = window.__map, src = m.getSource('development-focus'), fs = src ? (await src.getData()).features : [];
   const of = (p) => fs.filter((f) => f.properties.part === p);
@@ -498,6 +576,15 @@ const mobileTests = {
     await shot(page, 'dev-mobile');
     ok(s.open && s.areas === 4 && s.stops === '수원' && s.focus === 'd-title' && v.panel, '모바일 선택', { s, v }); ok(v.y > 0 && v.y < v.top && v.x > 0 && v.x < 375, '정차역이 설명에 가려짐', v); ok(v.wide <= 375 && v.chip >= 40, '폭·단추 크기', v); ok(v.dark <= v.presets, '상단 단추 겹침', v);
     await page.evaluate(() => document.getElementById('btn-dev-clear').click()); const c = await dev(page); ok(!c.open && !c.shown, '해제', c);
+  },
+  '모바일: 고른 단지가 상세 창에 가리지 않고, 창을 내려 지도를 봄': async (page) => {
+    const at = () => page.evaluate(() => { const m = window.__map, d = document.getElementById('detail-drawer').getBoundingClientRect(), p = m.project([127.065327, 37.497418]); return { y: Math.round(p.y), x: Math.round(p.x), top: Math.round(d.top), h: innerHeight, credit: document.querySelector('.maplibregl-ctrl-bottom-left').getBoundingClientRect().bottom }; });
+    const still = () => page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 15000 }).then(() => page.waitForTimeout(500));
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await still(); const a = await at(); await shot(page, 'm-sheet');
+    ok(a.y > 110 && a.y < a.top - 20 && a.x > 40 && a.x < 335 && a.top >= a.h * 0.48 && a.credit <= a.top + 1, '창이 단지를 가림', a);
+    await page.click('#btn-drawer-peek'); await still(); const b = await at(); await shot(page, 'm-peek'); ok(b.top > b.h * 0.85 && b.y > a.y && b.y < b.top, '창 내리기', b);
+    await page.click('#btn-drawer-peek'); await still(); const c = await at(); ok(Math.abs(c.y - a.y) < 6 && c.top === a.top, '다시 올리기', { a, c });
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await still(); ok(await page.evaluate(() => !document.body.classList.contains('drawer-peek') && window.__map.getPadding().bottom === 0), '닫은 뒤 여백');
   },
   '모바일: 확정·미확인·닫기': async (page) => {
     const m = await page.evaluate(() => ({ closed: window.__cardsWhileClosed, ratio: window.__map.getPixelRatio(), blur: getComputedStyle(document.getElementById('left-panel')).backdropFilter }));

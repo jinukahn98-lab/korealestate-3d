@@ -1,4 +1,4 @@
-import { fmt } from './data';
+import { fmt, positive } from './data';
 import type { Development } from './developments';
 import type {
   CheongyakItem,
@@ -310,7 +310,7 @@ export class UnifiedSearchEngine {
           title: c.pblanc_name,
           subtitle: `${c.region} · ${c.pblanc_start || ''}`,
           badge: '청약',
-          meta: `${Number(c.total_supply || 0).toLocaleString('ko-KR')}세대`,
+          meta: fmt(positive(c.total_supply), 0, '세대'),
           cyk: c,
           targetRegion: resolveRegion(c.region),
           score: 0,

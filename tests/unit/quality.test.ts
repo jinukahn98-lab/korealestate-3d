@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyWeightSimulation, formatMetricValue, isStale, loadApts, loadCore, positive } from '../../src/data';
+import { applyWeightSimulation, formatMetricValue, isMetricCurrent, isStale, loadApts, loadCore, positive } from '../../src/data';
 import { DistrictIndex } from '../../src/districts';
 import { groupDevelopments } from '../../src/developments';
 import { calculateFairValue } from '../../src/fairValueEngine';
@@ -66,19 +66,35 @@ describe('점수 기준일', () => {
     expect([stale('2026-10'), stale('2026-09'), stale('')]).toEqual([false, true, true]);
     expect(isStale('2026-07-30', '2026-12-24')).toBe(true);
   });
+  it('점수가 새로 계산돼도 월간 시세가 오래됐거나 없으면 쓰지 않는다', () => {
+    const at = (month: string) => assessRegion({ ...base, scoredAt: '2026-12-20', month }, '2026-12-24');
+    expect(at('2026-07')).toMatchObject({ reliable: false, monthlyStale: true, reasons: ['월간 시세가 2026-07까지'] });
+    expect(at('')).toMatchObject({ reliable: false, reasons: ['월간 시세 없음'] });
+    expect(at('2026-11').reliable).toBe(true);
+  });
+  it('점수 0과 거래 0은 값이고, 빠진 것은 없음이다', async () => {
+    const r0 = snapshot.regions[0];
+    const month = (trade_count: number | null) => ({ [r0.region]: { latest: { year_month: '2026-07', avg_price: 10, trade_count, avg_jeonse_deposit: null, jeonse_rate: null }, history: [] } });
+    const one = async (n: number | null) => (await load({ ...snapshot, regions: [r0], monthly: month(n) })).regions[0];
+    expect(formatMetricValue(await one(0), 'volume')).toBe('0건');
+    expect(formatMetricValue(await one(null), 'volume')).toBe('—');
+  });
   it('실제 자료: 78개 지역 모두 의견을 내지 않고, 원본 점수는 그대로 두며, 가중치를 바꿔도 등급이 생기지 않는다', async () => {
     const { regions } = await load();
     expect(regions).toHaveLength(78);
     const raw = new Map(snapshot.regions.map((r) => [r.region, r.total_score]));
     applyWeightSimulation(regions, { 개발호재: 2.8, 가격모멘텀: 2.8 });
     for (const r of regions) {
-      expect(r).toMatchObject({ gradeKey: 'hold', gradeLabel: '판단 보류', score: raw.get(r.region) });
+      expect(r).toMatchObject({ gradeKey: 'hold', gradeLabel: '판단 보류', score: raw.get(r.region), rank: null });
+      for (const m of ['score', 'price', 'jeonse', 'momentum', 'volume'] as const) expect(isMetricCurrent(r, m)).toBe(false);
     }
+    // 점수 순서가 새지 않게 이름순으로 둔다
+    expect(regions.map((r) => r.region)).toEqual([...regions.map((r) => r.region)].sort((a, b) => a.localeCompare(b, 'ko')));
   });
   it('원본이 새로 계산되고 중복이 없으면 의견이 다시 나온다', async () => {
     vi.useFakeTimers({ now: new Date('2026-06-30T00:00:00Z'), toFake: ['Date'] });
     const { regions } = await load();
-    expect(regions.filter((r) => r.quality.reliable)).toHaveLength(69);
+    expect(regions.filter((r) => r.quality.reliable)).toHaveLength(66);
     expect(regions.find((r) => r.region === '서울특별시 강남구')!.gradeKey).toBe('hold');
   });
 });

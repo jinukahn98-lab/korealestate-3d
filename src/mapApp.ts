@@ -7,6 +7,7 @@ import {
   LIGHTING_MOODS,
 } from './constants';
 import { loadPoisAround, type PoiFeature } from './amenityTiles';
+import { KOREAN_NAME, POI_DENSITY, POI_RANK, tidyBaseLabels } from './mapLabels';
 import { colorForMetric, computeMetricBounds, formatMetricValue, getMetricNormalized } from './data';
 import {
   AMENITY_META,
@@ -65,6 +66,7 @@ export interface MapCallbacks {
   /** 확정 위치 둘레 3D 건물의 근거. 선택이 바뀌면 null */
   onBuildingBasis: (basis: BuildingBasis | null) => void;
   onZoomChange: (zoom: number, isComplexView: boolean) => void;
+  onBasemapState?: (state: 'retrying' | 'failed' | 'partial' | 'ok', retry: () => void) => void;
 }
 
 function extendBoundsFromCoords(coords: unknown, bounds: [number, number, number, number]): void {
@@ -212,13 +214,16 @@ export class MapApp {
     this.native3d = new Native3DLayers(regions, complexes);
     this.createComplexMarkers();
 
+    this.keepBasemap();
     this.map.on('style.load', () => {
+      tidyBaseLabels(this.map);
       this.applyLighting();
       this.installSatelliteLayer();
       this.installDataLayers();
       this.setRegionState(this.selectedName, { selected: true });
       this.drawDevelopment();
       this.installLanduseAndAmenityLayers();
+      this.orderPoiLabels();
       this.installRealBuildings3D();
       this.installAnalysisOverlayLayers();
       this.installSudogwonAptsLayer();
@@ -254,6 +259,105 @@ export class MapApp {
 
     if (this.lite) this.lowerResolutionWhenSlow();
     this.bindInteractions();
+  }
+
+  private basemapReady = false;
+
+  /** 배경 지도 양식이나 타일 목록이 끊기면 정해진 횟수만 다시 받고, 끝내 안 되면 알린다. */
+  private keepBasemap(): void {
+    const delays = [800, 2000, 5000];
+    let tries = 0;
+    let timer = 0;
+    const missingTiles = () => {
+      const src = this.map.getSource('openmaptiles') as (maplibregl.VectorTileSource & { tiles?: string[]; load?: () => void }) | undefined;
+      return src && !src.tiles ? src : null;
+    };
+    const again = () => {
+      timer = 0;
+      if (!this.basemapReady) this.map.setStyle(LIGHTING_MOODS[this.mood].basemap, { diff: false });
+      else missingTiles()?.load?.();
+    };
+    const restart = () => {
+      tries = 0;
+      this.cb.onBasemapState?.('retrying', restart);
+      again();
+    };
+    this.map.on('styledata', () => { this.basemapReady = true; });
+    this.map.on('style.load', () => { if (!missingTiles()) this.cb.onBasemapState?.('ok', restart); });
+    this.map.on('sourcedata', (e) => {
+      if (e.sourceId === 'openmaptiles' && e.sourceDataType === 'metadata') { tries = 0; this.cb.onBasemapState?.('ok', restart); }
+    });
+    // 타일 한 장이 끊기면 그 자리가 빈 채로 남는다. 끊긴 것만 다시 받는다. (없는 타일 404 는 오류로 오지 않는다)
+    type TileEvent = { sourceId?: string; tile?: { tileID: { canonical: { x: number; y: number; z: number } } } };
+    const lost = new Map<string, { sourceId: string; at: { x: number; y: number; z: number }; tries: number }>();
+    const tileOf = (e: TileEvent) => {
+      const at = e.tile?.tileID?.canonical;
+      return at && e.sourceId ? { key: `${e.sourceId}/${at.z}/${at.x}/${at.y}`, sourceId: e.sourceId, at: { x: at.x, y: at.y, z: at.z } } : null;
+    };
+    const refresh = (t: { sourceId: string; at: { x: number; y: number; z: number } }) => {
+      if (this.map.getSource(t.sourceId)) this.map.refreshTiles(t.sourceId, [t.at]);
+    };
+    const restartTiles = () => {
+      const all = [...lost.values()];
+      lost.clear();
+      this.cb.onBasemapState?.('ok', restart);
+      all.forEach(refresh);
+    };
+    const tileFailed = (e: TileEvent): boolean => {
+      const t = tileOf(e);
+      if (!t) return false;
+      const rec = lost.get(t.key) ?? { ...t, tries: 0 };
+      lost.set(t.key, rec);
+      if (rec.tries >= delays.length) this.cb.onBasemapState?.('partial', restartTiles);
+      else window.setTimeout(() => { if (lost.get(t.key) === rec) refresh(rec); }, delays[rec.tries++]);
+      return true;
+    };
+    this.map.on('sourcedata', (e) => {
+      if (!lost.size) return;
+      const t = tileOf(e as TileEvent);
+      if (t && lost.delete(t.key) && !lost.size) this.cb.onBasemapState?.('ok', restart);
+    });
+    this.map.on('error', (e) => {
+      if (this.basemapReady && tileFailed(e as unknown as TileEvent)) return;
+      const failed = !this.basemapReady || ((e as { sourceId?: string }).sourceId === 'openmaptiles' && missingTiles());
+      if (!failed) { console.warn('지도 자료', e.error?.message); return; }
+      if (timer) return;
+      if (tries >= delays.length) { this.cb.onBasemapState?.('failed', restart); return; }
+      this.cb.onBasemapState?.('retrying', restart);
+      timer = window.setTimeout(again, delays[tries++]);
+    });
+  }
+
+  /** 상세 창이 아래에서 올라오는 좁은 화면인지 */
+  private get sheetMode(): boolean {
+    return window.innerWidth <= 820;
+  }
+
+  /** 상세 창이 가리는 아래쪽 높이. 창이 열린 것으로 보고 잰다. */
+  private sheetHeight(): number {
+    if (!this.sheetMode) return 0;
+    const head = document.querySelector<HTMLElement>('#detail-drawer .drawer-head')?.offsetHeight ?? 80;
+    return document.body.classList.contains('drawer-peek') ? head : document.getElementById('detail-drawer')?.offsetHeight ?? 0;
+  }
+
+  /** fitBounds 의 여백은 지도에 남은 여백에 더해지므로 그만큼 뺀다. */
+  private sheetPadding(): maplibregl.PaddingOptions {
+    const now = this.map.getPadding();
+    return { top: Math.max(0, 150 - (now.top ?? 0)), bottom: Math.max(0, this.sheetHeight() + 24 - (now.bottom ?? 0)), left: 28, right: 28 };
+  }
+
+  /** 상세 창을 내리거나 닫으면 보던 자리를 드러난 지도 가운데로 옮긴다. */
+  public syncDrawerInset(): void {
+    if (!this.sheetMode) return;
+    const open = document.body.classList.contains('drawer-open');
+    this.map.easeTo({ padding: { top: open ? 72 : 0, bottom: open ? this.sheetHeight() : 0, left: 0, right: 0 }, duration: 300 });
+  }
+
+  /** 겹치면 위 층의 이름이 남는다. 역과 학교를 상점보다 먼저 보이게 한다. */
+  private orderPoiLabels(): void {
+    for (const kind of ['culture', 'retail', 'park', 'hospital', 'school', 'transit']) {
+      if (this.map.getLayer(`${kind}-poi-label`)) this.map.moveLayer(`${kind}-poi-label`);
+    }
   }
 
   private indexRegions(): void {
@@ -581,7 +685,7 @@ export class MapApp {
         filter: [
           'in',
           ['get', 'class'],
-          ['literal', ['school', 'college', 'kindergarten', 'university']],
+          ['literal', ['school', 'college', 'university', 'kindergarten']],
         ],
         layout: { visibility: this.toggles.schools ? 'visible' : 'none' },
         paint: {
@@ -614,7 +718,9 @@ export class MapApp {
         ],
         layout: {
           visibility: this.toggles.schools ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 6,
           'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 12.6, 10, 15.5, 11.8],
           'text-offset': [0, 0.95],
@@ -670,7 +776,9 @@ export class MapApp {
         ],
         layout: {
           visibility: this.toggles.transit ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 26,
           'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 12.8, 10, 15.5, 11.5],
           'text-offset': [0, 0.9],
@@ -728,7 +836,7 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 12.6,
-        filter: ['in', ['get', 'class'], ['literal', ['hospital', 'doctors']]],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['hospital', 'doctors']]], POI_DENSITY],
         layout: { visibility: this.toggles.hospitals ? 'visible' : 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.6, 3.8, 15.5, 6.0],
@@ -745,10 +853,12 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 13.4,
-        filter: ['all', ['in', ['get', 'class'], ['literal', ['hospital', 'doctors']]], ['has', 'name']],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['hospital', 'doctors']]], POI_DENSITY, ['has', 'name']],
         layout: {
           visibility: this.toggles.hospitals ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 6,
           'text-font': ['Noto Sans Regular'],
           'text-size': 10.5,
           'text-offset': [0, 0.85],
@@ -770,7 +880,7 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 12.6,
-        filter: ['in', ['get', 'class'], ['literal', ['park', 'garden']]],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['park', 'garden']]], POI_DENSITY],
         layout: { visibility: this.toggles.parks ? 'visible' : 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.6, 3.6, 15.5, 5.6],
@@ -787,10 +897,12 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 13.4,
-        filter: ['all', ['in', ['get', 'class'], ['literal', ['park', 'garden']]], ['has', 'name']],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['park', 'garden']]], POI_DENSITY, ['has', 'name']],
         layout: {
           visibility: this.toggles.parks ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 6,
           'text-font': ['Noto Sans Regular'],
           'text-size': 10.5,
           'text-offset': [0, 0.85],
@@ -812,11 +924,11 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 12.9,
-        filter: [
+        filter: ['all', [
           'any',
           ['in', ['get', 'class'], ['literal', ['grocery', 'shopping', 'marketplace']]],
           ['in', ['get', 'subclass'], ['literal', ['supermarket', 'department_store', 'mall', 'convenience', 'marketplace']]],
-        ],
+        ], POI_DENSITY, ['any', ['!=', ['get', 'subclass'], 'convenience'], ['>=', ['zoom'], 16]]],
         layout: { visibility: this.toggles.retail ? 'visible' : 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.9, 3.3, 15.5, 5.2],
@@ -840,11 +952,13 @@ export class MapApp {
             ['in', ['get', 'class'], ['literal', ['grocery', 'shopping', 'marketplace']]],
             ['in', ['get', 'subclass'], ['literal', ['supermarket', 'department_store', 'mall', 'marketplace']]],
           ],
-          ['has', 'name'],
+          POI_DENSITY, ['has', 'name'],
         ],
         layout: {
           visibility: this.toggles.retail ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 6,
           'text-font': ['Noto Sans Regular'],
           'text-size': 10,
           'text-offset': [0, 0.85],
@@ -866,7 +980,7 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 12.8,
-        filter: ['in', ['get', 'class'], ['literal', ['library', 'museum', 'theatre', 'cinema', 'stadium', 'attraction']]],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['library', 'museum', 'theatre', 'cinema', 'stadium', 'attraction']]], POI_DENSITY],
         layout: { visibility: this.toggles.culture ? 'visible' : 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.8, 3.6, 15.5, 5.6],
@@ -883,10 +997,12 @@ export class MapApp {
         source: 'openmaptiles',
         'source-layer': 'poi',
         minzoom: 13.5,
-        filter: ['all', ['in', ['get', 'class'], ['literal', ['library', 'museum', 'theatre', 'cinema', 'stadium', 'attraction']]], ['has', 'name']],
+        filter: ['all', ['in', ['get', 'class'], ['literal', ['library', 'museum', 'theatre', 'cinema', 'stadium', 'attraction']]], POI_DENSITY, ['has', 'name']],
         layout: {
           visibility: this.toggles.culture ? 'visible' : 'none',
-          'text-field': ['coalesce', ['get', 'name:ko'], ['get', 'name']],
+          'text-field': KOREAN_NAME,
+          'symbol-sort-key': POI_RANK,
+          'text-padding': 6,
           'text-font': ['Noto Sans Regular'],
           'text-size': 10.2,
           'text-offset': [0, 0.85],
@@ -1281,6 +1397,8 @@ export class MapApp {
           'text-size': ['interpolate', ['linear'], ['zoom'], 12.4, 9.5, 15.5, 11.5],
           'text-offset': [0, 0.85],
           'text-anchor': 'top',
+          'symbol-sort-key': ['-', 0, ['get', 'tradeCount']],
+          'text-padding': 4,
           'text-max-width': 10,
         },
         paint: {
@@ -1367,7 +1485,7 @@ export class MapApp {
       center: [loc.lng, loc.lat],
       zoom: target.zoom,
       pitch: 60,
-      padding: { top: 72, bottom: 40, left: isWide ? 240 : 0, right: isWide ? 360 : 0 },
+      padding: { top: 72, bottom: this.sheetHeight() || 40, left: isWide ? 240 : 0, right: this.sheetMode ? 0 : 360 },
       duration: 750,
     });
   }
@@ -1843,6 +1961,7 @@ export class MapApp {
     this.mood = mood;
     this.sunAzimuth = LIGHTING_MOODS[mood].defaultAzimuth;
     if (changedStyle) {
+      this.basemapReady = false;
       this.map.setStyle(LIGHTING_MOODS[mood].basemap);
     } else {
       this.applyLighting();
@@ -1985,9 +2104,9 @@ export class MapApp {
     const isWide = window.innerWidth >= 1024;
     const padding = {
       top: 84,
-      bottom: 52,
+      bottom: this.sheetHeight() || 52,
       left: isWide ? 310 : 28,
-      right: isWide ? 390 : 28,
+      right: this.sheetMode ? 28 : 390,
     };
     if (points.length === 1) {
       this.map.flyTo({
@@ -2119,9 +2238,9 @@ export class MapApp {
         bearing: c.cameraBearing,
         padding: {
           top: 72,
-          bottom: 40,
+          bottom: this.sheetHeight() || 40,
           left: isWide ? 240 : 0,
-          right: isWide ? 360 : 0,
+          right: this.sheetMode ? 0 : 360,
         },
         duration: 1200,
         essential: true,
@@ -2159,7 +2278,7 @@ export class MapApp {
 
   private fitRegion(regionName: string): void {
     const bounds = this.regionBoundsMap.get(regionName);
-    if (bounds) this.map.fitBounds(bounds, { padding: 60, maxZoom: 12.8, pitch: 42, duration: 950, essential: true });
+    if (bounds) this.map.fitBounds(bounds, { padding: this.sheetMode ? this.sheetPadding() : 60, maxZoom: 12.8, pitch: 42, duration: 950, essential: true });
   }
 
   /** 고른 사업의 영향 지역(노선이면 개략 노선과 역까지)을 강조한다. 다른 선택은 비운다. */
@@ -2176,9 +2295,7 @@ export class MapApp {
     if (box.isEmpty()) return;
     const isWide = window.innerWidth >= 1024;
     this.map.fitBounds(box, {
-      padding: isWide
-        ? { top: 84, bottom: 48, left: 310, right: 390 }
-        : { top: 70, bottom: Math.round(window.innerHeight * 0.66), left: 28, right: 28 },
+      padding: this.sheetMode ? this.sheetPadding() : { top: 84, bottom: 48, left: isWide ? 310 : 28, right: 390 },
       maxZoom: 12.8,
       pitch: 30,
       duration: 1050,
@@ -2271,12 +2388,7 @@ export class MapApp {
 
     if (fly) {
       const isWide = window.innerWidth >= 1024;
-      const padding = {
-        top: 84,
-        bottom: 48,
-        left: isWide ? 310 : 28,
-        right: isWide ? 390 : 28,
-      };
+      const padding = this.sheetMode ? this.sheetPadding() : { top: 84, bottom: 48, left: isWide ? 310 : 28, right: 390 };
       const bounds = this.regionBoundsMap.get(regionName);
       if (bounds && this.aptCountByRegion.get(regionName)) {
         // Fit the district nicely while ensuring zoom is high enough to reveal individual complexes
