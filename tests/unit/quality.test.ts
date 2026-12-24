@@ -80,13 +80,16 @@ describe('점수 기준일', () => {
     expect(formatMetricValue(await one(null), 'volume')).toBe('—');
   });
   it('실제 자료: 78개 지역 모두 의견을 내지 않고, 원본 점수는 그대로 두며, 가중치를 바꿔도 등급이 생기지 않는다', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-24T03:00:00Z'), toFake: ['Date'] });
     const { regions } = await load();
     expect(regions).toHaveLength(78);
     const raw = new Map(snapshot.regions.map((r) => [r.region, r.total_score]));
     applyWeightSimulation(regions, { 개발호재: 2.8, 가격모멘텀: 2.8 });
     for (const r of regions) {
       expect(r).toMatchObject({ gradeKey: 'hold', gradeLabel: '판단 보류', score: raw.get(r.region), rank: null });
-      for (const m of ['score', 'price', 'jeonse', 'momentum', 'volume'] as const) expect(isMetricCurrent(r, m)).toBe(false);
+      for (const m of ['score', 'momentum'] as const) expect(isMetricCurrent(r, m)).toBe(false);
+      // 공식 파일로 새로 계산한 서울만 시세가 지금 값이다
+      for (const m of ['price', 'jeonse', 'volume'] as const) expect(isMetricCurrent(r, m)).toBe(r.region.startsWith('서울특별시 '));
     }
     // 점수 순서가 새지 않게 이름순으로 둔다
     expect(regions.map((r) => r.region)).toEqual([...regions.map((r) => r.region)].sort((a, b) => a.localeCompare(b, 'ko')));
@@ -96,6 +99,27 @@ describe('점수 기준일', () => {
     const { regions } = await load();
     expect(regions.filter((r) => r.quality.reliable)).toHaveLength(66);
     expect(regions.find((r) => r.region === '서울특별시 강남구')!.gradeKey).toBe('hold');
+  });
+});
+
+describe('서울 월간 시세', () => {
+  const seoul = Object.entries(snapshot.monthly).filter(([k]) => k.startsWith('서울특별시 '));
+  it('25개 구 모두 12개월이 빠짐없고, 전세가율이 두 평균과 맞으며, 다른 지역은 그대로다', () => {
+    expect(seoul).toHaveLength(25);
+    for (const [, { latest, history }] of seoul) {
+      expect(history.map((h) => h.year_month)).toEqual(seoul[0][1].history.map((h) => h.year_month));
+      expect(history).toHaveLength(12);
+      expect(latest).toEqual(history.at(-1));
+      for (const h of history) {
+        expect(h.avg_price! > 0 && h.trade_count! > 0 && h.avg_jeonse_deposit! > 0).toBe(true);
+        expect(h.jeonse_rate).toBeCloseTo((h.avg_jeonse_deposit! * 100) / h.avg_price!, 1);
+      }
+    }
+    expect(Object.entries(snapshot.monthly).filter(([k]) => !k.startsWith('서울')).every(([, m]) => m.latest.year_month <= '2026-07')).toBe(true);
+  });
+  it('기준일·출처와 덜 신고된 달을 밝힌다', () => {
+    expect(snapshot.monthlySource).toMatchObject({ date: '2026-12-24', partialMonth: '2026-11', license: '이용허락범위 제한 없음' });
+    expect(seoul[0][1].latest.year_month).toBe('2026-11');
   });
 });
 

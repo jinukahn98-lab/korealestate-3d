@@ -96,11 +96,22 @@ export interface FlagshipComplex {
   cameraZoom: number;
 }
 
+/** 서울 월간 시세를 계산한 공식 파일. partialMonth 는 신고 기한이 남아 건수가 늘 수 있는 달 */
+export interface MonthlySource {
+  name: string;
+  url: string;
+  rentUrl: string;
+  license: string;
+  date: string;
+  partialMonth: string | null;
+}
+
 export interface SnapshotPayload {
   fetchedAt: string;
   source: string;
   regions: RawRegion[];
   monthly: Record<string, RegionMonthlyBundle>;
+  monthlySource?: MonthlySource;
   development: DevelopmentProject[];
   cheongyak: CheongyakItem[];
   weights: WeightRow[];

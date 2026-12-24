@@ -44,7 +44,8 @@ import {
   buildKakaoSearchUrl,
   buildNaverMapUrl,
   isKakaoRoadviewConfigured,
-  mountKakaoRoadview,
+  mountRoadview,
+  type RoadviewState,
 } from './roadview';
 import {
   UnifiedSearchEngine,
@@ -64,6 +65,7 @@ import type {
   GradeKey,
   LayerToggles,
   MetricKey,
+  MonthlySource,
   MonthlyStat,
   RealAptComplex,
   TimeOfDay,
@@ -114,6 +116,7 @@ export interface UIState {
   sourceMode: 'live' | 'hybrid' | 'snapshot';
   fetchedAt: string;
   dataDates: DataDates;
+  monthlySource?: MonthlySource;
 }
 
 type PanelTab = 'complex' | 'ranking' | 'dev' | 'cyk' | 'sim';
@@ -124,6 +127,16 @@ function renderPriceTrendChart(canvas: HTMLCanvasElement, ...args: [MonthlyStat[
     .then((m) => canvas.isConnected && m.renderPriceTrendChart(canvas, ...args))
     .catch((err) => console.warn('가격 차트를 불러오지 못했습니다.', err));
 }
+
+const ROADVIEW_TEXT: Record<RoadviewState, [label: string, text: string]> = {
+  loading: ['불러오는 중', '로드뷰를 불러오는 중입니다.'],
+  retrying: ['불러오는 중', '사진을 다 받지 못해 다시 불러오는 중입니다.'],
+  ready: ['360°', ''],
+  'no-pano': ['촬영 지점 없음', '반경 250m 안에 로드뷰 촬영 지점이 없습니다. 아래 지도로 확인해 주세요.'],
+  'sdk-failed': ['사용 불가', '카카오 로드뷰를 불러오지 못했습니다. 아래 지도로도 볼 수 있습니다.'],
+  'search-failed': ['사용 불가', '촬영 지점을 찾지 못했습니다. 카카오 서버가 답하지 않습니다.'],
+  'image-failed': ['사용 불가', '로드뷰 사진을 받지 못했습니다. 아래 카카오 로드뷰로도 볼 수 있습니다.'],
+};
 
 function cheongyakStatus(c: CheongyakItem): string {
   // 원자료의 경쟁률은 단위가 확인되지 않았고 보도된 결과와 크게 다른 값이 있어 표시하지 않는다.
@@ -186,7 +199,7 @@ export class MapUI {
   private aptsNote = '';
   private reportsFailed = false;
   private scoreHistoryOpen = false;
-  private cykView: 'notices' | 'remainders' | 'collected' = 'notices';
+  private cykView: 'notices' | 'generals' | 'remainders' | 'collected' = 'notices';
   private cykQuery = '';
   private cykLimit = 30;
   private subscriptions: SubscriptionBook | null = null;
@@ -240,8 +253,8 @@ export class MapUI {
     this.bindEvents();
   }
 
-  private coreState({ regions, development, cheongyak, weights, sourceMode, fetchedAt }: CoreDataset) {
-    return { regions, development, cheongyak, weights, sourceMode, fetchedAt };
+  private coreState({ regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource }: CoreDataset) {
+    return { regions, development, cheongyak, weights, sourceMode, fetchedAt, monthlySource };
   }
 
   private get searchEngine(): UnifiedSearchEngine {
@@ -414,7 +427,14 @@ export class MapUI {
       ? ''
       : this.scoreHistoryOpen
         ? `<strong>과거 기록입니다. 지금의 순위나 투자 의견이 아닙니다.</strong> ${esc(this.state.dataDates.score || '계산일 미상')}에 kr-realestate 서버(ScorerV3)가 계산한 값입니다${inflated ? `. ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 부풀어 있습니다` : ''}. 순위 없이 이름순으로 보입니다.`
-      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. ${staleMonths ? `월간 시세도 ${staleMonths}개 지역이 45일 넘게 지나 순위를 매기지 않고 이름순으로 보입니다: ` : '월간 시세: '}${esc(this.monthCoverage())}.`;
+      : `<strong>매수·매도 의견과 등급을 표시하지 않습니다.</strong> 지역 점수가 ${esc(this.state.dataDates.score || '미상')} 계산값이고${inflated ? `, ${inflated}개 지역은 같은 개발 사업을 여러 번 세어 점수가 부풀었습니다` : ' 이후 갱신되지 않았습니다'}. ${staleMonths ? `월간 시세도 ${staleMonths}개 지역이 45일 넘게 지나 순위를 매기지 않고 이름순으로 보입니다: ` : '월간 시세: '}${esc(this.monthCoverage())}.${this.seoulNote()}`;
+  }
+
+  /** 서울 월간 시세의 공식 출처와 아직 덜 신고된 달 */
+  private seoulNote(): string {
+    const m = this.state.monthlySource;
+    if (!m) return '';
+    return ` 서울 25개 구는 <a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.name)}</a>(${esc(m.date)} 기준)로 계산했습니다${m.partialMonth ? `. ${esc(m.partialMonth)}은 신고 기한이 남아 건수가 늘 수 있습니다` : ''}.`;
   }
 
   private renderSourcePill(): void {
@@ -1108,6 +1128,7 @@ export class MapUI {
       .filter((name) => name && (this.state.regions.some((r) => r.region === name) || this.aptCountByRegion.has(name)));
     const raw = d.rows.find((r) => r.region === region) ?? d.rows[0];
     const content = document.getElementById('drawer-content')!;
+    this.stopRoadview();
     content.innerHTML = `
       <div class="dev-head">${this.devLevelBadge(d)}<button type="button" class="drawer-link-btn" id="btn-dev-clear">선택 해제</button></div>
       <p class="dev-text">${esc(fact?.summary ?? '이 사업의 설명은 아직 확인되지 않았습니다.')}</p>
@@ -1169,12 +1190,12 @@ export class MapUI {
     const words = this.cykQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matches = (text: string) => { const t = text.toLowerCase(); return words.every((w) => t.includes(w)); };
     const src = (s: OfficialSet) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a> ${esc(s.date)} 기준`;
-    const { notices, types, remainders } = book.sources;
+    const { notices, types, results: general, remainders } = book.sources;
     const num = (v: number | null) => (v == null ? '미상' : v.toLocaleString('ko-KR'));
     let note: string;
     let cards: string[];
     if (this.cykView === 'notices') {
-      note = `<strong>${esc(notices.date)}까지 올라온 공고입니다.</strong> 그 뒤 공고는 공식 파일이 아직 갱신되지 않아 없습니다. ${book.from}년 이후 공고만 담았습니다. 분양 최고가는 공고에 적힌 금액이며 시세가 아닙니다.<br>출처: ${src(notices)}, ${src(types)}`;
+      note = `<strong>${esc(notices.date)}까지 올라온 공고입니다.</strong> 그 뒤 공고는 공식 파일이 아직 갱신되지 않아 없습니다. ${book.from}년 이후 공고만 담았습니다. 분양 최고가는 공고에 적힌 금액이며 시세가 아닙니다. 경쟁률은 ${esc(general.date)}까지 발표된 일반공급 결과이고, 공급은 특별공급에서 넘어온 세대를 포함할 수 있습니다.<br>출처: ${src(notices)}, ${src(types)}, ${src(general)}`;
       cards = book.notices.filter((n) => matches(`${n.name} ${n.area} ${n.location} ${n.houseManageNo}`)).map((n) => {
         const priceLabel = n.lease === '분양주택' ? '분양 최고가' : '공급금액 최고';
         const results = n.types.map((t) => book.result({ houseManageNo: n.houseManageNo, pblancNo: n.pblancNo, category: 'general', state: '', type: t.type }));
@@ -1188,7 +1209,7 @@ export class MapUI {
             <div class="cyk-body">
               <p>${esc(n.location)}</p>
               <p>주택관리번호 ${esc(n.houseManageNo)} · 공고 ${esc(n.announced || '미상')} · 발표 ${esc(n.winners || '미상')} · 입주 ${esc(n.moveIn || '미상')} · ${esc(n.lease)}</p>
-              <p class="cyk-result">${esc(results[0] ? resultText(results[0]) : '주택형 자료 없음')}</p>
+              <p class="cyk-result">${results.every((x) => x.status === 'unreported') ? esc(results[0] ? resultText(results[0]) : '주택형 자료 없음') : `<strong>일반공급 결과</strong><br>${n.types.map((t, i) => `${esc(t.type)} ${esc(resultText(results[i]))}`).join('<br>')}`}</p>
               <table><thead><tr><th>주택형</th><th>일반</th><th>특별</th><th>${priceLabel}</th></tr></thead><tbody>${n.types
                 .map((t) => `<tr><td>${esc(t.type)}</td><td>${num(t.general)}</td><td>${num(t.special)}</td><td>${maxPriceText(t.maxPriceMan)}</td></tr>`)
                 .join('')}</tbody></table>
@@ -1196,6 +1217,13 @@ export class MapUI {
             </div>
           </details>`;
       });
+    } else if (this.cykView === 'generals') {
+      note = `<strong>${esc(general.date)}까지 발표된 일반공급 결과 중 공고 파일에 없는 것입니다.</strong> 공고 파일이 ${esc(notices.date)}에서 멈춰 단지 이름이 없으므로 번호로만 보입니다. 이름은 청약홈 공고에서 확인해 주세요. 접수 0은 실제로 0건이라고 발표된 값입니다.<br>출처: ${src(general)}`;
+      cards = book.generals.filter((g) => !g.hasNotice && matches(`${g.houseManageNo} ${g.pblancNo}`)).map((g) => `
+        <details class="mini-card cyk-card" data-house="${esc(g.houseManageNo)}">
+          <summary><span class="mc-region">일반공급 결과 · 주택형 ${g.types.length}개</span><span class="mc-title">주택관리번호 ${esc(g.houseManageNo)}</span></summary>
+          <div class="cyk-body">${g.types.map((t) => `<p><strong>${esc(t.type)}</strong> ${esc(resultText(t.result))}</p>`).join('')}<a href="${esc(g.url)}" target="_blank" rel="noopener noreferrer">청약홈 공고 열기</a></div>
+        </details>`);
     } else {
       note = `<strong>${esc(remainders.date)}까지 발표된 잔여세대 접수 결과입니다.</strong> 이 파일에는 단지 이름과 지역이 없고 분양 공고 파일에도 같은 번호가 없어 번호로만 보입니다. 접수 0은 실제로 0건이라고 발표된 값입니다. ${book.from}년 이후만 담았습니다.<br>출처: ${src(remainders)}`;
       cards = book.remainders.filter((r) => matches(`${r.houseManageNo} ${r.pblancNo} ${r.types.map((t) => t.type).join(' ')}`)).map((r) => `
@@ -1578,6 +1606,7 @@ export class MapUI {
       this.renderComplexList();
       this.renderRegionList();
       document.body.classList.remove('drawer-open');
+      this.stopRoadview();
       this.drawerEl.classList.remove('open');
       this.drawerEl.setAttribute('aria-hidden', 'true');
       this.setDrawerPeek(false);
@@ -1597,11 +1626,13 @@ export class MapUI {
     if (this.state.sourceMode === 'snapshot') return;
     fetchLiveRegionDetail(r.region).then((live) => {
       if (!live || this.selectedRegion !== r) return;
-      if (live.monthly.length) r.monthlyHistory = live.monthly;
+      // 서버의 월간 자료가 저장본보다 오래됐으면 쓰지 않는다
+      const newer = (live.monthly.at(-1)?.year_month ?? '') > (r.monthlyHistory.at(-1)?.year_month ?? '');
+      if (newer) r.monthlyHistory = live.monthly;
       if (live.development.length) r.devProjects = uniqueProjects(live.development);
       if (live.cheongyak.length) r.cheongyakItems = live.cheongyak;
       const canvas = document.getElementById('detail-price-chart') as HTMLCanvasElement | null;
-      if (canvas && live.monthly.length) {
+      if (canvas && newer) {
         renderPriceTrendChart(canvas, live.monthly, GRADE_STYLES[r.gradeKey].color, this.mood === 'night');
       }
     });
@@ -1670,13 +1701,13 @@ export class MapUI {
     return `
       <div class="rv-head">
         <span>현장 외관 · 로드뷰</span>
-        <span class="rv-tag ${hasKey ? 'live' : ''}">${hasKey ? '360°' : '외부 연결'}</span>
+        <span class="rv-tag" id="kakao-roadview-tag">${hasKey ? '불러오는 중' : '외부 연결'}</span>
       </div>
       ${
         hasKey
           ? `<div class="rv-stage-wrap">
                <div id="kakao-roadview-stage" class="rv-stage"></div>
-               <div id="kakao-roadview-status" class="rv-status">주변 360° 로드뷰 불러오는 중…</div>
+               <div id="kakao-roadview-status" class="rv-status" role="status">로드뷰를 불러오는 중입니다.</div>
              </div>`
           : `<div class="rv-note">실제 정문·외벽·상가·도로 분위기는 아래 로드뷰/지도에서 바로 확인할 수 있습니다. <span class="rv-note-sub">(앱 내 360° 뷰어는 <code>VITE_KAKAO_JS_KEY</code> 연결 시 자동 활성화)</span></div>`
       }
@@ -1692,12 +1723,26 @@ export class MapUI {
     return this.selectedBuilding ?? this.activeAnalysis?.location ?? null;
   }
 
+  private stopRoadview: () => void = () => {};
+
+  /** 앞 로드뷰를 멈추고 지금 위치의 것을 띄운다. 사진이 들어온 뒤에만 360° 라고 적는다. */
   private mountRoadview(): void {
+    this.stopRoadview();
+    this.stopRoadview = () => {};
     const loc = this.roadviewPosition();
     const stage = document.getElementById('kakao-roadview-stage');
-    if (!loc || !stage) return;
-    const token = `${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`;
-    void mountKakaoRoadview(stage, document.getElementById('kakao-roadview-status'), loc.lat, loc.lng, token);
+    const tag = document.getElementById('kakao-roadview-tag');
+    const status = document.getElementById('kakao-roadview-status');
+    if (!loc || !stage || !tag || !status) return;
+    this.stopRoadview = mountRoadview(stage, loc, (state) => {
+      const [label, text] = ROADVIEW_TEXT[state];
+      stage.dataset.state = state;
+      tag.textContent = label;
+      tag.classList.toggle('live', state === 'ready');
+      status.classList.toggle('hidden', state === 'ready');
+      status.innerHTML = `<span>${text}</span>${/failed/.test(state) ? '<button type="button" class="drawer-link-btn" id="btn-retry-roadview">다시 시도</button>' : ''}`;
+      status.querySelector('#btn-retry-roadview')?.addEventListener('click', () => this.mountRoadview());
+    });
   }
 
   private bindRetry(container: HTMLElement): void {
@@ -2441,11 +2486,13 @@ export class MapUI {
                </div>
              </div>`
           : '';
+        this.stopRoadview();
         content.innerHTML = `${dongChipsHtml}${this.renderRegionAptsSectionHtml(this.unscoredRegionName, this.aptDongFilter)}${this.renderRelatedRegionItemsHtml(this.unscoredRegionName)}`;
         this.bindRegionDrawerLinks(content, this.unscoredRegionName);
         return;
       }
 
+      this.stopRoadview();
       content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${roadviewHtml}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
       const vh = document.getElementById('valuation-host');
       if (vh) this.bindValuationEvents(vh);
@@ -2562,7 +2609,7 @@ export class MapUI {
         <div class="kpi-box"><div class="kb-label">평균 매매 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.avgPrice, 2, '억')}</div></div>
         <div class="kpi-box"><div class="kb-label">전세가율</div><div class="kb-val">${fmt(r.jeonseRate, 1, '%')}</div></div>
         <div class="kpi-box"><div class="kb-label">가격 모멘텀 (${esc(r.quality.scoreDate.slice(2) || '미상')})</div><div class="kb-val">${momentum}</div></div>
-        <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
+        <div class="kpi-box"><div class="kb-label">거래량 (${esc(r.quality.month || '월 미상')}${r.quality.month === this.state.monthlySource?.partialMonth ? ', 신고 중' : ''})</div><div class="kb-val">${fmt(r.tradeCount, 0, '건')}</div></div>
       </div>
 
       ${regionAptsHtml}
@@ -2597,6 +2644,7 @@ export class MapUI {
          </details>`
       : macroSectionInner;
 
+    this.stopRoadview();
     content.innerHTML = `
       ${breadcrumbHtml}
       ${buildingHeroHtml}

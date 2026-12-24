@@ -118,24 +118,6 @@ function areaPriceScale(targetSqm: number, refSqm: number, isPrime: boolean): nu
   return Math.pow(ratio, elasticity);
 }
 
-/**
- * Compute damped annualized recent price slope from 12-month monthly history.
- */
-function computeRecentTrendPct(region: EnrichedRegion | null): number | null {
-  if (!region || region.quality.monthlyStale) return null;
-  const hist = region?.monthlyHistory || [];
-  if (hist.length >= 6) {
-    const sorted = [...hist].sort((a, b) => a.year_month.localeCompare(b.year_month));
-    const end = sorted[sorted.length - 1]?.avg_price;
-    const start = sorted[Math.max(0, sorted.length - 7)]?.avg_price;
-    if (end && start && start > 0) {
-      const chg6m = ((end - start) / start) * 100;
-      return clamp(chg6m, -10, 14);
-    }
-  }
-  return null;
-}
-
 export function calculateFairValue(
   input: {
     region: EnrichedRegion | null;
@@ -347,9 +329,8 @@ export function calculateFairValue(
   const conversionRatePct = clamp(4.55 + (interestRatePct - 3.8) * 0.22, 3.8, 5.4);
 
   // Expected long-term nominal growth (g) driven by location + ScorerV3 + prime tier
-  const trend6m = computeRecentTrendPct(region);
   const expGrowthPct = clamp(
-    0.85 + (loc.total - 60) * 0.02 + (isPrime ? 0.5 : 0) + (trend6m ?? 0) * 0.05,
+    0.85 + (loc.total - 60) * 0.02 + (isPrime ? 0.5 : 0),
     0.4,
     2.6
   );
@@ -372,7 +353,7 @@ export function calculateFairValue(
   if (incomePrice == null) omitted.push('전세 환산 방식 (쓸 수 있는 전세 자료 없음)');
 
   // ------------------------------------------------------------------
-  // Method 3: 모멘텀·수급 보정법 (Recent 12m Trend + KB수급지수 + 개발호재)
+  // Method 3: 모멘텀·수급 보정법 (KB수급지수 + 개발호재)
   // ------------------------------------------------------------------
   const factorOf = (key: string, field: 'score' | 'value'): number | null => {
     if (!region?.quality.reliable) return null;
@@ -382,14 +363,14 @@ export function calculateFairValue(
   const kbSupply = factorOf('KB수급지수', 'value');
   const devScore = factorOf('개발호재', 'score');
   if (region && !region.quality.reliable) omitted.push('KB수급·개발호재 (지역 점수 자료가 오래됐거나 중복 집계됨)');
-  if (region?.quality.monthlyStale) omitted.push(`최근 추세 (월간 시세가 ${region.quality.month || '미상'}까지)`);
-  const hasMomentum = trend6m != null || kbSupply != null || devScore != null;
+  // 월평균 추세는 시간순 검증에서 이후 가격과 관계가 없어 쓰지 않는다 (scripts/holdout-score.py)
+  if (region) omitted.push('최근 추세 (지난 자료로 시험했을 때 이후 가격을 맞히지 못함)');
+  const hasMomentum = kbSupply != null || devScore != null;
   const momPrice = hasMomentum
     ? hedonicPrice *
       Math.exp(
         (kbSupply == null ? 0 : clamp((kbSupply - 100) * 0.0008, -0.03, 0.038)) +
-          (devScore == null ? 0 : clamp((devScore - 4) * 0.006, -0.015, 0.025)) +
-          (trend6m == null ? 0 : clamp(trend6m * 0.0032, -0.035, 0.048))
+          (devScore == null ? 0 : clamp((devScore - 4) * 0.006, -0.015, 0.025))
       )
     : null;
 
@@ -408,7 +389,7 @@ export function calculateFairValue(
       label: '추세 보정',
       price: momPrice,
       w: wM,
-      summary: ['위 값에 곱함', trend6m == null ? '' : `추세 ${trend6m >= 0 ? '+' : ''}${trend6m.toFixed(1)}%`, kbSupply == null ? '' : `KB수급 ${kbSupply.toFixed(0)}`]
+      summary: ['위 값에 곱함', kbSupply == null ? '' : `KB수급 ${kbSupply.toFixed(0)}`]
         .filter(Boolean)
         .join(' · '),
     },

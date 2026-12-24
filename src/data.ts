@@ -14,6 +14,7 @@ import type {
   RawFactor,
   RawRegion,
   RealAptComplex,
+  MonthlySource,
   RegionMonthlyBundle,
   SnapshotPayload,
   WeightRow,
@@ -29,6 +30,7 @@ export interface CoreDataset {
   weights: WeightRow[];
   scoreDate: string;
   cheongyakEnd: string;
+  monthlySource?: MonthlySource;
 }
 
 export interface CoreBundle {
@@ -335,6 +337,7 @@ function buildCore(
     development: devRaw,
     cheongyak: cykRaw,
     weights: weightsRaw,
+    monthlySource: snapshot.monthlySource,
     scoreDate: latestDay(enriched.map((r) => r.scoredAt)),
     cheongyakEnd: latestDay(cykRaw.map((c) => c.pblanc_end || '')),
   };

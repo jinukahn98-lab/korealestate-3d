@@ -36,16 +36,24 @@ const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=me
 /** 페이지 안에서 도는 가짜 카카오 SDK. window.__qa 로 실패·응답 보류를 조절한다. */
 function stubKakao(places) {
   window.__KAKAO_JS_KEY__ = 'test';
-  window.__qa = { hold: false, held: [], fail: false, panos: [], searches: [], addresses: [] };
+  window.__qa = { hold: false, held: [], fail: false, panos: [], searches: [], addresses: [], search: 'ok', viewers: 0, shots: 0 };
   class LatLng { constructor(lat, lng) { this.lat = lat; this.lng = lng; } getLat() { return this.lat; } getLng() { return this.lng; } }
   window.kakao = { maps: {
     load: (cb) => cb(),
     LatLng,
     Roadview: class {
-      constructor(el) { this.el = el; }
-      setPanoId(_, p) { this.el.dataset.pano = `${p.lat},${p.lng}`; window.__qa.panos.push([p.lat, p.lng]); }
+      constructor(el) { this.el = el; window.__qa.viewers++; }
+      relayout() {}
+      // 실제 뷰어처럼 여섯 면을 미리 받아 모두 성공했을 때만 넣고, 하나라도 실패하면 아무 말 없이 비워 둔다.
+      setPanoId(id, p) {
+        this.el.dataset.pano = `${p.lat},${p.lng}`; window.__qa.panos.push([p.lat, p.lng]);
+        const n = ++window.__qa.shots;
+        this.el.innerHTML = ['left', 'front', 'right', 'back', 'top', 'bottom'].map((f) => `<div data-face="${f}" style="position:absolute;inset:0"></div>`).join('');
+        Promise.all([...this.el.children].map((d) => new Promise((yes, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => yes([d, i]); i.onerror = no; i.src = `https://map.kakaocdn.net/map_roadview/qa/${id}/${p.lat}_${n}_cube/${d.dataset.face}_1200.jpg`; })))
+          .then((all) => all.forEach(([d, i]) => { i.style.cssText = 'width:100%;height:100%'; d.append(i); }), () => {});
+      }
     },
-    RoadviewClient: class { getNearestPanoId(p, r, cb) { setTimeout(() => cb(1), 30); } },
+    RoadviewClient: class { getNearestPanoId(p, r, cb) { const m = window.__qa.search; if (m !== 'hang') setTimeout(() => cb(m === 'none' ? null : 1), 30); } },
     services: { Geocoder: class {
       // 실제 주소 검색처럼 지번이 다른 이웃 주소도 섞어 돌려준다. 고르는 쪽이 걸러야 한다.
       addressSearch(q, cb) {
@@ -107,6 +115,14 @@ async function open({ before = null, mobile = false, live = 'real', raw = false,
     page.osm.calls++;
     return page.osm.mode === 'fail' ? r.abort() : r.fulfill({ json: [] });
   });
+  // 로드뷰 사진: ok 정상 · one 한 면만 실패 · cors 다른 출처만 허용 · hang 답이 없음
+  page.rv = { mode: 'ok', asked: 0 };
+  await page.route('https://map.kakaocdn.net/map_roadview/**', (r) => {
+    page.rv.asked++;
+    if (page.rv.mode === 'hang') return;
+    if (page.rv.mode === 'one' && /front_/.test(r.request().url())) return r.abort('failed');
+    return r.fulfill({ contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': page.rv.mode === 'cors' ? 'https://other.example' : '*' }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#3b7a57"/></svg>' });
+  });
   if (typeof live === 'function') await page.route(/workers\.dev\/api\//, (r) => {
     const path = new URL(r.request().url()).pathname, results = live(path);
     return results ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { results } }) : r.fulfill({ status: 404 });
@@ -142,6 +158,11 @@ async function pick(page, name, dong, region) {
   await card.evaluate((el) => el.click());
 }
 
+const rvState = (page, want, timeout = 15000) => page.waitForFunction((w) => document.getElementById('kakao-roadview-stage')?.dataset.state === w, want, { timeout });
+const rv = (page) => page.evaluate(() => {
+  const q = (id) => document.getElementById(id), tag = q('kakao-roadview-tag');
+  return { state: q('kakao-roadview-stage')?.dataset.state, tag: tag?.textContent, live: tag?.classList.contains('live'), covered: !q('kakao-roadview-status')?.classList.contains('hidden'), text: q('kakao-roadview-status')?.innerText, views: document.querySelectorAll('.rv-view').length, faces: [...document.querySelectorAll('.rv-view img')].filter((i) => i.complete && i.naturalWidth > 1).length, links: document.querySelectorAll('#roadview-host .rv-links a').length };
+});
 const state = (page) => page.evaluate(() => {
   const text = (id) => document.getElementById(id)?.innerText || '';
   const pin = document.querySelector('.picked-pin');
@@ -152,7 +173,7 @@ const state = (page) => page.evaluate(() => {
     basis: text('building-basis'), detail: m.getSource('building-detail')?.serialize().data.features?.length ?? 0,
     amenities: document.querySelectorAll('.amenity-row').length,
     links: [...document.querySelectorAll('#roadview-host a')].map((a) => decodeURIComponent(a.href)),
-    pano: document.getElementById('kakao-roadview-stage')?.dataset.pano?.split(',').map(Number) ?? null,
+    pano: document.querySelector('.rv-view')?.dataset.pano?.split(',').map(Number) ?? null,
     pin: !!pin,
     rings: m.queryRenderedFeatures({ layers: ['analysis-rings-fill', 'analysis-rings-line', 'complex-halos-fill'].filter((id) => m.getLayer(id) && m.getLayoutProperty(id, 'visibility') !== 'none') }).length,
     center: [m.getCenter().lat, m.getCenter().lng],
@@ -173,7 +194,7 @@ function ok(cond, msg, detail) { if (!cond) throw new Error(`${msg}${detail === 
 /** 핀·원·로드뷰·점수가 모두 같은 자리인지 */
 async function expectResolved(page, at) {
   await settle(page);
-  await page.waitForFunction(() => document.getElementById('kakao-roadview-stage')?.dataset.pano);
+  await page.waitForFunction(() => document.querySelector('.rv-view')?.dataset.pano);
   const s = await state(page);
   ok(s.pin, '핀 없음'); ok(near(s.pano, at), '로드뷰 위치', s.pano);
   ok(near(await ringCenter(page), at), '원 중심', await ringCenter(page));
@@ -223,12 +244,12 @@ const tests = {
     await page.evaluate(() => document.getElementById('btn-score-history').click()); ok(!/90\.8점/.test(await page.evaluate(() => document.getElementById('region-list').innerText)), '돌아가기');
     ok(!(await visible(page, '#grade-chips')) && !(await visible(page, '.tab-item[data-tab="sim"]')), '등급 필터·가중치가 보임');
     const note = await page.evaluate(() => document.getElementById('score-note').innerText);
-    ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-05 42곳/.test(note), '기준일·중복·시세 범위 안내', note);
+    ok(/2026-06-23/.test(note) && /9개 지역/.test(note) && /2026-11 25곳/.test(note) && /2026-05 29곳/.test(note) && /서울 25개 구는\s+서울시 부동산 실거래가/.test(note) && /2026-12-24 기준/.test(note) && /2026-11은 신고 기한이 남아/.test(note), '기준일·중복·시세 범위 안내', note);
     await shot(page, 'score-hold');
     await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 강남구"]').click());
     await page.waitForSelector('#region-quality');
     const d = await page.evaluate(() => ({ why: document.getElementById('region-quality').innerText, all: document.getElementById('drawer-content').innerText, eye: document.getElementById('d-eyebrow').innerText, kpi: document.getElementById('brand-kpis').innerText }));
-    ok(/8건으로 셌지만 고유 사업은 1건/.test(d.why) && /월간 시세가 2026-06까지/.test(d.why), '중복 설명', d.why);
+    ok(/8건으로 셌지만 고유 사업은 1건/.test(d.why), '중복 설명', d.why); ok(/평균 매매 \(2026-11\)/.test(d.all) && /29\.13억/.test(d.all) && /거래량 \(2026-11, 신고 중\)/.test(d.all), '새 월간 시세', d.all.slice(0, 600));
     ok(!/90\.8/.test(d.all) && !/강력매수|판단 보류|✅|🔥/.test(d.all) && !/RANK/.test(d.eye), '상세에 의견·순위가 보임', d.eye); ok(/개발 사업 12/.test(d.kpi), '고유 사업 수', d.kpi);
     await shot(page, 'score-hold-region');
   },
@@ -266,7 +287,9 @@ const tests = {
     const text = () => page.evaluate(() => { document.querySelectorAll('.cyk-card').forEach((d) => (d.open = true)); return document.getElementById('cyk-list').innerText; });
     await cyk('notices'); await page.waitForSelector('.cyk-card', { state: 'attached', timeout: 20000 });
     await cyk('notices', '2025000560'); let t = await text();
-    ok(/시티오씨엘 8단지/.test(t) && /2025-11-28까지/.test(t) && /자료 기준일 2025-11-28에는 발표 전/.test(t) && /6억 7,080만원/.test(t) && /시세가 아닙니다/.test(t) && !/접수 0/.test(t), '공고', t.slice(0, 700)); await shot(page, 'cyk-notice');
+    ok(/시티오씨엘 8단지/.test(t) && /2025-11-28까지/.test(t) && /2026-10-22까지 발표된 일반공급/.test(t) && /084\.9771A 공급 507 · 접수 301 · 206세대 미달/.test(t) && /059\.9801 공급 73 · 접수 534 · 1순위 해당지역 6\.22 대 1/.test(t) && /6억 7,080만원/.test(t) && /시세가 아닙니다/.test(t) && !/접수 0/.test(t), '공고', t.slice(0, 700)); await shot(page, 'cyk-notice');
+    await cyk('generals', '2026000404'); t = await text();
+    ok(/060\.9495A 공급 2 · 접수/.test(t) && /2026-10-22까지/.test(t) && /번호로만/.test(t) && !/시티오/.test(t), '새 경쟁률', t.slice(0, 500)); await shot(page, 'cyk-general');
     await cyk('remainders', '2026910218'); t = await text();
     ok(/084\.5396A 공급 2 · 접수 0 · 2세대 미달/.test(t) && /2026-08-18까지/.test(t) && /번호로만/.test(t), '잔여세대', t.slice(0, 500)); await shot(page, 'cyk-remainder');
     ok((await page.evaluate(() => [...document.querySelectorAll('#cyk-list .data-note a')].map((a) => a.href))).join().includes('15128190'), '출처 링크');
@@ -404,10 +427,45 @@ const tests = {
     const url = /tiles\.openfreemap\.org\/planet\/.*\/14\/\d+\/\d+\.pbf/;
     await page.route(url, (r) => r.abort());
     await pick(page, '은마', '대치동', '강남구'); await settle(page, '주변 시설을 불러오지 못해');
-    await page.waitForFunction(() => document.getElementById('kakao-roadview-stage')?.dataset.pano);
+    await page.waitForFunction(() => document.querySelector('.rv-view')?.dataset.pano);
     const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/\/ (90|100)/.test(s.val), '점수가 보임'); ok(s.amenities === 0, '시설이 보임');
     await page.unroute(url); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click());
     await expectResolved(page, EUNMA);
+  },
+  '로드뷰: 같은 시점에서 24번 빨리 넘겨도 마지막 단지 사진만': async (page) => {
+    const view = () => page.evaluate(() => { const m = window.__map; return [m.getCenter().lng, m.getCenter().lat, m.getZoom()].map((v) => +v.toFixed(4)); });
+    await page.evaluate(() => window.__map.jumpTo({ center: [127.0276, 37.4979], zoom: 14.3, pitch: 45 })); const from = await view();
+    ok(from[2] === 14.3, '시작 시점', from);
+    const picks = [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구']];
+    for (let i = 0; i < 24; i++) { await pick(page, ...picks[i % 2]); await page.waitForTimeout(i % 5 * 60); }
+    await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'ready'); await page.waitForTimeout(1200);
+    const r = await rv(page), s = await state(page);
+    ok(r.tag === '360°' && r.live && r.faces === 6 && r.views === 1 && !r.covered, '마지막 화면', r); ok(near(s.pano, EUNMA) && s.pin, '마지막 단지', s.pano);
+    ok(await page.evaluate(() => window.__qa.viewers) < 25, '취소된 전환도 뷰어를 만듦'); await shot(page, 'rv-rapid');
+  },
+  '로드뷰: 한 면이라도 실패하면 360°라 하지 않고, 다시 시도하면 나옴': async (page) => {
+    for (const mode of ['one', 'cors']) {
+      page.rv.mode = mode; const n = await page.evaluate(() => window.__qa.viewers);
+      await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'image-failed', 25000); const r = await rv(page);
+      ok(r.tag === '사용 불가' && !r.live && r.covered && r.views === 0 && /사진을 받지 못/.test(r.text) && r.links >= 2, mode, r);
+      ok(await page.evaluate(() => window.__qa.viewers) - n === 2, '시도 횟수'); await shot(page, `rv-${mode}`);
+      const s = await state(page); ok(s.pin && s.amenities > 0 && /\/ (90|100)/.test(s.val), '핀·시설·점수는 그대로', s.val.slice(0, 80));
+      page.rv.mode = 'ok'; await page.evaluate(() => document.getElementById('btn-retry-roadview').click()); await rvState(page, 'ready'); ok((await rv(page)).tag === '360°', '다시 시도');
+      await pick(page, '신동아', '수서동', '강남구'); await rvState(page, 'ready');
+    }
+  },
+  '로드뷰: 답이 없으면 기다리는 중이라 하고 제한 시간 뒤 안내, 실패 중에 넘기면 새 단지만': async (page) => {
+    page.rv.mode = 'hang'; await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'loading'); await page.waitForTimeout(1500);
+    let r = await rv(page); ok(r.tag === '불러오는 중' && r.covered && !r.live, '기다리는 중', r); await rvState(page, 'image-failed', 25000);
+    await page.evaluate(() => document.getElementById('btn-retry-roadview').click()); await page.waitForTimeout(1200); page.rv.mode = 'ok';
+    await pick(page, '신동아', '수서동', '강남구'); await rvState(page, 'ready'); await page.waitForTimeout(10000);
+    r = await rv(page); ok(r.state === 'ready' && r.tag === '360°' && r.views === 1, '앞 단지의 늦은 실패가 덮음', r);
+  },
+  '로드뷰: 촬영 지점이 없거나 검색이 멈추면 그대로 알림, 닫으면 멈춤': async (page) => {
+    await page.evaluate(() => { window.__qa.search = 'none'; }); await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'no-pano'); ok((await rv(page)).tag === '촬영 지점 없음', '없음');
+    await page.evaluate(() => { window.__qa.search = 'hang'; }); await pick(page, '신동아', '수서동', '강남구'); await rvState(page, 'search-failed', 25000); ok((await rv(page)).tag === '사용 불가', '검색 멈춤');
+    await page.evaluate(() => { window.__qa.search = 'ok'; }); await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'loading'); await page.evaluate(() => document.getElementById('btn-drawer-close').click());
+    const n = page.rv.asked; await page.waitForTimeout(1500); ok(page.rv.asked === n && !(await page.$('.rv-view')), '닫은 뒤에도 요청', page.rv.asked - n);
   },
   '바로 닫기: 원이 남지 않음': async (page) => {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
@@ -428,7 +486,7 @@ const tests = {
     await page.evaluate(() => { window.__qa.hold = false; window.__qa.held.forEach(([, f]) => f()); });
     await settle(page);
     await page.waitForFunction(() => window.__map.queryRenderedFeatures({ layers: ['complex-halos-fill'] }).length && window.__map.queryRenderedFeatures({ layers: ['analysis-rings-fill'] }).length && ['complex-halos-fill', 'analysis-rings-fill'].every((id) => window.__map.getLayoutProperty(id, 'visibility') !== 'none'), null, { timeout: 30000 });
-    s = await state(page); ok(near(s.pano, EUNMA), '확정 후 로드뷰', s.pano);
+    await rvState(page, 'ready'); s = await state(page); ok(near(s.pano, EUNMA), '확정 후 로드뷰', s.pano);
     await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(1500);
     s = await state(page); ok(s.rings === 0, `닫은 뒤 원 ${s.rings}개`); await shot(page, 'flagship-closed');
   },
