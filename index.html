@@ -249,6 +249,17 @@
     </div>
   </aside>
 
+  <!-- ============== SELECTED APARTMENT ============== -->
+  <div id="picked-bar" class="picked-bar hidden" role="group" aria-label="선택 단지">
+    <button id="btn-return-picked" type="button" class="picked-return" aria-describedby="picked-note" aria-keyshortcuts="Alt+S" title="선택 단지로 돌아가기 (Alt+S)">
+      <span class="pb-mark" aria-hidden="true"></span>
+      <span class="pb-kind">선택 단지</span>
+      <span class="pb-name" id="picked-name"></span>
+      <span class="pb-go" aria-hidden="true">돌아가기</span>
+    </button>
+    <span id="picked-note" class="picked-note" role="status"></span>
+  </div>
+
   <!-- ============== RIGHT DETAIL DRAWER ============== -->
   <aside id="detail-drawer" class="detail-drawer glass" aria-label="단지 및 지역 상세 분석" aria-hidden="true">
     <div class="drawer-head">
@@ -256,7 +267,7 @@
         <div class="drawer-eyebrow" id="d-eyebrow"></div>
         <h2 class="drawer-title" id="d-title" tabindex="-1"></h2>
       </div>
-      <button id="btn-drawer-peek" class="drawer-peek" type="button" aria-expanded="true" aria-controls="drawer-content">지도 보기</button>
+      <button id="btn-drawer-peek" class="drawer-peek" type="button" aria-expanded="true" aria-controls="drawer-content"><span class="peek-sheet">지도 보기</span><span class="peek-side">접기</span></button>
       <button id="btn-drawer-close" class="icon-btn" aria-label="상세 패널 닫기">✕</button>
     </div>
     <div id="drawer-content" class="drawer-content"></div>

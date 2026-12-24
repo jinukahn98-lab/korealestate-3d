@@ -75,6 +75,7 @@ async function bootstrap(): Promise<void> {
         onSelectRealApt: (apt, analysis) => ui?.openRealAptDrawer(apt, analysis),
         onSelectBuilding: (ctx) => ui?.openBuildingDrawer(ctx),
         onUpdateAnalysis: (analysis) => ui?.updateNearbyAnalysis(analysis),
+        onPicked: (place) => ui?.showPicked(place),
         onBuildingBasis: (basis) => ui?.showBuildingBasis(basis),
         onBasemapState: (state, retry) => ui?.setBasemapState(state, retry),
         onZoomChange: (zoom, isComplexView) => ui?.setZoomMode(zoom, isComplexView),

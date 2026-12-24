@@ -1,5 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import { BUILDING_FILTER, FLAT_FILTER, flatColor, buildingBasis, buildingPaint, detailFeatures, detailPaint, footprintsNear, type BuildingBasis } from './buildings';
+import { BUILDING_FILTER, FLAT_FILTER, flatColor, buildingBasis, buildingPaint, detailFeatures, detailPaint, footprintsNear, pinOutline, type BuildingBasis } from './buildings';
 import {
   CAMERA_PRESETS,
   COMPLEX_ZOOM_THRESHOLD,
@@ -23,6 +23,7 @@ import {
   type NearbyAnalysis,
 } from './geoAnalysis';
 import type { DevelopmentPlace } from './developments';
+import { pickedState, type PickedPlace } from './pickedPlace';
 import { showWhenTilesReady } from './mapReady';
 import { hoverLayers, pickHover, sameTarget, TOWER_LAYERS, type HoverTarget } from './hover';
 import { JOB_HUBS } from './locationData';
@@ -63,6 +64,8 @@ export interface MapCallbacks {
   onSelectRealApt: (apt: RealAptComplex | null, analysis: NearbyAnalysis | null) => void;
   onSelectBuilding: (ctx: PickedBuildingContext) => void;
   onUpdateAnalysis: (analysis: NearbyAnalysis) => void;
+  /** 지금 고른 단지와 위치 확인 상태. 고른 단지가 없으면 null */
+  onPicked: (place: PickedPlace | null) => void;
   /** 확정 위치 둘레 3D 건물의 근거. 선택이 바뀌면 null */
   onBuildingBasis: (basis: BuildingBasis | null) => void;
   onZoomChange: (zoom: number, isComplexView: boolean) => void;
@@ -99,6 +102,8 @@ const GRADE_COLORS = {
   hold: GRADE_STYLES.hold.color,
 };
 
+/** 선택 단지 표식 색. style.css 의 --picked 와 같다 */
+const PICKED_COLOR = '#c2005f';
 const OVERLAY_LAYERS = ['analysis-rings-fill', 'analysis-rings-line', 'analysis-lines-layer'];
 const DEVELOPMENT_LAYERS = ['area', 'other', 'outline', 'line', 'minor', 'stop', 'stop-name'].map((k) => `development-${k}`);
 
@@ -127,7 +132,7 @@ export class MapApp {
   private selectedRealAptId: string | null = null;
   private highlightRegion: string | null = null;
   private highlightDong: string | null = null;
-  private analysisTarget: (LocationTarget & { flagshipId?: string; fly: boolean; zoom: number }) | null = null;
+  private analysisTarget: (LocationTarget & { flagshipId?: string; fly: boolean; zoom: number; bearing?: number }) | null = null;
   private analysisAbort: AbortController | null = null;
   private activeAnalysisFilter: AmenityCategory | 'all' = 'all';
   private lastAnalysis: NearbyAnalysis | null = null;
@@ -162,6 +167,10 @@ export class MapApp {
   private orbitLast = 0;
   private complexMarkers: { marker: maplibregl.Marker; el: HTMLElement; complex: FlagshipComplex }[] = [];
   private pickedPinMarker: maplibregl.Marker | null = null;
+  /** 선택 표식과 겹쳐 감춘 대표 핀 */
+  private coveredPinId: string | null = null;
+  /** 고른 단지로 날아가는 중 */
+  private focusing: { at: { lng: number; lat: number }; zoom: number; bearing: number } | null = null;
   /** 지역 이름 → 경계 도형의 고정 ID */
   private regionFeatureId = new Map<string, string>();
   private readonly lite = window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
@@ -252,6 +261,7 @@ export class MapApp {
     this.map.on('zoomend', () => this.syncMarkerVisibility());
     this.map.on('moveend', () => this.syncMarkerVisibility());
 
+    this.map.on('moveend', () => { this.focusing = null; });
     this.map.on('idle', () => {
       this.syncMarkerVisibility();
       this.drawBuildingDetail();
@@ -349,6 +359,8 @@ export class MapApp {
   /** 상세 창을 내리거나 닫으면 보던 자리를 드러난 지도 가운데로 옮긴다. */
   public syncDrawerInset(): void {
     if (!this.sheetMode) return;
+    // 날아가는 중에 여백만 바꾸면 도중에 멈추므로 목적지로 다시 보낸다.
+    if (this.focusing) return this.focusOn(this.focusing.at, this.focusing.zoom, this.focusing.bearing);
     const open = document.body.classList.contains('drawer-open');
     this.map.easeTo({ padding: { top: open ? 72 : 0, bottom: open ? this.sheetHeight() : 0, left: 0, right: 0 }, duration: 300 });
   }
@@ -438,14 +450,14 @@ export class MapApp {
 
   private syncMarkerVisibility(): void {
     const show = this.toggles.complexPins && this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD;
-    const next = `${show}|${this.selectedComplexId}`;
+    const next = `${show}|${this.coveredPinId}`;
     if (next === this.markerState) return;
     this.markerState = next;
     for (const item of this.complexMarkers) {
-      item.el.classList.toggle('is-visible', show);
-      item.el.classList.toggle('is-selected', item.complex.id === this.selectedComplexId);
+      const on = show && item.complex.id !== this.coveredPinId;
+      item.el.classList.toggle('is-visible', on);
       // Force display:none so MapLibre Marker's inline opacity cannot leave pins visible at macro zoom
-      item.el.style.display = show ? 'inline-flex' : 'none';
+      item.el.style.display = on ? 'inline-flex' : 'none';
     }
   }
 
@@ -1179,6 +1191,13 @@ export class MapApp {
       },
       labelLayerId
     );
+    if (!this.map.getSource('picked-outline')) {
+      this.map.addSource('picked-outline', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, tolerance: 0 });
+    }
+    for (const [id, color, width] of [['picked-outline-halo', '#ffffff', 8], ['picked-outline-line', PICKED_COLOR, 4]] as const) {
+      if (this.map.getLayer(id)) this.map.removeLayer(id);
+      this.map.addLayer({ id, type: 'line', source: 'picked-outline', minzoom: 14, layout: { 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } }, labelLayerId);
+    }
     this.detailDrawn = false;
   }
 
@@ -1195,6 +1214,7 @@ export class MapApp {
     this.detailDrawn = true;
     const near = footprintsNear(this.map.querySourceFeatures('openmaptiles', { sourceLayer: 'building' }), at.lng, at.lat);
     source.setData(detailFeatures(near, at.lng, at.lat));
+    (this.map.getSource('picked-outline') as maplibregl.GeoJSONSource | undefined)?.setData(pinOutline(near, at.lng, at.lat));
     this.cb.onBuildingBasis(buildingBasis(near, at.lng, at.lat));
   }
 
@@ -1202,7 +1222,7 @@ export class MapApp {
     this.detailAt = at;
     this.detailDrawn = false;
     if (at) return;
-    (this.map.getSource('building-detail') as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] });
+    for (const id of ['building-detail', 'picked-outline']) (this.map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: [] });
     this.cb.onBuildingBasis(null);
   }
 
@@ -1418,6 +1438,7 @@ export class MapApp {
     this.clearPin();
     this.lastAnalysis = this.buildAnalysis(null, [], 'pending');
     this.renderAnalysisOverlay(null);
+    this.notifyPicked();
     return this.lastAnalysis;
   }
 
@@ -1428,6 +1449,48 @@ export class MapApp {
     this.analysisAbort = null;
     this.analysisTarget = null;
     this.lastAnalysis = null;
+    // 앞 단지로 날아가던 것도 멈춘다
+    if (this.focusing) this.map.stop();
+    this.notifyPicked();
+  }
+
+  private notifyPicked(): void {
+    const t = this.analysisTarget;
+    this.cb.onPicked(t && { name: t.name, dong: t.dong, state: pickedState(this.lastAnalysis) });
+  }
+
+  /** 지금 고른 단지의 확정된 위치로 지도를 옮긴다. 보던 방향은 그대로 둔다. 확정 전이면 움직이지 않는다. */
+  public returnToPicked(): boolean {
+    const loc = this.lastAnalysis?.location;
+    if (!loc || !this.analysisTarget) return false;
+    if (this.toggles.orbit) {
+      this.setOrbit(false);
+      window.dispatchEvent(new CustomEvent('kre:orbit-stopped'));
+    }
+    this.focusOn(loc, this.analysisTarget.zoom);
+    return true;
+  }
+
+  private focusOn(loc: { lng: number; lat: number }, zoom: number, bearing = this.map.getBearing()): void {
+    this.map.flyTo({
+      center: [loc.lng, loc.lat],
+      zoom,
+      pitch: 60,
+      bearing,
+      padding: { top: 72, bottom: this.sheetHeight() || 40, left: window.innerWidth >= 1024 ? 240 : 0, right: this.sheetMode || document.body.classList.contains('drawer-peek') ? 0 : 360 },
+      duration: 1000,
+    });
+    this.focusing = this.map.isMoving() ? { at: loc, zoom, bearing } : null;
+  }
+
+  /** 단지 선택만 푼다. 동 목록처럼 지역도 단지도 아닌 것을 고를 때 쓴다. */
+  public clearPicked(): void {
+    this.clearDevelopment();
+    this.selectedComplexId = null;
+    this.selectedRealAptId = null;
+    this.native3d.setSelectedComplex(null);
+    this.clearPickedPin();
+    this.syncSelectedAptStyle();
   }
 
   /** 위치를 확정하고 시설까지 받은 뒤 핀·반경·시설·점수·로드뷰를 한 번에 바꾼다. */
@@ -1444,6 +1507,8 @@ export class MapApp {
       analysis = this.buildAnalysis(null, [], found.status === 'error' ? 'location-error' : 'unresolved');
       if (found.status === 'unresolved') analysis.unresolved = found;
     } else {
+      // 지도는 위치가 확정된 뒤에만 움직인다. 추정 좌표나 동네 가운데로는 가지 않는다.
+      if (target.fly) this.focusOn(found, target.zoom, target.bearing);
       try {
         analysis = this.buildAnalysis(found, await loadPoisAround(found.lng, found.lat, 1250), 'ready');
       } catch (err) {
@@ -1456,6 +1521,7 @@ export class MapApp {
     this.lastAnalysis = analysis;
     this.renderAnalysisOverlay(analysis);
     this.cb.onUpdateAnalysis(analysis);
+    this.notifyPicked();
   }
 
   public retryAnalysis(): void {
@@ -1478,16 +1544,9 @@ export class MapApp {
       flagship.marker.setLngLat([loc.lng, loc.lat]);
       this.native3d.moveComplex(flagship.complex.id, loc.lng, loc.lat);
     }
-    if (!target.flagshipId) this.placePickedPin(loc.lng, loc.lat);
-    if (!target.fly) return;
-    const isWide = window.innerWidth >= 1024;
-    this.map.easeTo({
-      center: [loc.lng, loc.lat],
-      zoom: target.zoom,
-      pitch: 60,
-      padding: { top: 72, bottom: this.sheetHeight() || 40, left: isWide ? 240 : 0, right: this.sheetMode ? 0 : 360 },
-      duration: 750,
-    });
+    this.placePickedPin(loc.lng, loc.lat, target.name);
+    this.coveredPinId = flagship?.complex.id ?? null;
+    this.syncMarkerVisibility();
   }
 
   private buildAnalysis(location: ConfirmedLocation | null, pois: PoiFeature[], status: AnalysisStatus): NearbyAnalysis {
@@ -1676,22 +1735,25 @@ export class MapApp {
     lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures });
   }
 
-  private placePickedPin(lng: number, lat: number): void {
-    if (!this.pickedPinMarker) {
-      const el = document.createElement('div');
-      el.className = 'picked-pin';
-      el.innerHTML = '<span></span>';
-      this.pickedPinMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat([lng, lat])
-        .addTo(this.map);
-    } else {
-      this.pickedPinMarker.setLngLat([lng, lat]);
-    }
+  /** 확정된 위치에만 놓는 하나뿐인 선택 표식. 확대·회전해도 크기와 글자가 그대로다. */
+  private placePickedPin(lng: number, lat: number, name: string): void {
+    this.pickedPinMarker?.remove();
+    const el = document.createElement('div');
+    el.className = 'picked-pin';
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', `선택 단지 ${name}`);
+    const label = document.createElement('span');
+    label.className = 'pp-name';
+    label.textContent = name;
+    el.append(label);
+    this.pickedPinMarker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(this.map);
   }
 
   private clearPin(): void {
     this.pickedPinMarker?.remove();
     this.pickedPinMarker = null;
+    this.coveredPinId = null;
+    this.syncMarkerVisibility();
   }
 
   private clearPickedPin(): void {
@@ -1811,8 +1873,8 @@ export class MapApp {
       // Close zoom: ignore empty space / roads / non-apartment 3D buildings.
       // If a detail drawer is open, close it quietly.
       if (z >= COMPLEX_ZOOM_THRESHOLD) {
-        // 고른 호재는 직접 해제하거나 다른 대상을 고를 때까지 유지한다.
-        if (document.body.classList.contains('drawer-open') && !this.development) {
+        // 고른 단지·호재는 직접 해제하거나 다른 대상을 고를 때까지 유지한다.
+        if (document.body.classList.contains('drawer-open') && !this.development && !this.analysisTarget) {
           this.selectRegion(null, false);
         }
         return;
@@ -1851,7 +1913,7 @@ export class MapApp {
         this.native3d.setSelectedComplex(null);
         this.syncMarkerVisibility();
         this.selectRegion(hitName, true);
-      } else if (document.body.classList.contains('drawer-open')) {
+      } else if (document.body.classList.contains('drawer-open') && !this.analysisTarget) {
         this.selectRegion(null, false);
       }
     });
@@ -2226,26 +2288,8 @@ export class MapApp {
     this.native3d.setSelected(c.region);
 
     const { region, dong, name } = c;
-    this.cb.onSelectComplex(c, this.beginAnalysis({ region, dong, name, flagshipId: c.id, fly, zoom: c.cameraZoom }));
+    this.cb.onSelectComplex(c, this.beginAnalysis({ region, dong, name, flagshipId: c.id, fly, zoom: c.cameraZoom, bearing: c.cameraBearing }));
     void this.runAnalysis();
-
-    if (fly) {
-      const isWide = window.innerWidth >= 1024;
-      this.map.flyTo({
-        center: [c.lng, c.lat],
-        zoom: c.cameraZoom,
-        pitch: 64,
-        bearing: c.cameraBearing,
-        padding: {
-          top: 72,
-          bottom: this.sheetHeight() || 40,
-          left: isWide ? 240 : 0,
-          right: this.sheetMode ? 0 : 360,
-        },
-        duration: 1200,
-        essential: true,
-      });
-    }
   }
 
   public selectRealApt(apt: RealAptComplex | null, fly = true): void {
@@ -2270,15 +2314,6 @@ export class MapApp {
     const zoom = Math.max(this.map.getZoom(), 15.1);
     this.cb.onSelectRealApt(apt, this.beginAnalysis({ region, dong, name, fly, zoom }));
     void this.runAnalysis();
-
-    // 위치가 확정될 때까지는 핀 없이 동네(또는 시군구)만 보여 준다.
-    if (fly && apt.coordUsable) this.flyToPoints([[apt.lng, apt.lat]], 13.8);
-    else if (fly) this.fitRegion(apt.region);
-  }
-
-  private fitRegion(regionName: string): void {
-    const bounds = this.regionBoundsMap.get(regionName);
-    if (bounds) this.map.fitBounds(bounds, { padding: this.sheetMode ? this.sheetPadding() : 60, maxZoom: 12.8, pitch: 42, duration: 950, essential: true });
   }
 
   /** 고른 사업의 영향 지역(노선이면 개략 노선과 역까지)을 강조한다. 다른 선택은 비운다. */

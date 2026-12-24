@@ -19,9 +19,9 @@ const HEIGHT: Expr = ['coalesce', ['get', 'render_height'], UNRECORDED_HEIGHT];
 
 /** 광택 없는 무채색 계열. 높이에 따라 아주 조금만 어두워진다. */
 const MATTE: Record<TimeOfDay, { none: string; low: string; tall: string; band: string; pin: string; pinBand: string }> = {
-  day: { none: '#e9e7e2', low: '#dcd8cf', tall: '#c5c9cb', band: '#a9aba9', pin: '#8fb0bf', pinBand: '#6d8d9c' },
-  sunset: { none: '#e6d9ca', low: '#d8c6b4', tall: '#bfb4ae', band: '#a3958b', pin: '#a99a9f', pinBand: '#85777d' },
-  night: { none: '#2a303a', low: '#343c48', tall: '#465263', band: '#2a323e', pin: '#5c7f94', pinBand: '#3f5a6b' },
+  day: { none: '#e9e7e2', low: '#dcd8cf', tall: '#c5c9cb', band: '#a9aba9', pin: '#e0659c', pinBand: '#c2005f' },
+  sunset: { none: '#e6d9ca', low: '#d8c6b4', tall: '#bfb4ae', band: '#a3958b', pin: '#e0659c', pinBand: '#c2005f' },
+  night: { none: '#2a303a', low: '#343c48', tall: '#465263', band: '#2a323e', pin: '#e0659c', pinBand: '#c2005f' },
 };
 
 export function buildingColor(mode: BuildingColorMode, mood: TimeOfDay): Expr {
@@ -75,6 +75,8 @@ export interface BuildingBasis {
   onBuilding: boolean;
   nearby: number;
   unrecorded: number;
+  /** 그 건물의 윤곽을 강조했는지 */
+  outlined: boolean;
 }
 
 const M_LAT = 110_540;
@@ -135,6 +137,23 @@ export function footprintsNear(features: { geometry: GeoJSON.Geometry; propertie
   return found.sort((a, b) => a.d - b.d).map(({ f }) => f);
 }
 
+/** 14단계 타일은 옆 타일로 1/64 만큼 넘친 곳에서 도형을 자른다. 잘린 변은 실제 외벽이 아니다. */
+const TILE_SCALE = 2 ** 14, TILE_BUFFER = 1 / 64;
+export function cutByTile(ring: Ring): boolean {
+  const at = ring.map(([lng, lat]) => {
+    const r = (lat * Math.PI) / 180;
+    return [((lng + 180) / 360) * TILE_SCALE, ((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * TILE_SCALE];
+  });
+  const onCut = (v: number) => [TILE_BUFFER, 1 - TILE_BUFFER].some((c) => Math.abs(v - Math.floor(v) - c) < 1e-4);
+  return at.some((p, i) => i > 0 && [0, 1].some((k) => Math.abs(p[k] - at[i - 1][k]) < 1e-5 && onCut(p[k])));
+}
+
+/** 확정 좌표가 놓인 건물의 기록된 윤곽. 건물 밖이거나 타일에서 잘렸으면 비운다. 단지 경계를 짐작해 그리지 않는다. */
+export function pinOutline(near: Footprint[], lng: number, lat: number): GeoJSON.FeatureCollection {
+  const pin = near.find((f) => footprintContains(f, lng, lat) && !cutByTile(f.rings[0]));
+  return { type: 'FeatureCollection', features: pin ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: pin.rings } }] : [] };
+}
+
 export function buildingBasis(near: Footprint[], lng: number, lat: number): BuildingBasis {
   const pin = near.filter((f) => footprintContains(f, lng, lat)).sort((a, b) => b.height - a.height)[0];
   return {
@@ -142,6 +161,7 @@ export function buildingBasis(near: Footprint[], lng: number, lat: number): Buil
     onBuilding: Boolean(pin),
     nearby: near.length,
     unrecorded: near.filter((f) => f.height === UNRECORDED_HEIGHT).length,
+    outlined: pinOutline(near, lng, lat).features.length > 0,
   };
 }
 
@@ -170,5 +190,6 @@ export function describeBasis(b: BuildingBasis): string {
     ? `핀이 있는 건물의 높이는 약 ${b.pinHeight}m로 추정됩니다.`
     : b.onBuilding ? '핀이 있는 건물은 높이 기록이 없습니다.' : '핀이 건물 외곽선 안에 있지 않아 단지 높이는 적지 않습니다.';
   const none = b.unrecorded ? ` 둘레 ${DETAIL_RADIUS_M}m 건물 ${b.nearby}동 중 ${b.unrecorded}동은 높이 기록이 없어 ${UNRECORDED_HEIGHT}m로 낮게 그렸습니다.` : '';
-  return `${pin}${none} 외곽선은 OpenStreetMap 기록이고, 높이는 기록된 높이나 층수를 환산한 값입니다. 가로선은 약 ${BAND_STEP_M}m 간격 참고선이며 색과 함께 실제 외벽 모양이 아닙니다.`;
+  const outline = b.outlined || b.pinHeight != null ? ' 분홍색은 확정된 좌표가 놓인 건물 한 동이며 단지 전체 경계가 아닙니다.' : '';
+  return `${pin}${outline}${none} 외곽선은 OpenStreetMap 기록이고, 높이는 기록된 높이나 층수를 환산한 값입니다. 가로선은 약 ${BAND_STEP_M}m 간격 참고선이며 색과 함께 실제 외벽 모양이 아닙니다.`;
 }

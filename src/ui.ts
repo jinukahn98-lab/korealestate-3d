@@ -53,6 +53,7 @@ import {
   type UnifiedSearchItem,
 } from './searchEngine';
 import { describeBasis, type BuildingBasis } from './buildings';
+import { describePicked, type PickedPlace } from './pickedPlace';
 import type { BuildingHoverInfo, MapApp, PickedBuildingContext } from './mapApp';
 import { uniqueProjects } from './scoreQuality';
 import type {
@@ -685,6 +686,9 @@ export class MapUI {
       if (window.innerWidth <= 820) this.setPanelOpen(false);
     } else if (item.kind === 'dong') {
       const r = this.state.regions.find((x) => x.region === item.regionName) || null;
+      this.mapApp.clearPicked();
+      this.clearDevSelection();
+      this.activeAnalysis = null;
       this.selectedRegion = r;
       this.selectedComplex = null;
       this.selectedRealApt = null;
@@ -742,10 +746,26 @@ export class MapUI {
   }
 
   /** 휴대폰에서 상세 창을 제목만 남기고 내려 지도를 보게 한다. */
+  /** 고른 단지와 돌아가기 단추. 위치가 확정됐을 때만 눌린다. */
+  public showPicked(place: PickedPlace | null): void {
+    const bar = document.getElementById('picked-bar')!;
+    bar.classList.toggle('hidden', !place);
+    if (!place) return;
+    const { name, label, note, canReturn } = describePicked(place);
+    const btn = document.getElementById('btn-return-picked')!;
+    document.getElementById('picked-name')!.textContent = name;
+    btn.setAttribute('aria-label', label);
+    // disabled 로 두면 키보드로 이유를 읽을 수 없다
+    btn.setAttribute('aria-disabled', String(!canReturn));
+    bar.dataset.state = place.state;
+    document.getElementById('picked-note')!.textContent = note;
+  }
+
   private setDrawerPeek(peek: boolean): void {
     document.body.classList.toggle('drawer-peek', peek);
     const btn = document.getElementById('btn-drawer-peek')!;
-    btn.textContent = peek ? '설명 보기' : '지도 보기';
+    btn.querySelector('.peek-sheet')!.textContent = peek ? '설명 보기' : '지도 보기';
+    btn.querySelector('.peek-side')!.textContent = peek ? '펼치기' : '접기';
     btn.setAttribute('aria-expanded', String(!peek));
     this.mapApp.syncDrawerInset();
   }
@@ -2945,6 +2965,8 @@ export class MapUI {
       this.applySimPreset({ 개발호재: 2.6, KB수급지수: 1.5, 지역계층: 1.5, 가격모멘텀: 1.1, 전세가율: 0.6, 학군: 0.9 });
     });
 
+    document.getElementById('btn-return-picked')!.addEventListener('click', () => this.mapApp.returnToPicked());
+
     // Drawer close + Global keyboard shortcuts
     document.getElementById('btn-drawer-close')!.addEventListener('click', () => {
       this.mapApp.selectRegion(null, false);
@@ -2962,6 +2984,10 @@ export class MapUI {
       if (e.key === '/' && !inEditable && !this.gsOpen) {
         e.preventDefault();
         this.openGlobalSearch();
+        return;
+      }
+      if (e.altKey && e.code === 'KeyS' && !inEditable && !this.gsOpen) {
+        if (this.mapApp.returnToPicked()) e.preventDefault();
         return;
       }
       if (e.key === 'Escape') {

@@ -158,6 +158,17 @@ async function pick(page, name, dong, region) {
   await card.evaluate((el) => el.click());
 }
 
+/** 선택 표식과 돌아가기 단추. off 는 표식이 드러난 지도 가운데에서 얼마나 떨어졌는지 */
+const picked = (page) => page.evaluate(() => {
+  const m = window.__map, bar = document.getElementById('picked-bar'), btn = document.getElementById('btn-return-picked'), pins = [...document.querySelectorAll('.picked-pin')], b = btn.getBoundingClientRect(), p = m.getPadding();
+  const box = pins[0]?.getBoundingClientRect(), mid = box && [box.x + box.width / 2, box.y + box.height / 2], want = [p.left + (innerWidth - p.left - p.right) / 2, p.top + (innerHeight - p.top - p.bottom) / 2];
+  const ll = mid && m.unproject(mid);
+  return { shown: bar.getClientRects().length > 0, can: btn.getAttribute('aria-disabled') === 'false', bar: document.getElementById('picked-name').textContent, aria: btn.getAttribute('aria-label'), note: document.getElementById('picked-note').textContent,
+    pins: pins.length, label: pins[0]?.innerText ?? '', at: ll ? [ll.lat, ll.lng] : null, off: mid ? Math.hypot(mid[0] - want[0], mid[1] - want[1]) : null,
+    outline: m.getSource('picked-outline')?.serialize().data.features?.length ?? 0, top: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('button')?.id, size: [b.width, b.height, b.left, b.right, b.top, b.bottom], cam: [m.getCenter().lng, m.getCenter().lat, m.getZoom(), m.getBearing(), m.getPitch()].map((v) => +v.toFixed(5)) };
+});
+const still = (page) => page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 15000 }).then(() => page.waitForTimeout(400));
+const goAway = async (page) => { await page.evaluate(() => window.__map.jumpTo({ center: [126.65, 37.62], zoom: 11.2, bearing: 135, pitch: 20 })); await still(page); };
 const rvState = (page, want, timeout = 15000) => page.waitForFunction((w) => document.getElementById('kakao-roadview-stage')?.dataset.state === w, want, { timeout });
 const rv = (page) => page.evaluate(() => {
   const q = (id) => document.getElementById(id), tag = q('kakao-roadview-tag');
@@ -196,7 +207,7 @@ async function expectResolved(page, at) {
   await settle(page);
   await page.waitForFunction(() => document.querySelector('.rv-view')?.dataset.pano);
   const s = await state(page);
-  ok(s.pin, '핀 없음'); ok(near(s.pano, at), '로드뷰 위치', s.pano);
+  ok(s.pin, '핀 없음'); const k = await picked(page); ok(k.pins === 1 && k.can && !k.note && near(k.at, at) && k.bar.startsWith(k.label), '선택 표식·단추', k); ok(near(s.pano, at), '로드뷰 위치', s.pano);
   ok(near(await ringCenter(page), at), '원 중심', await ringCenter(page));
   ok(s.amenities > 0, '시설 없음'); ok(/직선 [\d,]+m · 도보 약 \d+분\(추정\)/.test(s.near), '도보 추정 문구', s.near.slice(0, 200));
   return s;
@@ -207,6 +218,7 @@ async function expectHidden(page) {
   ok(s.basis === '' && s.detail === 0, '3D 건물 근거가 남음', [s.basis, s.detail]);
   ok(s.amenities === 0, '시설이 보임'); ok(!s.pano, '로드뷰가 보임'); ok(!s.pin, '핀이 보임'); ok(s.rings === 0, '원이 보임');
   ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)), '좌표 링크가 보임', s.links);
+  const k = await picked(page); ok(k.shown && !k.can && k.note && !k.pins && !k.outline, '이동 단추가 켜짐', k);
   ok(!/역세권|초품아/.test(s.bench), '입지 판단이 보임', s.bench);
   return s;
 }
@@ -349,12 +361,10 @@ const tests = {
   '은마: 정류장·교차로가 아닌 단지로': async (page) => {
     await pick(page, '은마', '대치동', '강남구');
     await expectResolved(page, EUNMA); await page.waitForTimeout(1200);
-    const gap = await page.evaluate(() => {
-      const box = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.bottom]; };
-      const flag = [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')); const [a, b] = [box(flag), box(document.querySelector('.picked-pin'))];
-      return Math.hypot(a[0] - b[0], a[1] - b[1]);
-    });
-    ok(gap < 60, '대표 핀이 따로 떨어져 있음', gap); await shot(page, 'eunma');
+    const flag = () => page.evaluate(() => { const r = [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')).getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.bottom] : null; });
+    ok((await flag()) === null, '대표 핀이 선택 표식과 겹침'); const mid = await page.evaluate(() => { const r = document.querySelector('.picked-pin').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await shot(page, 'eunma');
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(600); const f = await flag(); ok(f && Math.hypot(f[0] - mid[0], f[1] - mid[1]) < 60, '닫은 뒤 대표 핀이 확정된 자리에 없음', [f, mid]);
   },
   '신동아 수서동 → 오류동: 각자 위치': async (page) => {
     await pick(page, '신동아', '수서동', '강남구'); await expectResolved(page, SUSEO);
@@ -466,6 +476,55 @@ const tests = {
     await page.evaluate(() => { window.__qa.search = 'hang'; }); await pick(page, '신동아', '수서동', '강남구'); await rvState(page, 'search-failed', 25000); ok((await rv(page)).tag === '사용 불가', '검색 멈춤');
     await page.evaluate(() => { window.__qa.search = 'ok'; }); await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'loading'); await page.evaluate(() => document.getElementById('btn-drawer-close').click());
     const n = page.rv.asked; await page.waitForTimeout(1500); ok(page.rv.asked === n && !(await page.$('.rv-view')), '닫은 뒤에도 요청', page.rv.asked - n);
+  },
+  '선택 단지: 멀리 갔다가 단추·키보드로 돌아오고, 다음 단지로 바뀜': async (page) => {
+    ok(!(await picked(page)).shown, '고르기 전에 단추가 보임');
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await still(page);
+    let k = await picked(page); ok(k.label === '은마' && k.aria === '선택 단지 은마 (대치동) 위치로 돌아가기' && k.off < 12 && k.top === 'btn-return-picked' && k.size[1] >= 44, '첫 선택', k);
+    await rvState(page, 'ready'); const pano = (await state(page)).pano; await shot(page, 'picked-first');
+    await goAway(page); k = await picked(page); ok(k.shown && k.can && k.pins === 1 && near(k.at, EUNMA, 0.01) && k.off > 300, '이동 뒤 유지', k);
+    await page.click('#btn-return-picked'); await still(page); k = await picked(page);
+    ok(k.off < 12 && near(k.at, EUNMA) && k.cam[2] >= 15 && k.cam[3] === 135, '단추로 돌아오기', k); ok(near((await state(page)).pano, pano) && (await rv(page)).tag === '360°', '로드뷰 유지'); await shot(page, 'picked-return');
+    await pick(page, '신동아', '수서동', '강남구'); await expectResolved(page, SUSEO); await still(page);
+    k = await picked(page); ok(k.label === '신동아' && k.bar === '신동아 (수서동)' && k.off < 12, '두 번째 선택', k);
+    await goAway(page); await page.keyboard.press('Alt+KeyS'); await still(page); k = await picked(page); ok(k.off < 12 && near(k.at, SUSEO) && k.pins === 1, '단축키는 마지막 단지로', k);
+    await goAway(page); await page.focus('#btn-return-picked'); await page.keyboard.press('Enter'); await still(page); k = await picked(page); ok(k.off < 12, 'Enter', k);
+    // 지도 이동·빈 곳 누르기·상세 접기에도 선택은 그대로다
+    await page.click('#btn-drawer-peek'); await goAway(page); k = await picked(page); ok(k.shown && k.can && !(await visible(page, '#drawer-content')), '접은 상태', k);
+    await page.click('#btn-return-picked'); await still(page); ok((await picked(page)).off < 12, '접고 돌아오기'); await shot(page, 'picked-peek');
+    await page.click('#btn-drawer-peek'); const s = await state(page); ok(near(s.pano, SUSEO) && s.pin && s.amenities > 0, '펼친 뒤 로드뷰·시설', s.pano);
+    await page.evaluate(() => document.getElementById('btn-darklight').click()); await page.waitForTimeout(1500); k = await picked(page); ok(k.pins === 1 && k.can, '야경', k); await shot(page, 'picked-night');
+    await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await page.waitForTimeout(500); k = await picked(page); ok(!k.shown && !k.pins && !k.outline, '닫으면 해제', k);
+  },
+  '선택 단지: 위치 미확인이면 이유를 적고 움직이지 않음': async (page) => {
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await still(page);
+    // 지역 필터를 풀면 지도가 수도권 전체로 간다. 먼저 풀어 두고 단지를 고르는 것만 본다
+    await page.evaluate(() => document.querySelector('#apt-active-region-bar button').click()); await still(page); const from = (await picked(page)).cam;
+    await pick(page, '신동아', '본동', '동작구'); await settle(page, '찾지 못해'); await expectHidden(page); await still(page);
+    let k = await picked(page); ok(k.bar === '신동아 (본동)' && /이동하지 않습니다/.test(k.note) && String(k.cam) === String(from), '고를 때 움직임', { k, from }); await shot(page, 'picked-unresolved');
+    await page.evaluate(() => document.getElementById('btn-return-picked').click()); await page.keyboard.press('Alt+KeyS'); await page.waitForTimeout(500);
+    ok(String((await picked(page)).cam) === String(from), '단추로 움직임');
+    // 날아가는 도중에 미확인 단지로 바꾸면 앞 단지로 가지 않는다
+    await goAway(page); await pick(page, '은마', '대치동', '강남구'); await page.waitForFunction(() => window.__map.isMoving(), null, { timeout: 15000 });
+    await pick(page, '신동아', '본동', '동작구'); await settle(page, '찾지 못해'); await still(page); k = await picked(page); ok(!k.pins && !k.can && k.cam[2] < 15, '앞 단지로 계속 감', k);
+  },
+  '선택 단지: 확정 좌표가 놓인 건물만 분홍으로, 바꾸면 지워짐': Object.assign(async (page) => {
+    await pick(page, '고덕그라시움', '고덕동', '강동구'); await settle(page);
+    await page.waitForFunction(() => document.getElementById('building-basis')?.innerText.includes('분홍색은'), null, { timeout: 20000 });
+    const k = await picked(page); ok(k.outline === 1 && k.pins === 1, '윤곽', k);
+    ok(await page.evaluate(([lat, lng]) => { const f = window.__map.getSource('picked-outline').serialize().data.features[0].geometry.coordinates[0]; const xs = f.map((c) => c[0]), ys = f.map((c) => c[1]); return Math.min(...xs) < lng && lng < Math.max(...xs) && Math.min(...ys) < lat && lat < Math.max(...ys); }, k.at.map((v) => v)), '윤곽이 좌표를 둘러싸지 않음', k.at);
+    await still(page); await page.evaluate((c) => window.__map.jumpTo({ center: [c[1], c[0]], zoom: 17 }), k.at); await page.waitForTimeout(1500); await shot(page, 'picked-building');
+    await pick(page, '은마', '대치동', '강남구'); await settle(page); await page.waitForTimeout(1500); ok((await picked(page)).outline === 0 || !(await state(page)).basis.includes('외곽선 안에 있지'), '앞 건물 윤곽');
+  }, { opt: { points: true } }),
+  '선택 단지: 호재·지역·동 검색으로 바꾸면 앞 표식이 남지 않고, 대표 핀은 하나만': async (page) => {
+    const none = async (what) => { await page.waitForTimeout(600); const k = await picked(page); ok(!k.shown && !k.pins && !k.outline, what, k); };
+    const eunma = async () => { await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); };
+    await eunma(); ok(await page.evaluate(() => [...document.querySelectorAll('.complex-pin')].filter((e) => e.textContent.includes('은마')).every((e) => !e.getClientRects().length)), '대표 핀이 겹침');
+    await devTab(page); await pickDev(page, 'gtx-c', '경기도 수원시'); await none('호재');
+    await eunma(); await page.evaluate(() => document.querySelector('.tab-item[data-tab="ranking"]').click()); await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 강남구"]').click()); await none('지역');
+    await eunma(); await page.evaluate(() => document.getElementById('global-search-trigger').click()); await page.locator('#gs-input').fill('대치동'); await page.waitForSelector('.gs-badge.kind-dong');
+    await page.evaluate(() => document.querySelector('.gs-badge.kind-dong').closest('button').click()); await none('동 검색');
+    await still(page); await page.evaluate(() => [...document.querySelectorAll('.complex-pin')].find((e) => e.textContent.includes('은마')).click()); await expectResolved(page, EUNMA);
   },
   '바로 닫기: 원이 남지 않음': async (page) => {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
@@ -643,6 +702,17 @@ const mobileTests = {
     await page.click('#btn-drawer-peek'); await still(); const b = await at(); await shot(page, 'm-peek'); ok(b.top > b.h * 0.85 && b.y > a.y && b.y < b.top, '창 내리기', b);
     await page.click('#btn-drawer-peek'); await still(); const c = await at(); ok(Math.abs(c.y - a.y) < 6 && c.top === a.top, '다시 올리기', { a, c });
     await page.evaluate(() => document.getElementById('btn-drawer-close').click()); await still(); ok(await page.evaluate(() => !document.body.classList.contains('drawer-peek') && window.__map.getPadding().bottom === 0), '닫은 뒤 여백');
+  },
+  '모바일 선택 단지: 창을 내리고 올려도 유지되고 돌아옴': async (page) => {
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await still(page);
+    let k = await picked(page); ok(k.off < 12 && k.top === 'btn-return-picked' && k.size[1] >= 44 && k.size[2] >= 0 && k.size[3] <= 375, '단추가 가려지거나 넘침', k); await shot(page, 'm-picked');
+    await goAway(page); await page.tap('#btn-return-picked'); await still(page); k = await picked(page); ok(k.off < 12 && near(k.at, EUNMA), '돌아오기', k);
+    await page.tap('#btn-drawer-peek'); await still(page); await goAway(page); k = await picked(page); ok(k.can && k.pins === 1 && k.top === 'btn-return-picked', '내린 상태', k);
+    // 날아가는 중에 창을 올려도 목적지까지 간다
+    await page.tap('#btn-return-picked'); await page.waitForTimeout(250); await page.evaluate(() => document.getElementById('btn-drawer-peek').click()); await still(page); k = await picked(page); ok(k.off < 12 && near(k.at, EUNMA), '이동 중 창 올리기', k);
+    await pick(page, '신동아', '수서동', '강남구'); await expectResolved(page, SUSEO); await still(page); await goAway(page); await page.tap('#btn-return-picked'); await still(page); k = await picked(page); ok(k.off < 12 && near(k.at, SUSEO) && k.bar === '신동아 (수서동)', '다음 단지', k);
+    await pick(page, '신동아', '본동', '동작구'); await settle(page, '찾지 못해'); await expectHidden(page); await shot(page, 'm-picked-unresolved');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '가로 넘침');
   },
   '모바일: 확정·미확인·닫기': async (page) => {
     const m = await page.evaluate(() => ({ closed: window.__cardsWhileClosed, ratio: window.__map.getPixelRatio(), blur: getComputedStyle(document.getElementById('left-panel')).backdropFilter }));
