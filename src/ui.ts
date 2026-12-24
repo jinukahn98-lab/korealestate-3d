@@ -25,6 +25,13 @@ import {
 } from './geoAnalysis';
 import { evaluateComplex } from './valuation';
 import {
+  buildKakaoMapUrl,
+  buildKakaoRoadviewUrl,
+  buildNaverMapUrl,
+  isKakaoRoadviewConfigured,
+  mountKakaoRoadview,
+} from './roadview';
+import {
   UnifiedSearchEngine,
   type SearchCategory,
   type UnifiedSearchItem,
@@ -1848,6 +1855,52 @@ export class MapUI {
       </div>`
       : '';
 
+    const rvTargetName = building
+      ? this.selectedBuildingMeta?.name || ''
+      : complex?.name || realApt?.name || '';
+    const rvTargetRegion = realApt?.region || complex?.region || r?.region || '';
+    const rvLat = this.activeAnalysis?.centerLat ?? building?.lat ?? complex?.lat ?? realApt?.lat ?? null;
+    const rvLng = this.activeAnalysis?.centerLng ?? building?.lng ?? complex?.lng ?? realApt?.lng ?? null;
+    const rvHasKey = isKakaoRoadviewConfigured();
+    const roadviewHtml =
+      isComplexFocused && rvLat !== null && rvLng !== null
+        ? (() => {
+            const rvUrl = buildKakaoRoadviewUrl(rvLat, rvLng);
+            const kmUrl = buildKakaoMapUrl(rvTargetName || rvTargetRegion || '단지 위치', rvLat, rvLng);
+            const nvQuery = [this.shortRegionLabel(rvTargetRegion), rvTargetName].filter(Boolean).join(' ') || `${rvLat.toFixed(5)},${rvLng.toFixed(5)}`;
+            const nvUrl = buildNaverMapUrl(nvQuery);
+            return `
+              <div class="roadview-card" id="roadview-host">
+                <div class="rv-head">
+                  <span>현장 외관 · 로드뷰</span>
+                  <span class="rv-tag ${rvHasKey ? 'live' : ''}">${rvHasKey ? '360° LIVE' : '외부 연결'}</span>
+                </div>
+                ${
+                  rvHasKey
+                    ? `<div class="rv-stage-wrap">
+                         <div id="kakao-roadview-stage" class="rv-stage"></div>
+                         <div id="kakao-roadview-status" class="rv-status">주변 360° 로드뷰 불러오는 중…</div>
+                       </div>`
+                    : `<div class="rv-note">실제 정문·외벽·상가·도로 분위기는 아래 로드뷰/지도에서 바로 확인할 수 있습니다. <span class="rv-note-sub">(앱 내 360° 뷰어는 <code>VITE_KAKAO_JS_KEY</code> 연결 시 자동 활성화)</span></div>`
+                }
+                <div class="rv-links">
+                  <a class="rv-link-btn primary" href="${esc(rvUrl)}" target="_blank" rel="noopener noreferrer">카카오 로드뷰 ›</a>
+                  <a class="rv-link-btn" href="${esc(kmUrl)}" target="_blank" rel="noopener noreferrer">카카오맵 ›</a>
+                  <a class="rv-link-btn" href="${esc(nvUrl)}" target="_blank" rel="noopener noreferrer">네이버 지도 ›</a>
+                </div>
+              </div>`;
+          })()
+        : '';
+
+    const triggerRoadviewMount = () => {
+      if (!rvHasKey || !isComplexFocused || rvLat === null || rvLng === null) return;
+      const stage = document.getElementById('kakao-roadview-stage');
+      const status = document.getElementById('kakao-roadview-status');
+      if (!stage) return;
+      const token = `${rvTargetName}:${rvLat.toFixed(5)},${rvLng.toFixed(5)}`;
+      mountKakaoRoadview(stage, status, rvLat, rvLng, token);
+    };
+
     const valuationHtml =
       this.activeAnalysis && isComplexFocused
         ? `<div id="valuation-host">${this.renderValuationHtml(this.activeAnalysis)}</div>`
@@ -1886,7 +1939,7 @@ export class MapUI {
         return;
       }
 
-      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
+      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${roadviewHtml}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
       const vh = document.getElementById('valuation-host');
       if (vh) this.bindValuationEvents(vh);
       const bh = document.getElementById('complex-benchmark-host');
@@ -1894,6 +1947,8 @@ export class MapUI {
       const nbHost = document.getElementById('nearby-analysis-host');
       if (nbHost) this.bindAmenityClicks(nbHost);
       if (activeRegionName) this.bindRegionDrawerLinks(content, activeRegionName);
+      triggerRoadviewMount();
+      if (animateChart) content.scrollTop = 0;
       return;
     }
 
@@ -2028,6 +2083,7 @@ export class MapUI {
       ${buildingHeroHtml}
       ${complexHeroHtml}
       ${!complex && realApt ? realAptHeroHtml : ''}
+      ${roadviewHtml}
       ${valuationHtml}
       ${benchmarkHtml}
       ${nearbyHtml}
@@ -2044,6 +2100,7 @@ export class MapUI {
     if (nbHost) this.bindAmenityClicks(nbHost);
 
     this.bindRegionDrawerLinks(content, r.region);
+    triggerRoadviewMount();
     if (animateChart) content.scrollTop = 0;
 
     const renderChartSafe = () => {

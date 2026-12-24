@@ -2289,4 +2289,125 @@ html, body {
   .gs-foot { display: none; }
 }
 
+/* ===== Complex Roadview Card (Kakao 360° Embed + External Links) ===== */
+.roadview-card {
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 10px;
+  background: rgba(148, 163, 184, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.rv-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-sub);
+  letter-spacing: 0.02em;
+}
+.rv-tag.live {
+  background: rgba(250, 204, 21, 0.22);
+  color: #a16207;
+}
+:root[data-theme='dark'] .rv-tag.live {
+  color: #fde047;
+}
+.rv-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 210px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: rgba(15, 23, 42, 0.08);
+}
+.rv-stage {
+  width: 100%;
+  height: 100%;
+}
+.rv-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-sub);
+  background: var(--surface-chip);
+}
+.rv-status.hidden { display: none; }
+.rv-note {
+  font-size: 11px;
+  color: var(--text-sub);
+  line-height: 1.45;
+}
+.rv-note-sub {
+  color: var(--text-muted);
+}
+.rv-note code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text);
+}
+.rv-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.rv-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  background: var(--surface-chip);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.rv-link-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rv-link-btn.primary {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: #854d0e;
+}
+.rv-link-btn.primary:hover {
+  background: rgba(250, 204, 21, 0.28);
+  border-color: #eab308;
+  color: #713f12;
+}
+:root[data-theme='dark'] .rv-link-btn.primary {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.42);
+  color: #fde047;
+}
+:root[data-theme='dark'] .rv-link-btn.primary:hover {
+  background: rgba(250, 204, 21, 0.26);
+}
+
+
 
