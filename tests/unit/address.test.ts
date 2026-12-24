@@ -14,9 +14,11 @@ const data = read('apt-addresses.json') as AddressBookData & { counts: Record<st
 const book = new AddressBook(data);
 const target = (r: (string | number)[]) => ({ name: String(r[0]), region: String(r[1]), dong: String(r[2]) });
 const live = () => new AbortController().signal;
+// 주소 → 좌표 검색을 시험할 때는 공식 좌표를 뺀 주소록을 쓴다.
+const noPoints = new AddressBook({ ...data, pointSource: -1, regions: { [`서울특별시 강남구`]: { 수서동: { 신동아: ['736', '광평로47길 17'] } }, '경기도 안양시 동안구': data.regions['경기도 안양시 동안구'] } });
 
 const SUSEO = { region: '서울특별시 강남구', dong: '수서동', name: '신동아' };
-const LOT = { lot: '736', road: '광평로47길 17', officialName: '신동아' };
+const LOT = { lot: '736', road: '광평로47길 17', officialName: '신동아', source: { name: '공식', date: '2026-08-31' } };
 const hit = (over: Partial<AddressHit> = {}): AddressHit => ({
   address: '서울 강남구 수서동 736', dongs: ['수서동'], lot: '736', road: '', lng: 127.0980084, lat: 37.4864972, ...over,
 });
@@ -47,11 +49,37 @@ describe('공식 주소록', () => {
   });
 });
 
+describe('공식 좌표', () => {
+  const all = Object.entries(data.regions).flatMap(([region, ds]) => Object.entries(ds).flatMap(([dong, ns]) => Object.keys(ns).map((name) => ({ region, dong, name }))));
+  const points = all.flatMap((t) => { const f = book.lookup(t); return f.status === 'confirmed' && f.address.point ? [{ t, ...f.address.point }] : []; });
+
+  it('서울에만 있고, 모두 해당 구 경계 안이다', () => {
+    expect(points.length).toBeGreaterThan(2000);
+    expect(points.filter((p) => !p.t.region.startsWith('서울특별시') || !districts.contains(p.t.region, p.lng, p.lat))).toEqual([]);
+    expect(new Set(points.map((p) => p.source.name))).toEqual(new Set(['서울시 공동주택 아파트 정보']));
+  });
+
+  it('검색 없이 확정하고, 경계를 벗어난 좌표는 쓰지 않고 주소로 다시 찾는다', async () => {
+    const search = vi.fn<AddressGeocoder['search']>().mockResolvedValue([hit()]);
+    const run = (b: AddressBook) => new LocationResolver([], districts, () => [], { book: async () => b, geocoders: [{ source: 'kakao', queries: () => ['q'], search }] }).resolve(SUSEO, live());
+    expect(await run(book)).toMatchObject({ status: 'resolved', source: 'official', basis: 'official', pointFrom: '서울시 공동주택 아파트 정보 2026-12-24' });
+    expect(search).not.toHaveBeenCalled();
+    const wrong = new AddressBook({ ...data, regions: { '서울특별시 강남구': { 수서동: { 신동아: ['736', '광평로47길 17', 0, 126.73, 37.58] } } } });
+    expect(await run(wrong)).toMatchObject({ source: 'kakao', lng: 127.0980084 });
+  });
+
+  it('지자체 목록에서만 찾은 단지는 그 출처를 밝힌다', () => {
+    expect(book.lookup({ region: '서울특별시 강동구', dong: '둔촌동', name: '올림픽파크포레온' })).toMatchObject({ address: { source: { name: '서울시 공동주택 아파트 정보' } } });
+    expect(book.lookup({ region: '인천광역시 부평구', dong: '삼산동', name: '대보' })).toMatchObject({ address: { lot: '191', source: { name: '인천 부평구 아파트 현황' } } });
+  });
+});
+
 describe('주소 좌표 확인', () => {
   const pick = (...h: AddressHit[]) => pickAddress(SUSEO, LOT, h, districts);
   it('지번이나 도로명이 똑같고 경계 안일 때만 받는다', () => {
     expect(pick(hit({ lot: '737' }), hit())).toMatchObject({ lot: '736' });
     expect(pick(hit({ lot: '', road: '광평로47길 17', dongs: [] }))).not.toBeNull();
+    expect(pickAddress(SUSEO, { ...LOT, lot: '' }, [hit({ lot: '', road: '광평로47길 17', dongs: [] })], districts)).toBeNull();
     expect(pick(hit({ lot: '736-1' }))).toBeNull();
     expect(pick(hit({ dongs: ['일원동'] }))).toBeNull();
     expect(pick(hit({ dongs: [] }))).toBeNull();
@@ -65,12 +93,12 @@ describe('공식 주소로 확정하기', () => {
   const geocoder = (search: AddressGeocoder['search']): AddressGeocoder => ({ source: 'kakao', queries: (_, a) => [a.lot], search });
   const byName = () => vi.fn<LocationProvider['search']>().mockResolvedValue([]);
   const make = (search: AddressGeocoder['search'], name = byName()) =>
-    new LocationResolver([{ source: 'osm', queries: (t) => [t.name], search: name }], districts, () => [], { book: async () => book, geocoders: [geocoder(search)] });
+    new LocationResolver([{ source: 'osm', queries: (t) => [t.name], search: name }], districts, () => [], { book: async () => noPoints, geocoders: [geocoder(search)] });
 
   it('출처·기준일을 남기고, 이름 검색은 하지 않는다', async () => {
     const name = byName();
     expect(await make(async () => [hit()], name).resolve(SUSEO, live())).toMatchObject({
-      status: 'resolved', basis: 'official', asOf: '2026-08-31', address: '서울특별시 강남구 수서동 736', lng: 127.0980084,
+      status: 'resolved', basis: 'official', asOf: '한국부동산원 공동주택 단지 식별정보 2026-08-31', address: '서울특별시 강남구 수서동 736', lng: 127.0980084,
     });
     expect(name).not.toHaveBeenCalled();
   });
@@ -97,7 +125,7 @@ describe('공식 주소로 확정하기', () => {
   it('앞 검색이 실패해 대신 쓴 좌표는 보관하지 않는다', async () => {
     const store = { get: () => null, set: vi.fn() };
     const down = geocoder(async () => { throw new Error('down'); }), up = geocoder(async () => [hit()]);
-    const run = (geocoders: AddressGeocoder[]) => new LocationResolver([], districts, () => [], { book: async () => book, geocoders, store }).resolve(SUSEO, live());
+    const run = (geocoders: AddressGeocoder[]) => new LocationResolver([], districts, () => [], { book: async () => noPoints, geocoders, store }).resolve(SUSEO, live());
     expect(await run([down, up])).toMatchObject({ status: 'resolved' });
     expect(store.set).not.toHaveBeenCalled();
     await run([up]);

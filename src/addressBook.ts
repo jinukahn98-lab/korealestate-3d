@@ -7,6 +7,15 @@ export interface OfficialAddress {
   road: string;
   /** 공식 단지명 */
   officialName: string;
+  /** 주소 출처와 기준일 */
+  source: OfficialSourceInfo;
+  /** 공식 자료에 좌표까지 있고 검증을 통과한 경우 */
+  point?: { lng: number; lat: number; source: OfficialSourceInfo };
+}
+
+export interface OfficialSourceInfo {
+  name: string;
+  date: string;
 }
 
 export type AddressLookup =
@@ -14,19 +23,17 @@ export type AddressLookup =
   | { status: 'same-name'; count: number }
   | { status: 'not-listed' };
 
-type Entry = [lot: string, road: string, officialName?: string] | number;
+type Entry = [lot: string, road: string, officialName?: string | 0, lng?: number, lat?: number, source?: number] | number;
 export interface AddressBookData {
-  baseDate: string;
+  sources: OfficialSourceInfo[];
+  /** 좌표 출처 번호 */
+  pointSource: number;
   approvedThrough: string;
   regions: Record<string, Record<string, Record<string, Entry>>>;
 }
 
 export class AddressBook {
   constructor(private data: AddressBookData) {}
-
-  get baseDate(): string {
-    return this.data.baseDate;
-  }
 
   get approvedThrough(): string {
     return this.data.approvedThrough;
@@ -37,7 +44,14 @@ export class AddressBook {
     const entry = names && Object.hasOwn(names, t.name) ? names[t.name] : undefined;
     if (entry === undefined) return { status: 'not-listed' };
     if (typeof entry === 'number') return { status: 'same-name', count: entry };
-    return { status: 'confirmed', address: { lot: entry[0], road: entry[1], officialName: entry[2] ?? t.name } };
+    const [lot, road, officialName, lng, lat, source = 0] = entry;
+    return {
+      status: 'confirmed',
+      address: {
+        lot, road, officialName: officialName || t.name, source: this.data.sources[source],
+        ...(lng && lat ? { point: { lng, lat, source: this.data.sources[this.data.pointSource] } } : {}),
+      },
+    };
   }
 }
 
@@ -49,7 +63,7 @@ export function loadAddressBook(): Promise<AddressBook> {
     .then(async (res) => {
       if (!res.ok) throw new Error(`공식 주소 자료 ${res.status}`);
       const data = (await res.json()) as AddressBookData;
-      if (!data?.regions || !data.baseDate) throw new Error('공식 주소 자료 형식이 다릅니다.');
+      if (!data?.regions || !data.sources?.length) throw new Error('공식 주소 자료 형식이 다릅니다.');
       return new AddressBook(data);
     })
     .catch((err) => {

@@ -61,15 +61,18 @@ export interface ConfirmedLocation {
   status: 'resolved';
   lng: number;
   lat: number;
-  source: LocationProvider['source'];
+  /** official: 공식 자료에 적힌 좌표 */
+  source: LocationProvider['source'] | 'official';
   placeName: string;
   address: string;
   /** partial: 지도 쪽 이름 앞에 시공사 등이 더 붙은 경우 (은마 ↔ 한보은마아파트) */
   match: 'exact' | 'partial';
   /** official: 공식 주소를 좌표로 바꾼 것 / name: 지도 검색의 이름·동·경계가 맞은 것 */
   basis: 'official' | 'name';
-  /** 공식 자료 기준일 */
+  /** 공식 주소 자료의 이름과 기준일 */
   asOf?: string;
+  /** source 가 official 일 때 좌표 자료의 이름과 기준일 */
+  pointFrom?: string;
 }
 
 /** 확정하지 못한 이유. 화면에 그대로 설명한다. */
@@ -165,8 +168,9 @@ export function pickAddress(
   const valid = hits.filter(
     (h) =>
       // 지번은 동이 같아야 뜻이 있다. 도로명은 시군구 안에서 하나뿐이지만, 동을 알면 동도 맞아야 한다.
+      // 지번 없는 주소는 원자료에 동이 안 적힌 경우가 있어, 동을 모르는 결과로는 확정하지 않는다.
       ((same(h.lot, address.lot) && dongMatches(target.dong, h.dongs)) ||
-        (same(h.road, address.road) && (!h.dongs.length || dongMatches(target.dong, h.dongs)))) &&
+        (same(h.road, address.road) && (h.dongs.length ? dongMatches(target.dong, h.dongs) : address.lot !== ''))) &&
       districts.contains(target.region, h.lng, h.lat, BOUNDARY_TOLERANCE_M)
   );
   const [first] = valid;
@@ -191,9 +195,18 @@ export class LocationResolver {
     if (this.cache.get(keyOf(target))?.status === 'unresolved') this.cache.delete(keyOf(target));
   }
 
-  private async fromAddress(target: LocationTarget, address: OfficialAddress, asOf: string, signal: AbortSignal): Promise<LocationResult> {
+  private async fromAddress(target: LocationTarget, address: OfficialAddress, signal: AbortSignal): Promise<LocationResult> {
     const { geocoders, store } = this.official!;
-    const label = `${target.region} ${target.dong} ${address.lot}`;
+    const label = address.lot ? `${target.region} ${target.dong} ${address.lot}` : `${target.region} ${address.road}`;
+    const cite = (s: { name: string; date: string }) => `${s.name} ${s.date}`;
+    const asOf = cite(address.source);
+    const at = address.point;
+    if (at && this.districts.contains(target.region, at.lng, at.lat, BOUNDARY_TOLERANCE_M)) {
+      return {
+        status: 'resolved', lng: at.lng, lat: at.lat, source: 'official', placeName: address.officialName,
+        address: label, match: 'exact', basis: 'official', asOf, pointFrom: cite(at.source),
+      };
+    }
     const saved = store?.get(keyOf(target), `${label}|${address.road}`);
     if (saved) return { ...saved, asOf };
     let failed = false;
@@ -232,7 +245,7 @@ export class LocationResolver {
         const found = book.lookup(target);
         // 같은 동에 같은 이름이 여러 곳이면 이름 검색으로도 가려낼 수 없으므로 여기서 멈춘다.
         if (found.status === 'same-name') done = { status: 'unresolved', reason: 'same-name', count: found.count };
-        else if (found.status === 'confirmed') done = await this.fromAddress(target, found.address, book.baseDate, signal);
+        else if (found.status === 'confirmed') done = await this.fromAddress(target, found.address, signal);
         else approvedThrough = book.approvedThrough;
       } catch (err) {
         console.warn('공식 주소 자료를 불러오지 못했습니다.', err);

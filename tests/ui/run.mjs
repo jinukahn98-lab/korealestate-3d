@@ -2,7 +2,7 @@
  * 화면 시험. 설치된 Chrome 으로 dist 를 열고, 장소 검색·로드뷰만 가짜로 바꾼다(시설 타일은 실제 서버).
  * 사용: npm run build && npm run test:ui   (DIST=다른/dist SHOTS=폴더 ONLY=이름일부)
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
@@ -82,7 +82,14 @@ function stubKakao(places) {
   });
 }
 
-async function open({ mobile = false, live = 'real', raw = false } = {}) {
+/** 공식 좌표를 뺀 주소록. 주소 → 좌표 검색의 실패·지연을 시험할 때 쓴다. */
+const withoutPoints = (() => {
+  const d = JSON.parse(readFileSync(new URL('../../public/data/apt-addresses.json', import.meta.url), 'utf8'));
+  for (const ds of Object.values(d.regions)) for (const ns of Object.values(ds)) for (const e of Object.values(ns)) if (Array.isArray(e) && e.length > 3) e[3] = e[4] = 0;
+  return JSON.stringify(d);
+})();
+
+async function open({ mobile = false, live = 'real', raw = false, points = false } = {}) {
   const browser = await launch();
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
@@ -97,6 +104,7 @@ async function open({ mobile = false, live = 'real', raw = false } = {}) {
     return page.osm.mode === 'fail' ? r.abort() : r.fulfill({ json: [] });
   });
   if (live === 'hang') await page.route(/workers\.dev\/api\//, () => {});
+  if (!points) await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints }));
   if (raw) return page;
   await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.__map?.getSource('analysis-rings') && window.__map.getSource('sudogwon-apts'), null, { timeout: 60000 });
@@ -148,6 +156,7 @@ const ringCenter = (page) => page.evaluate(() => {
   const c = d.features?.[0]?.geometry.coordinates[0].slice(0, -1);
   return c ? [c.reduce((s, p) => s + p[1], 0) / c.length, c.reduce((s, p) => s + p[0], 0) / c.length] : null;
 });
+const OFFICIAL = (name, dong, gu) => { const d = JSON.parse(readFileSync(new URL('../../public/data/apt-addresses.json', import.meta.url), 'utf8')); const e = d.regions[`서울특별시 ${gu}`][dong][name]; return [e[4], e[3]]; };
 const near = (a, b, tol = 0.0003) => !!a && Math.abs(a[0] - b[0]) < tol && Math.abs(a[1] - b[1]) < tol;
 function ok(cond, msg, detail) { if (!cond) throw new Error(`${msg}${detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 500)}`}`); }
 
@@ -211,13 +220,21 @@ const tests = {
     await pick(page, '신동아', '방배동', '서초구'); await settle(page, '공식 단지 자료에 같은 이름이 없고'); await expectHidden(page);
     ok(await page.evaluate(() => !!document.querySelector('[data-retry-analysis]')), '다시 시도 없음'); await shot(page, 'reason');
   },
+  '공식 좌표: 검색 없이 바로 확정': Object.assign(async (page) => {
+    await page.evaluate(() => { window.__qa.fail = true; }); page.osm.mode = 'fail';
+    for (const [name, dong, gu, at] of [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구'], ['올림픽파크포레온', '둔촌동', '강동구']].map((t) => [...t, OFFICIAL(...t)])) {
+      await pick(page, name, dong, gu); const s = await expectResolved(page, at);
+      ok(s.rv.includes('좌표: 서울시 공동주택 아파트 정보'), '좌표 출처', s.rv);
+    }
+    ok(await page.evaluate(() => window.__qa.searches.length === 0) && page.osm.calls === 0, '지도 검색을 호출함'); await shot(page, 'official');
+  }, { opt: { points: true } }),
   '한 글자·괄호 이름도 목록에서 찾기': async (page) => {
     const first = async (q) => { await page.evaluate((v) => { const e = document.querySelector('#pane-complex input'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, q); await page.waitForTimeout(600); return page.evaluate(() => document.querySelector('.complex-card[data-apt-id]')?.innerText ?? ''); };
     for (const [q, dong] of [['탑', '봉천동'], ['봉천동 탑', '봉천동'], ['한가람(세경)', '관양동']]) { const t = await first(q); ok(t.includes(dong) && t.split('\n').some((l) => l.trim() === q.split(' ').pop()), q, t); }
   },
   '확정 좌표 보관: 다시 열면 검색 없이, 틀린 값은 버림': async (page) => {
     await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA);
-    ok((await state(page)).rv.includes('공식 주소 2026-08-31 기준'), '근거 문구', (await state(page)).rv);
+    ok((await state(page)).rv.includes('한국부동산원 공동주택 단지 식별정보 2026-08-31'), '근거 문구', (await state(page)).rv);
     const reopen = async () => { await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 }); await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); return page.evaluate(() => window.__qa.addresses.length); };
     ok(await reopen() === 0, '보관된 좌표를 쓰지 않음');
     await page.evaluate(() => { const k = 'kre3d.confirmed-locations.v1', all = JSON.parse(localStorage.getItem(k)); for (const v of Object.values(all)) v.location.lat = 37.7; localStorage.setItem(k, JSON.stringify(all)); });
@@ -226,7 +243,7 @@ const tests = {
   '공식 주소 자료를 못 받으면 추측하지 않고 다시 시도': async (page) => {
     await page.route('**/apt-addresses.json', (r) => r.abort());
     await pick(page, '은마', '대치동', '강남구'); await settle(page, '위치 검색에 실패'); await expectHidden(page);
-    await page.unroute('**/apt-addresses.json'); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click()); await expectResolved(page, EUNMA);
+    await page.unroute('**/apt-addresses.json'); await page.route('**/apt-addresses.json', (r) => r.fulfill({ contentType: 'application/json', body: withoutPoints })); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click()); await expectResolved(page, EUNMA);
   },
   '빠른 전환: 늦게 온 앞 결과 무시': async (page) => {
     // 세 검색을 모두 붙잡아 두고, 마지막 선택의 응답부터 거꾸로 돌려준다.

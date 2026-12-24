@@ -1493,7 +1493,7 @@ export class MapUI {
     const found = this.activeAnalysis?.location;
     const mapName = found?.source === 'kakao' ? '카카오' : 'OpenStreetMap';
     const basis = found
-      ? `<div class="rv-note" data-location-basis>위치: ${esc(found.placeName)} · ${esc(found.address)} (${found.basis === 'official' ? `공식 주소 ${found.asOf} 기준, 좌표 ${mapName}` : `${mapName} 이름 검색${found.match === 'partial' ? ', 이름 일부 일치' : ''}`})</div>`
+      ? `<div class="rv-note" data-location-basis>위치: ${esc(found.placeName)} · ${esc(found.address)} (${found.basis === 'official' ? `주소: ${esc(found.asOf ?? '')}, 좌표: ${esc(found.pointFrom ?? mapName)}` : `${mapName} 이름 검색${found.match === 'partial' ? ', 이름 일부 일치' : ''}`})</div>`
       : '';
     return `
       <div class="rv-head">

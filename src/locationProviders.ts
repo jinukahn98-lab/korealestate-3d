@@ -47,7 +47,11 @@ const joinNo = (main: string, sub: string) => (sub && sub !== '0' ? `${main}-${s
 export function kakaoGeocoder(appKey: string): AddressGeocoder {
   return {
     source: 'kakao',
-    queries: (t, a) => [`${t.region} ${t.dong} ${a.lot}`, ...(a.road ? [`${t.region} ${a.road}`] : []), `${t.region.split(' ')[0]} ${t.dong} ${a.lot}`],
+    queries: (t, a) => [
+      ...(a.lot ? [`${t.region} ${t.dong} ${a.lot}`] : []),
+      ...(a.road ? [`${t.region} ${a.road}`] : []),
+      a.lot ? `${t.region.split(' ')[0]} ${t.dong} ${a.lot}` : `${t.region.split(' ')[0]} ${a.road}`,
+    ],
     async search(query, signal) {
       const rows = await askKakao<KakaoAddress>(appKey, (s, cb) => new s.Geocoder().addressSearch(query, cb), signal);
       return rows.map((r): AddressHit => ({
