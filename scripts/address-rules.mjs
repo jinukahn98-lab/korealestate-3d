@@ -46,7 +46,7 @@ const sum = (rows, k) => rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
  * @param at 같은 법정동의 자료
  *   pool 공식 행 / own 같은 이름 거래의 { lot, year }[] / traded 거래가 있는 지번 Set(거래 자료가 없는 곳은 null)
  *   complexes 단지코드별 { id, name, year, road, buildings, households, lng, lat } / city 시청 행 { name, lot, year }
- *   aliases { name, year, id }
+ *   aliases { name, year, id } / former 옛 이름 { id, from, to } (한국부동산원 단지명 이력)
  * @param approvedYear 공식 자료에 실린 마지막 승인연도
  */
 export function decide(app, at, approvedYear) {
@@ -58,19 +58,26 @@ export function decide(app, at, approvedYear) {
   return ['exact', 'name', 'complex'].includes(rule) ? found : { ...found, row: { ...row, road: '' } };
 }
 
-function find(app, { pool, own = [], traded = null, complexes = [], city = [], aliases = [] }, approvedYear) {
+function find(app, { pool, own = [], traded = null, complexes = [], city = [], aliases = [], former = [] }, approvedYear) {
   const { name, year } = app;
   const want = norm(name);
   const yes = (rule, row, more) => ({ rule, row, ...more });
   const ownLots = uniq(own.map((t) => t.lot));
 
+  // 공식 이력에서 예전에 이 이름을 쓴 단지
+  const was = former.filter((f) => want && norm(f.from) === want && pool.some((r) => r.id === f.id));
+
   // 1. 이름이 같은 공식 단지
   for (const [step, test] of [(r) => r.names[0] === name.trim(), (r) => want && norm(r.names[0]) === want, (r) => want && anyName(r, (n) => norm(n) === want)].entries()) {
     const hits = pool.filter(test);
     if (!hits.length) continue;
+    // 건축물대장·도로명주소 이름만 같은데, 정작 이 이름을 쓰던 단지는 다른 곳이면 여기서 정하지 않는다.
+    if (step === 2 && was.length && !was.some((f) => hits.some((h) => h.id === f.id))) break;
     const places = uniq(hits.map(place));
     if (places.length === 1) {
-      const row = hits.find((h) => h.year === year);
+      // 이름이 같은 옆 단지가 같은 주소를 쓰면, 이력에 그 이름이 적힌 쪽이 맞다.
+      const same = hits.filter((h) => h.year === year);
+      const row = same.find((h) => h.names[0] === name.trim() || was.some((f) => f.id === h.id)) ?? same[0];
       return row ? yes(step ? 'name' : 'exact', row) : { why: 'year' };
     }
     // 여러 필지에 걸친 한 단지: 단지코드가 하나이고 동수·세대수가 후보의 합과 같다
@@ -91,19 +98,36 @@ function find(app, { pool, own = [], traded = null, complexes = [], city = [], a
     return { why: 'same-name', count: places.length, mixed: here.length > 1 };
   }
 
+  // 근거를 적어 둔 별칭. 식별번호·동·연도가 공식 자료와 맞을 때만
+  const alias = aliases.find((a) => a.name === name && a.year === year);
+  const known = alias && pool.find((r) => r.id === alias.id && r.year === year);
+  if (known) return yes('alias', known);
+
   // 2. 같은 이름 거래에 적힌 지번이 하나뿐
   if (ownLots.length) {
     if (ownLots.length > 1 || own.some((t) => t.year && t.year !== year) || !own.some((t) => t.year === year)) return { why: 'not-listed' };
     const at = pool.filter((r) => r.lot === ownLots[0]);
-    if (at.length) return uniq(at.map((r) => r.id)).length === 1 && at[0].year === year ? yes('trade-lot', at[0]) : { why: 'not-listed' };
+    if (at.length) return uniq(at.map((r) => r.id)).length === 1 && at[0].year === year ? yes(was.some((f) => f.id === at[0].id) ? 'renamed' : 'trade-lot', at[0]) : { why: 'not-listed' };
     // 공식 자료가 나온 뒤에 지어진 단지
     return year > approvedYear && own.length > 1
       ? yes('new', { id: '', lot: ownLots[0], road: '', names: [name], year }) : { why: 'not-listed' };
   }
 
-  // 3. 표기만 다른 이름. 단지가 하나이고 연도가 같고, 시청 자료와 어긋나지 않아야 한다.
   const cityLots = (f) => uniq(city.filter((c) => f(c.name)).map((c) => c.lot));
   const villageLots = cityLots((n) => norm(n) === want || sameWords(name, n) || sameVillage(name, n));
+
+  // 3. 공식 이력에 적힌 옛 이름. 같은 단지고유번호의 이름이 바뀐 것이라 가장 확실하다.
+  //    그 이름을 쓰던 단지가 하나이고 연도가 같고, 시청 자료와 어긋나지 않아야 한다.
+  if (was.length) {
+    const row = pool.find((r) => r.id === was[0].id);
+    // '주공4' → '주공3,4' 처럼 다른 단지와 합쳐진 이름이면 지금 주소가 옛 단지의 것인지 알 수 없다.
+    const merged = was.some((f) => /[0-9가-힣],[0-9가-힣]/.test(f.to) && !f.from.includes(','));
+    const wrote = writtenLot(name);
+    const clash = (wrote && wrote !== row.lot) || (villageLots.length > 0 && (villageLots.length > 1 || villageLots[0] !== row.lot));
+    return uniq(was.map((f) => f.id)).length === 1 && row.year === year && !merged && !clash ? yes('renamed', row) : { why: 'not-listed' };
+  }
+
+  // 4. 표기만 다른 이름. 단지가 하나이고 연도가 같고, 시청 자료와 어긋나지 않아야 한다.
   const no = villageNo(name);
   for (const [rule, test, needsCity] of [
     ['gloss', (r) => plain(name) && anyName(r, (n) => plain(n) === plain(name))],
@@ -122,7 +146,7 @@ function find(app, { pool, own = [], traded = null, complexes = [], city = [], a
     return yes(rule, row);
   }
 
-  // 4. 시청 자료에 같은 이름이 한 지번으로 있다. 연도가 없으면 공식 자료의 그 지번 연도로 확인한다.
+  // 5. 시청 자료에 같은 이름이 한 지번으로 있다. 연도가 없으면 공식 자료의 그 지번 연도로 확인한다.
   for (const test of [(n) => norm(n) === want, (n) => sameWords(name, n), (n) => no && village(name) && village(n) === village(name) && villageNo(n) === no && sameVillage(name, n)]) {
     const hits = city.filter((c) => test(c.name));
     if (!hits.length) continue;
@@ -133,8 +157,5 @@ function find(app, { pool, own = [], traded = null, complexes = [], city = [], a
     break;
   }
 
-  // 5. 근거를 적어 둔 별칭. 식별번호·동·연도가 공식 자료와 맞을 때만
-  const alias = aliases.find((a) => a.name === name && a.year === year);
-  const row = alias && pool.find((r) => r.id === alias.id && r.year === year);
-  return row ? yes('alias', row) : { why: 'not-listed' };
+  return { why: 'not-listed' };
 }

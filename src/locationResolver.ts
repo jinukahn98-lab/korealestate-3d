@@ -207,13 +207,16 @@ export class LocationResolver {
         address: label, match: 'exact', basis: 'official', asOf, pointFrom: cite(at.source),
       };
     }
-    const saved = store?.get(keyOf(target), `${label}|${address.road}`);
+    const ask = address.roadOnly ? { ...address, lot: '' } : address;
+    // 지번으로 찾아 보관해 둔 예전 좌표를 다시 쓰지 않도록 열쇠를 달리한다.
+    const storeKey = `${label}|${address.road}${address.roadOnly ? '|road' : ''}`;
+    const saved = store?.get(keyOf(target), storeKey);
     if (saved) return { ...saved, asOf };
     let failed = false;
     for (const geocoder of geocoders) {
       try {
-        for (const query of geocoder.queries(target, address)) {
-          const hit = pickAddress(target, address, await geocoder.search(query, signal), this.districts);
+        for (const query of geocoder.queries(target, ask)) {
+          const hit = pickAddress(target, ask, await geocoder.search(query, signal), this.districts);
           if (signal.aborted) return { status: 'error' };
           if (!hit) continue;
           const found: ConfirmedLocation = {
@@ -221,7 +224,7 @@ export class LocationResolver {
             placeName: address.officialName, address: label, match: 'exact', basis: 'official', asOf,
           };
           // 앞 검색이 통신 실패라 대신 쓴 좌표는 보관하지 않고 다음에 다시 확인한다.
-          if (!failed) store?.set(keyOf(target), `${label}|${address.road}`, found);
+          if (!failed) store?.set(keyOf(target), storeKey, found);
           return found;
         }
       } catch {

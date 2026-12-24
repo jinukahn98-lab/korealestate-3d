@@ -19,6 +19,10 @@ const PLACES = [
   ['신동아아파트', APT, '인천 계양구 오류동 180', 126.73336542261175, 37.58040032235141],
   // 좌표는 OpenStreetMap 의 주거 구역 중심
   ['아크로리버파크아파트', APT, '서울 서초구 반포동 2-12', 126.99387, 37.50617],
+  // 아래 셋은 시험용 임의 좌표. 개포동 12 는 지번 하나를 여러 단지가 나눠 쓴다.
+  ['시험용지번', APT, '서울 강남구 개포동 12', 127.0755, 37.4946],
+  ['시험용도로명', APT, '서울 강남구 개포동 12', 127.0785, 37.4936, '개포로109길 21'],
+  ['시험용칠원동', APT, '경기 평택시 칠원동 559', 127.095, 37.02],
 ];
 const EUNMA = [37.497418, 127.065327];
 const SUSEO = [37.486497, 127.098008];
@@ -62,9 +66,9 @@ function stubKakao(places) {
         const fail = window.__qa.fail;
         const answer = () => {
           if (fail) return cb([], 'ERROR');
-          const hits = places.filter(([, c, a]) => c.includes('주거시설') && q.endsWith(a.split(' ').slice(2).join(' ')) && q.includes(a.split(' ')[1]));
-          const row = (a, x, y) => { const lot = a.split(' ').pop().split('-'); return { address_name: a, x: String(x), y: String(y), road_address: null, address: { address_name: a, mountain_yn: 'N', main_address_no: lot[0], sub_address_no: lot[1] ?? '' } }; };
-          cb(hits.flatMap(([, , a, x, y]) => [row(a.replace(/\S+$/, '9999'), x + 0.002, y), row(a, x, y)]), hits.length ? 'OK' : 'ZERO_RESULT');
+          const hits = places.filter(([, c, a]) => c.includes('주거시설') && q.includes(a.split(' ')[1])).filter(([, , a, , , road]) => q.endsWith(road ?? a.split(' ').slice(2).join(' ')));
+          const row = (a, x, y, road) => { const lot = a.split(' ').pop().split('-'); return { address_name: a, x: String(x), y: String(y), road_address: road ? { road_name: road.split(' ')[0], main_building_no: road.split(' ')[1], sub_building_no: '' } : null, address: { address_name: a, mountain_yn: 'N', main_address_no: lot[0], sub_address_no: lot[1] ?? '' } }; };
+          cb(hits.flatMap(([, , a, x, y, road]) => [row(a.replace(/\S+$/, '9999'), x + 0.002, y), row(a, x, y, road)]), hits.length ? 'OK' : 'ZERO_RESULT');
         };
         if (window.__qa.hold) window.__qa.held.push([q, answer]);
         else setTimeout(answer, 60);
@@ -426,9 +430,16 @@ const tests = {
     await pick(page, '신동아', '방배동', '서초구'); await settle(page, '공식 단지 자료에 같은 이름이 없고'); await expectHidden(page);
     ok(await page.evaluate(() => !!document.querySelector('[data-retry-analysis]')), '다시 시도 없음'); await shot(page, 'reason');
   },
+  '이름이 바뀐 단지: 공식 이력의 주소로 확정하고, 지번을 나눠 쓰면 도로명으로만 찾음': async (page) => {
+    await pick(page, '평택지제역동문굿모닝힐맘시티2단지', '칠원동', '평택시'); const a = await expectResolved(page, [37.02, 127.095]);
+    ok(a.links.some((l) => l.includes('map.kakao.com')), '지도 연결', a.links); await shot(page, 'r11-renamed');
+    await page.evaluate(() => { window.__qa.addresses.length = 0; });
+    await pick(page, '삼익대청아파트', '개포동', '강남구'); await expectResolved(page, [37.4936, 127.0785]);
+    const q = await page.evaluate(() => window.__qa.addresses); ok(q.length > 0 && q.every((x) => x.endsWith('개포로109길 21')), '지번으로 물음', q); await shot(page, 'r11-shared-lot');
+  },
   '공식 좌표: 검색 없이 바로 확정': Object.assign(async (page) => {
     await page.evaluate(() => { window.__qa.fail = true; }); page.osm.mode = 'fail';
-    for (const [name, dong, gu, at] of [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구'], ['올림픽파크포레온', '둔촌동', '강동구']].map((t) => [...t, OFFICIAL(...t)])) {
+    for (const [name, dong, gu, at] of [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구'], ['올림픽파크포레온', '둔촌동', '강동구'], ['성원대치2단지아파트', '개포동', '강남구'], ['더클래시', '아현동', '마포구']].map((t) => [...t, OFFICIAL(...t)])) {
       await pick(page, name, dong, gu); const s = await expectResolved(page, at);
       ok(s.rv.includes('좌표: 서울시 공동주택 아파트 정보'), '좌표 출처', s.rv);
     }
@@ -664,10 +675,10 @@ const tests = {
   '주소록에 없는 단지: 추정 점을 찍지 않고 지도를 옮기지 않음': async (page) => {
     const cam = () => page.evaluate(() => { const m = window.__map; return [m.getCenter().lng, m.getCenter().lat, m.getZoom()].map((v) => +v.toFixed(5)); });
     await still(page); const a = await cam();
-    await pick(page, '더클래시', '아현동', '마포구'); await settle(page, '찾지 못해'); await still(page);
+    await pick(page, '흑석리버파크자이', '흑석동', '동작구'); await settle(page, '찾지 못해'); await still(page);
     ok(JSON.stringify(await cam()) === JSON.stringify(a), '지도가 움직임', [a, await cam()]); await expectHidden(page);
-    ok(/165건/.test(await page.evaluate(() => document.querySelector('.complex-hero').innerText)), '거래 값');
-    const n = await page.evaluate(async () => { const d = await window.__map.getSource('sudogwon-apts').getData(); const all = d.features ?? []; return { all: all.length, bad: all.filter((f) => ['더클래시|아현동', '다성이즈빌|길동', '남광아파트|화곡동'].includes(`${f.properties.name}|${f.properties.dong}`)).length }; });
+    ok(/44건/.test(await page.evaluate(() => document.querySelector('.complex-hero').innerText)), '거래 값');
+    const n = await page.evaluate(async () => { const d = await window.__map.getSource('sudogwon-apts').getData(); const all = d.features ?? []; return { all: all.length, bad: all.filter((f) => ['흑석리버파크자이|흑석동', '다성이즈빌|길동', '남광아파트|화곡동'].includes(`${f.properties.name}|${f.properties.dong}`)).length }; });
     ok(n.all > 12000 && n.bad === 0, '추정 점이 남음', n);
   },
   '아래쪽 안내 배치: 창 크기 18가지 × 목록 × 상세 창에서 겹침 없음': async (page) => {

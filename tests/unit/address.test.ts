@@ -103,6 +103,22 @@ describe('공식 주소로 확정하기', () => {
     expect(name).not.toHaveBeenCalled();
   });
 
+  it('지번을 나눠 쓰는 단지는 지번만 같은 결과를 받지 않고 도로명이 같은 곳으로만 정한다', async () => {
+    const at = { region: '서울특별시 강남구', dong: '개포동', name: '삼익대청아파트' };
+    const queries = vi.fn<AddressGeocoder['queries']>((t, a) => [a.lot ? `${t.dong} ${a.lot}` : a.road]);
+    const near = hit({ address: '서울 강남구 개포동 12', dongs: ['개포동'], lot: '12', road: '개포로109길 9', lng: 127.0755, lat: 37.4946 });
+    const mine = { ...near, road: '개포로109길 21', lng: 127.0785 };
+    const store = { get: vi.fn(() => null), set: vi.fn() };
+    const run = (hits: AddressHit[]) => new LocationResolver([], districts, () => [], { book: async () => book, geocoders: [{ source: 'kakao', queries, search: async () => hits }], store }).resolve(at, live());
+    expect(await run([near])).toEqual({ status: 'unresolved', reason: 'no-coordinate', address: '서울특별시 강남구 개포동 12' });
+    expect(await run([{ ...near, road: '' }])).toMatchObject({ status: 'unresolved' });
+    expect(store.set).not.toHaveBeenCalled();
+    expect(await run([near, mine])).toMatchObject({ status: 'resolved', lng: 127.0785, address: '서울특별시 강남구 개포동 12' });
+    expect(queries.mock.calls.every(([, a]) => a.lot === '')).toBe(true);
+    // 예전에 지번으로 찾아 보관한 좌표와 열쇠가 다르다.
+    expect(store.get).toHaveBeenCalledWith(expect.any(String), '서울특별시 강남구 개포동 12|개포로109길 21|road');
+  });
+
   it('같은 이름이 여러 곳이면 어떤 검색도 하지 않는다', async () => {
     const geo = vi.fn<AddressGeocoder['search']>(), name = byName();
     const r = make(geo, name);

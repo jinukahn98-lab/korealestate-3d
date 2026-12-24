@@ -8,6 +8,8 @@ export interface OfficialAddress {
   road: string;
   /** 한 단지가 여러 필지에 걸쳤을 때 모든 지번 */
   parcels?: string[];
+  /** 같은 지번에 도로명이 다른 단지가 또 있어, 지번으로 찾은 좌표는 쓰지 않는다 */
+  roadOnly?: true;
   /** 공식 단지명 */
   officialName: string;
   /** 주소 출처와 기준일 */
@@ -27,7 +29,7 @@ export type AddressLookup =
   | { status: 'not-listed' };
 
 /** 숫자는 같은 이름의 단지 수. 음수면 앱의 거래 한 줄에도 여러 단지가 섞인 것이 확인된 경우다. */
-type Entry = [lot: string, road: string, officialName?: string | 0, lng?: number, lat?: number, source?: number, parcels?: string[]] | number;
+type Entry = [lot: string, road: string, officialName?: string | 0, lng?: number, lat?: number, source?: number, parcels?: string[] | 0, roadOnly?: 1] | number;
 export interface AddressBookData {
   sources: OfficialSourceInfo[];
   /** 좌표 출처 번호 */
@@ -48,12 +50,13 @@ export class AddressBook {
     const entry = names && Object.hasOwn(names, t.name) ? names[t.name] : undefined;
     if (entry === undefined) return { status: 'not-listed' };
     if (typeof entry === 'number') return { status: 'same-name', count: Math.abs(entry), ...(entry < 0 ? { mixed: true as const } : {}) };
-    const [lot, road, officialName, lng, lat, source = 0, parcels] = entry;
+    const [lot, road, officialName, lng, lat, source = 0, parcels, roadOnly] = entry;
     return {
       status: 'confirmed',
       address: {
         lot, road, officialName: officialName || t.name, source: this.data.sources[source],
         ...(parcels ? { parcels } : {}),
+        ...(roadOnly ? { roadOnly: true as const } : {}),
         ...(lng && lat ? { point: { lng, lat, source: this.data.sources[this.data.pointSource] } } : {}),
       },
     };

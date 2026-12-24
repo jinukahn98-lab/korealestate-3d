@@ -3,6 +3,7 @@
  *   node scripts/build-addresses.mjs reb=<csv>@<기준일> [이름=<csv>[,<csv>…]@<기준일> …]
  *
  * reb      한국부동산원 공동주택 단지 식별정보_기본정보  https://www.data.go.kr/data/15106861/fileData.do
+ * names    한국부동산원 공동주택 단지 식별정보_단지명 이력정보  https://www.data.go.kr/data/15106867/fileData.do
  * seoul    서울시 공동주택 아파트 정보(좌표 있음)        https://data.seoul.go.kr/dataList/OA-15818/S/1/datasetView.do
  * trades   서울시 부동산 실거래가 정보(접수연도별 파일)  https://data.seoul.go.kr/dataList/OA-21275/S/1/datasetView.do
  * bupyeong·seohae·goyang·seongnam·suwon·uiwang  시·구청 공동주택 현황 (주소는 아래 CITY 표)
@@ -17,7 +18,7 @@ import { FLAGSHIP_COMPLEXES } from '../src/complexes.ts';
 import { decide, norm } from './address-rules.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
-  const m = a.match(/^(reb|seoul|trades|bupyeong|seohae|goyang|seongnam|suwon|uiwang)=(.+)@(\d{4}-\d\d-\d\d)$/);
+  const m = a.match(/^(reb|names|seoul|trades|bupyeong|seohae|goyang|seongnam|suwon|uiwang)=(.+)@(\d{4}-\d\d-\d\d)$/);
   if (!m) throw new Error(`알 수 없는 값: ${a}`);
   return [m[1], { file: m[2], date: m[3] }];
 }));
@@ -191,6 +192,15 @@ for (const t of trades) {
   if (!tradedLots.has(t.dong)) tradedLots.set(t.dong, new Set());
   tradedLots.get(t.dong).add(t.lot);
 }
+/** 단지고유번호별 옛 이름. 앱의 거래에는 바뀌기 전 이름이 남아 있다. */
+const former = new Map();
+if (args.names) {
+  addSource('한국부동산원 공동주택 단지명 이력정보', 'https://www.data.go.kr/data/15106867/fileData.do', args.names.date);
+  for (const r of readTable(args.names.file, ['단지고유번호', '변경전단지명', '변경후단지명'])) {
+    const id = r['단지고유번호'].trim();
+    former.set(id, [...(former.get(id) ?? []), { id, from: r['변경전단지명'].trim(), to: r['변경후단지명'].trim() }]);
+  }
+}
 const cityByDong = group(city, (c) => `${c.region}|${c.dong}`);
 const complexesByDong = group(seoul, (c) => `${c.region}|${c.dong}`);
 
@@ -209,10 +219,11 @@ targets.forEach(([region, dong, name, year], i) => {
   const found = decide({ name, year }, {
     pool: byDong.get(key) ?? [], own: tradesByName.get(`${key}|${name}`), traded: tradedLots.get(key) ?? null,
     complexes: complexesByDong.get(key), city: cityByDong.get(key),
+    former: (byDong.get(key) ?? []).flatMap((r) => former.get(r.id) ?? []),
     aliases: ALIASES.filter((a) => a.region === region && a.dong === dong),
   }, Number(approvedThrough.slice(0, 4)));
   // 이름이 같은 부동산원 단지가 없으면 이름·동·년도가 같은 지자체 목록이 다른 규칙보다 먼저다.
-  const extra = ['same-name', 'year'].includes(found.why) || ['exact', 'name', 'trades', 'complex'].includes(found.rule) ? null : matchLocal(region, dong, name, year);
+  const extra = ['same-name', 'year'].includes(found.why) || ['exact', 'name', 'trades', 'complex', 'renamed'].includes(found.rule) ? null : matchLocal(region, dong, name, year);
   const rule = extra ? 'local' : found.rule;
   const hit = extra ?? found.row;
   if (rule === 'alias') usedAliases.add(name);
@@ -225,10 +236,12 @@ targets.forEach(([region, dong, name, year], i) => {
   const names = ((regions[region] ??= {})[dong] ??= {});
   // 같은 이름이 여러 곳이면 개수. 음수는 앱의 거래도 여러 단지가 섞인 것으로 확인된 경우
   if (!hit) { names[name] = found.mixed ? -found.count : found.count; return; }
-  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두] — 뒤쪽 빈 칸은 뺀다
+  // [지번, 도로명, 공식 단지명(앱 이름과 다를 때), 경도, 위도, 주소 출처(0 이 아닐 때), 필지가 여럿일 때 모두, 도로명으로만 찾아야 하면 1] — 뒤쪽 빈 칸은 뺀다
   const source = extra?.id ?? (rule === 'city' ? hit.id : rule === 'new' ? tradesId : 0);
   const official = found.complex?.name ?? hit.name ?? (hit.names[0] || hit.names[1] || hit.names[2]);
-  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), point?.[0] ?? 0, point?.[1] ?? 0, source, found.parcels ?? 0];
+  // 한 지번을 도로명이 다른 단지와 나눠 쓰면 지번으로는 어느 단지인지 가릴 수 없다.
+  const roadOnly = !extra && hit.lot && hit.road && (byDong.get(key) ?? []).some((r) => r.id !== hit.id && r.lot === hit.lot && tight(r.road) !== tight(hit.road));
+  const row = [hit.lot, hit.road, official.trim() === name ? 0 : official.trim(), point?.[0] ?? 0, point?.[1] ?? 0, source, found.parcels ?? 0, roadOnly && !point ? 1 : 0];
   while (row.length > 2 && !row.at(-1)) row.pop();
   names[name] = row;
 });

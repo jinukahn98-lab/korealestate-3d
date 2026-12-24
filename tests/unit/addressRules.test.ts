@@ -82,10 +82,41 @@ describe('별칭과 신축', () => {
     expect(decide('인덕원대우', 2002, { pool, aliases: [a] }).row).toBeUndefined();
     expect(decide('인덕원대우', 2001, { pool, aliases: [{ ...a, id: '없음' }] }).row).toBeUndefined();
   });
+  it('서울 거래에 여러 지번이 섞여 있어도, 확인해 둔 별칭이 식별번호와 연도까지 맞으면 쓴다', () => {
+    const at = { pool: [row('804', '마포더클래시', 2022, { id: '1' })], own: deals(['662', 0], ['804', 2022]) };
+    expect(decide('더클래시', 2022, at).row).toBeUndefined();
+    expect(decide('더클래시', 2022, { ...at, aliases: [{ name: '더클래시', year: 2022, id: '1' }] })).toMatchObject({ rule: 'alias', row: { lot: '804' } });
+  });
   it('공식 자료보다 새 단지는 거래 두 건 이상이 같은 지번일 때만', () => {
     expect(decide('그린나래', 2026, { pool, own: deals(['187-1', 2026], ['187-1', 2026]) })).toMatchObject({ rule: 'new', row: { lot: '187-1' } });
     expect(decide('그린나래', 2026, { pool, own: deals(['187-1', 2026]) }).row).toBeUndefined();
     expect(decide('옛단지', 2004, { pool, own: deals(['1', 2004], ['1', 2004]) }).row).toBeUndefined();
+  });
+});
+
+describe('공식 이력의 옛 이름', () => {
+  const pool = [row('559', '동문디이스트2단지', 2019, { id: 'a' }), row('595', '동문디이스트4단지', 2019, { id: 'b' })];
+  const former = [{ id: 'a', from: '동문굿모닝힐2단지', to: '동문디이스트2단지' }, { id: 'b', from: '동문굿모닝힐4단지', to: '동문디이스트4단지' }];
+  it('같은 식별번호가 예전에 쓴 이름이고 연도가 같으면 그 단지다', () => {
+    expect(decide('동문굿모닝힐2단지', 2019, { pool }).row).toBeUndefined();
+    expect(decide('동문굿모닝힐2단지', 2019, { pool, former })).toMatchObject({ rule: 'renamed', row: { lot: '559' } });
+    expect(decide('동문굿모닝힐4단지', 2019, { pool, former })).toMatchObject({ rule: 'renamed', row: { lot: '595' } });
+  });
+  it('연도가 다르거나, 이름이 조금만 달라도, 이 동에 없는 식별번호면 정하지 않는다', () => {
+    expect(decide('동문굿모닝힐2단지', 2020, { pool, former }).row).toBeUndefined();
+    expect(decide('동문굿모닝힐3단지', 2019, { pool, former }).row).toBeUndefined();
+    expect(decide('동문굿모닝힐2단지', 2019, { pool, former: [{ ...former[0], id: 'z' }] }).row).toBeUndefined();
+  });
+  it('두 단지가 같은 옛 이름을 썼거나, 합쳐진 이름이거나, 다른 자료와 어긋나면 정하지 않는다', () => {
+    expect(decide('옛이름', 2019, { pool, former: [{ id: 'a', from: '옛이름', to: 'x' }, { id: 'b', from: '옛이름', to: 'y' }] }).row).toBeUndefined();
+    expect(decide('주공4', 1992, { pool: [row('829', '주공3,4', 1992, { id: 'a' })], former: [{ id: 'a', from: '주공4', to: '주공3,4' }] }).row).toBeUndefined();
+    expect(decide('현대(824-5)', 2002, { pool: [row('824-1', '현대', 2002, { id: 'a' }), row('824-5', '현대아파트', 2002, { id: 'b' })], former: [{ id: 'a', from: '현대(824-5)', to: '현대' }] }).row).toBeUndefined();
+    expect(decide('달빛마을(극동)', 1995, { pool: [row('858', '달빛마을1단지(극동)', 1995, { id: 'a' })], former: [{ id: 'a', from: '달빛마을(극동)', to: '달빛마을1단지(극동)' }], city: ['1단지', '3단지'].map((n, i) => ({ name: `달빛마을${n}(극동)`, lot: ['858', '865'][i], year: 1995 })) }).row).toBeUndefined();
+  });
+  it('이름은 같은데 정작 그 이름을 쓰던 단지가 다른 곳이면 정하지 않는다', () => {
+    const p = [row('1397-2', '뉴골든(다동)', 1986, { id: 'a', names: ['뉴골든(다동)', '뉴골든아파트'] }), row('1398', '뉴골든(가,나동)', 1986, { id: 'b' })];
+    expect(decide('뉴골든', 1986, { pool: p })).toMatchObject({ row: { lot: '1397-2' } });
+    expect(decide('뉴골든', 1986, { pool: p, former: [{ id: 'b', from: '뉴골든', to: '뉴골든(가,나동)' }] }).row).toBeUndefined();
   });
 });
 
@@ -101,12 +132,31 @@ describe('만들어진 주소록', () => {
     expect(at('서울특별시 마포구', '대흥동', '마포그랑자이')).toMatchObject({ address: { parcels: ['806', '807'], point: { source: { name: '서울시 공동주택 아파트 정보' } } } });
     expect(at('서울특별시 성동구', '금호동1가', '이편한세상금호파크힐스')).toMatchObject({ address: { lot: '1823' } });
   });
+  it('이름이 바뀐 단지와 확인한 별칭', () => {
+    const now = (region: string, dong: string, name: string, lot: string, road: string, officialName: string) => expect(at(region, dong, name)).toMatchObject({ status: 'confirmed', address: { lot, road, officialName } });
+    now('서울특별시 강남구', '개포동', '성원대치2단지아파트', '12', '개포로109길 9', '성원대치2단지일반분양(11개동)');
+    now('서울특별시 강남구', '개포동', '삼익대청아파트', '12', '개포로109길 21', '삼익대청아파트301동~306동');
+    now('경기도 남양주시', '진접읍금곡리', '예당마을신안인스빌', '1117', '해밀예당1로 272', '진접역신안인스빌');
+    now('경기도 평택시', '칠원동', '평택지제역동문굿모닝힐맘시티2단지', '559', '신촌3로 12', '평택지제역동문디이스트2단지');
+    now('경기도 평택시', '칠원동', '평택지제역동문굿모닝힐맘시티4단지', '595', '신촌5로 56', '평택지제역동문디이스트4단지');
+    now('서울특별시 마포구', '아현동', '더클래시', '804', '신촌로28길 50', '마포더클래시');
+    now('서울특별시 서초구', '서초동', '더샵서초', '1445-14', '서초중앙로2길 21', '더샾서초');
+    now('경기도 남양주시', '와부읍덕소리', '강산마을코오롱대성', '145-4', '덕소로97번길 69', '강산마을코오롱대성(대성유니드)');
+  });
+  it('도로명이 다른 단지와 지번을 나눠 쓰는 곳은 도로명으로만 찾게 표시한다', () => {
+    expect(at('서울특별시 강남구', '개포동', '삼익대청아파트')).toMatchObject({ address: { roadOnly: true } });
+    expect(at('경기도 광명시', '철산동', '도덕파크타운1단지')).toMatchObject({ address: { roadOnly: true } });
+    // 공식 좌표가 있으면 주소로 찾을 일이 없다.
+    expect(at('서울특별시 강남구', '개포동', '성원대치2단지아파트')).not.toHaveProperty('address.roadOnly');
+    expect(at('경기도 평택시', '칠원동', '평택지제역동문굿모닝힐맘시티2단지')).not.toHaveProperty('address.roadOnly');
+  });
   it('정할 수 없는 곳은 그대로 미확인', () => {
     expect(at('경기도 안양시 동안구', '관양동', '공작아파트')).toEqual({ status: 'same-name', count: 3 });
     expect(at('경기도 시흥시', '장곡동', '숲속마을')).toEqual({ status: 'same-name', count: 2 });
     expect(at('경기도 안양시 동안구', '비산동', '관악')).toEqual({ status: 'same-name', count: 3 });
     expect(at('서울특별시 강동구', '길동', '다성이즈빌')).toMatchObject({ status: 'same-name', mixed: true });
     expect(at('경기도 고양시 덕양구', '화정동', '달빛마을(극동)')).toEqual({ status: 'not-listed' });
+    for (const [region, dong, name] of [['경기도 평택시', '합정동', '주공4'], ['경기도 평택시', '안중읍현화리', '현대(824-5)'], ['경기도 안양시 동안구', '관양동', '뉴골든'], ['경기도 평택시', '세교동', '힐스테이트평택3차(3-1블록)']]) expect(at(region, dong, name)).toEqual({ status: 'not-listed' });
     expect(at('경기도 고양시 일산동구', '풍동', '더샵일산퍼스트월드2단지')).toEqual({ status: 'not-listed' });
   });
   it('별칭마다 식별번호·근거·출처·기준일·이용조건이 있다', () => {
@@ -117,6 +167,7 @@ describe('만들어진 주소록', () => {
       expect(a.basis.length).toBeGreaterThan(10);
       expect(a.source.length).toBeGreaterThan(0);
       for (const s of a.source) expect(f.sources[s]).toMatch(/\d{4}-\d\d-\d\d https:\/\//);
+      for (const s of a.reference ?? []) expect(f.references[s]).toMatch(/\d{4}-\d\d-\d\d https:\/\//);
       expect(at(a.region, a.dong, a.name).status).toBe('confirmed');
     }
   });

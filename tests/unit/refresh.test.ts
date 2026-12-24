@@ -216,6 +216,8 @@ describe('단지 저장본', () => {
     const of = (region: string, dong: string, name: string) => [identity[`${region}|${dong}|${name}`], rows.find((r: string[]) => r[0] === name && r[1] === region && r[2] === dong)[10]];
     expect(of('서울특별시 강동구', '길동', '다성이즈빌')).toEqual([-6, 28]);
     expect(of('서울특별시 강서구', '화곡동', '남광아파트')).toEqual([-2, 36]);
-    expect(identity['서울특별시 마포구|아현동|더클래시']).toBe(0);
+    expect(identity['서울특별시 동작구|흑석동|흑석리버파크자이']).toBe(0);
+    expect(identity['서울특별시 마포구|아현동|더클래시']).toBeUndefined();
+    expect(Object.keys(identity)).toHaveLength(138);
   });
 });
