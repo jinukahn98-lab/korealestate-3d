@@ -37,6 +37,7 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { evaluateComplex } from './valuation';
+import { reportSpan, reportTarget } from './districtReport';
 import {
   buildKakaoMapUrl,
   buildKakaoRoadviewUrl,
@@ -865,17 +866,6 @@ export class MapUI {
       if (rName.startsWith(rawRegion)) return rName;
     }
     return null;
-  }
-
-  private findAptByNameInRegion(regionName: string, aptName: string): RealAptComplex | null {
-    const norm = (s: string) => s.replace(/[\s()\-_.·]/g, '').toLowerCase();
-    const target = norm(aptName);
-    if (!target) return null;
-    return (
-      this.state.sudogwonApts.find(
-        (a) => a.region === regionName && (norm(a.name) === target || norm(a.name).includes(target) || target.includes(norm(a.name)))
-      ) ?? null
-    );
   }
 
   private selectRealAptFromPanel(apt: RealAptComplex): void {
@@ -2177,8 +2167,7 @@ export class MapUI {
   private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
     if (apt.mixedCount) return `<div class="section-title"><span>단지 비교</span></div><div class="data-note" data-mixed-compare>같은 이름의 단지 ${apt.mixedCount}곳을 합친 값이라 다른 단지와 비교하지 않습니다.</div>`;
     const r = this.selectedRegion;
-    const rep = r ? this.state.districtReports[r.region] : undefined;
-    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, r, rep, analysis?.status === 'ready' ? analysis : null);
+    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, r, analysis?.status === 'ready' ? analysis : null);
 
     const fmtDiff = (pct: number | null) => {
       if (pct === null) return '<em class="neu">—</em>';
@@ -2261,6 +2250,9 @@ export class MapUI {
           </div>
         </div>
 
+        <div class="data-note" data-average-basis>${!apt.fresh && apt.keptWhy
+          ? '이 단지의 평균은 앞 집계 그대로라 새로 센 단지들과 기간이 다릅니다. 동·구 평균과 견주지 않습니다.'
+          : `동·구 평균은 이 단지와 같은 기간(2024년 ~ ${esc(this.state.trades.through[apt.region] ?? '미상')})으로 센 단지들의 거래 건수 가중 평균입니다.`}</div>
         ${cpHtml}
       </div>
 
@@ -2543,7 +2535,7 @@ export class MapUI {
           <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '미상'}</div></div>
           <div class="kpi-box"><div class="kb-label">최고 층수</div><div class="kb-val">${complex.maxFloors}층</div></div>
           <div class="kpi-box"><div class="kb-label">준공</div><div class="kb-val">${complex.builtYear}년</div></div>
-          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${fmt(realApt.latestArea, 0, '㎡')})` : `${esc(complex.dong)} 참고 평균`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : fmt(r.avgPrice || null, 1, '억')}</div></div>
+          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${fmt(realApt.latestArea, 0, '㎡')})` : dongMatch && rep ? `${esc(complex.dong)} 평균 (${esc(reportSpan(rep, this.state.trades.through[r.region]))})` : `${esc(r.shortName)} 평균 (${esc(r.quality.month || '월 미상')})`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : fmt(r.avgPrice || null, 1, '억')}</div></div>
         </div>
       </div>`
       : '';
@@ -2611,54 +2603,58 @@ export class MapUI {
         ? `<span style="margin-left:6px;font-size:12px;font-weight:700;color:${r.scoreDelta > 0 ? '#10e8a5' : '#fb7185'}">${r.scoreDelta > 0 ? '+' : ''}${r.scoreDelta.toFixed(1)}</span>`
         : '';
 
-    const dongsTableHtml = rep?.dongs.length
-      ? `
-      <div>
-        <div class="section-title"><span>동별 실거래 평균가</span><span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(rep.reportDate.slice(0, 7))}</span></div>
-        <div class="mini-table-wrap">
-          <table class="mini-table">
-            <thead><tr><th>동</th><th>평균가</th><th>거래</th><th>면적</th></tr></thead>
-            <tbody>
-              ${rep.dongs
-                .slice(0, 8)
-                .map(
-                  (d) => `
-                  <tr class="clickable ${(realApt?.dong || complex?.dong || this.aptDongFilter) === d.dong ? 'hi' : ''}" data-jump-dong="${esc(d.dong)}">
-                    <td>${esc(d.dong)} <span class="dong-go">›</span></td>
+    const dongRowHtml = (d: DistrictReport['dongs'][number]) => {
+      const go = this.getRegionApts(r.region, d.dong).length > 0;
+      return `
+                  <tr class="${go ? 'clickable ' : ''}${(realApt?.dong || complex?.dong || this.aptDongFilter) === d.dong ? 'hi' : ''}" ${go ? `data-jump-dong="${esc(d.dong)}"` : ''}>
+                    <td>${esc(d.dong)}${go ? ' <span class="dong-go">›</span>' : ''}</td>
                     <td class="num"><strong>${esc(d.avgPrice)}</strong></td>
                     <td class="num">${esc(d.trades)}</td>
                     <td class="num">${esc(d.avgArea)}</td>
-                  </tr>`
-                )
-                .join('')}
-            </tbody>
-          </table>
-        </div>
+                  </tr>`;
+    };
+    const dongTable = (rows: DistrictReport['dongs']) => `<div class="mini-table-wrap"><table class="mini-table"><thead><tr><th>동</th><th class="num">평균가</th><th class="num">거래</th><th class="num">면적</th></tr></thead><tbody>${rows.map(dongRowHtml).join('')}</tbody></table></div>`;
+    const official = this.state.trades.official[r.region];
+    const officialLink = official ? `<a href="${esc(official.url)}" target="_blank" rel="noopener noreferrer">${esc(official.name)}</a>` : '서울시 부동산 실거래가·전월세가';
+    const span = rep ? reportSpan(rep, this.state.trades.through[r.region]) : '';
+    const dongsTableHtml = rep?.dongs.length
+      ? `
+      <div data-dong-report="${rep.period ? 'period' : 'past'}">
+        <div class="section-title"><span>동별 실거래 평균가${rep.period ? '' : ' · 과거 집계'}</span><span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(span)}</span></div>
+        <div class="data-note${rep.period ? '' : ' warn'}"><span>${rep.period
+          ? `모든 동을 같은 12개월 계약으로 셌습니다. ${officialLink}(${esc(rep.reportDate)} 신고분), 취소 제외. 신고 기한이 남은 최근 달은 뺐습니다. 동마다 팔린 면적이 달라 평균가만으로 비싸고 싼 동을 가를 수 없습니다.`
+          : `지금 시세가 아닙니다. 2026-07에 멈춘 국토부 실거래 집계이고, 거래가 많은 동 ${rep.dongs.length}곳까지만 있습니다.`}</span></div>
+        ${dongTable(rep.dongs.slice(0, 8))}
+        ${rep.dongs.length > 8 ? `<details class="dong-more"${rep.dongs.slice(8).some((d) => d.dong === this.aptDongFilter) ? ' open' : ''}><summary>나머지 ${rep.dongs.length - 8}개 동</summary>${dongTable(rep.dongs.slice(8))}</details>` : ''}
       </div>`
       : '';
 
-    const topJeonseHtml = rep?.topJeonseApts.length
-      ? `
-      <div>
-        <div class="section-title"><span>전세가율 TOP 단지 (클릭해 이동)</span></div>
+    // 이름만 남은 옛 순위는 어느 동의 단지인지, 어느 면적을 견줬는지 알 수 없어 보이지 않는다.
+    const topJeonseHtml = !rep
+      ? ''
+      : !rep.period
+        ? `<div data-jeonse-top="past"><div class="section-title"><span>전세가율 순위</span></div><div class="data-note">이 지역은 순위를 보이지 않습니다. 남은 자료가 2026-07에 멈춘 집계이고, 어느 동의 어느 면적을 견준 값인지 적혀 있지 않습니다.</div></div>`
+        : `
+      <div data-jeonse-top="period">
+        <div class="section-title"><span>전세가율 높은 단지</span><span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(span)}</span></div>
+        <div class="data-note"><span>이 기간에 전용면적이 똑같은 매매와 전세가 각각 3건 이상이고 단지가 하나로 확인된 ${rep.compared ?? 0}곳만 견줬습니다(전체 ${rep.total ?? 0}곳). 새 계약과 갱신 계약을 나누지 않은 평균이며 지금 시세가 아닙니다. ${officialLink}, ${esc(rep.reportDate)} 신고분.</span></div>
         <div class="card-list">
           ${rep.topJeonseApts
-            .slice(0, 5)
             .map((a) => {
-              const matched = this.findAptByNameInRegion(r.region, a.apt);
+              const go = reportTarget(this.state.sudogwonApts, r.region, a);
+              const tag = go ? 'button' : 'div';
               return `
-              <div class="mini-card ${matched ? '' : 'disabled'}" style="padding:7px 10px" ${matched ? `data-jump-apt-id="${esc(matched.id)}" role="button" tabindex="0"` : ''}>
+              <${tag} ${go ? `type="button" data-jump-apt-id="${esc(go.id)}"` : ''} class="mini-card jeonse-card${go ? '' : ' disabled'}">
                 <div class="mc-top">
                   <div class="mc-title" style="margin:0">${esc(a.apt)}</div>
                   <span class="mc-tag" style="color:#ff4d6d;background:rgba(255,77,109,0.12)">${esc(a.jeonseRate)}</span>
                 </div>
-                <div class="mc-meta" style="margin-top:3px"><span>매매 ${esc(a.price)} · 전세 ${esc(a.deposit)}</span>${matched ? '<span class="rac-cta">이동 ›</span>' : ''}</div>
-              </div>`;
+                <div class="mc-meta" style="margin-top:3px"><span>${esc(a.dong ?? '')} · 전용 ${a.area ?? '—'}㎡ · 매매 ${esc(a.price)}(${a.sales ?? 0}건) · 전세 ${esc(a.deposit)}(${a.rents ?? 0}건)</span>${go ? '<span class="rac-cta">이동 ›</span>' : ''}</div>
+              </${tag}>`;
             })
-            .join('')}
+            .join('') || '<div class="am-empty">견줄 수 있는 단지가 없습니다.</div>'}
         </div>
-      </div>`
-      : '';
+      </div>`;
 
     const momentum = formatMetricValue(r, 'momentum');
     const factorsHtml = Object.entries(r.factors)

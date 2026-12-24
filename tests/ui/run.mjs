@@ -493,6 +493,38 @@ const tests = {
     const end = await page.evaluate(() => { const p = document.querySelector('#data-basis > p:last-child'); p.scrollIntoView({ block: 'center' }); const b = p.getBoundingClientRect(), top = document.elementFromPoint(b.x + 20, b.y + b.height / 2); return { seen: p.contains(top), bar: [...document.querySelectorAll('.camera-bar')].map((e) => [e.scrollWidth, e.clientWidth]) }; });
     ok(!r.wide && end.seen, '상자가 넘치거나 끝까지 볼 수 없음', [r.wide, end]); if (!mobile) ok(end.bar.every(([a, b]) => a <= b + 1), '상단 단추가 잘림', end.bar); await shot(page, `r13-basis-end${mobile ? '-m' : ''}`);
   }, { opt: { mobile } })])),
+  ...Object.fromEntries([false, true].flatMap((mobile) => {
+    const REPORTS = JSON.parse(readFileSync(new URL('../../public/data/district-reports.json', import.meta.url), 'utf8')), tail = mobile ? ' (휴대폰)' : '';
+    const open = async (page, name) => { await page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); }); await regionTab(page); await page.evaluate((n) => document.querySelector(`.region-row[data-region="${n}"]`).click(), name); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n && document.querySelector('[data-jeonse-top]'), name); await page.waitForTimeout(400);
+      return page.evaluate(() => { const d = document.querySelector('[data-dong-report]'), j = document.querySelector('[data-jeonse-top]'); return { kind: [d.dataset.dongReport, j.dataset.jeonseTop], dong: d.innerText, rows: d.querySelectorAll('tbody tr').length, links: d.querySelectorAll('a[href*="data.seoul.go.kr"]').length, top: j.innerText, cards: [...j.querySelectorAll('.jeonse-card')].map((c) => [c.tagName, c.innerText, c.dataset.jumpAptId ?? '']), jumps: j.querySelectorAll('[data-jump-apt-id]').length, wide: [d, j].some((e) => e.scrollWidth > e.clientWidth) || [...j.querySelectorAll('.rac-cta')].some((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size !== 1; }) || [...d.querySelectorAll('.data-note a')].some((e) => getComputedStyle(e).display !== 'inline') }; }); };
+    return [
+      [`지역 리포트: 서울은 같은 12개월, 이름이 같아도 그 동의 단지로 이동${tail}`, Object.assign(async (page) => {
+        const want = REPORTS['서울특별시 강남구'], r = await open(page, '서울특별시 강남구');
+        ok(r.kind.join() === 'period,period' && r.rows === want.dongs.length && r.links === 1 && r.dong.includes('2025-11 ~ 2026-10') && r.dong.includes('2026-12-24 신고분') && !r.wide, '동 표', r);
+        ok(r.top.includes('2025-11 ~ 2026-10') && r.top.includes(`${want.compared}곳만`) && r.jumps === 5 && r.cards.every((c) => c[0] === 'BUTTON' && /전용 [\d.]+㎡ · 매매 [\d.]+억\(\d+건\) · 전세/.test(c[1])), '순위', r.cards);
+        await page.evaluate(() => document.querySelector('[data-dong-report]').scrollIntoView()); await shot(page, `r14-dong${mobile ? '-m' : ''}`); await page.evaluate(() => document.querySelector('[data-jeonse-top]').scrollIntoView()); await shot(page, `r14-top${mobile ? '-m' : ''}`);
+        for (const dong of ['도곡동', '역삼동']) {
+          const card = page.locator('.jeonse-card', { hasText: '대우디오빌' }).filter({ hasText: dong }); await card.focus(); await page.keyboard.press('Enter');
+          await page.waitForFunction((d) => document.getElementById('d-title').innerText === '대우디오빌' && document.getElementById('d-eyebrow').innerText.includes(d), dong, { timeout: 20000 });
+          if (dong === '도곡동') { ok(!(await state(page)).eyebrow.includes('역삼동'), '다른 동으로 이동'); await open(page, '서울특별시 강남구'); }
+        }
+      }, { opt: { mobile } })],
+      [`지역 리포트: 멈춘 지역은 과거 집계라 적고 순위와 이동이 없음${tail}`, Object.assign(async (page) => {
+        const r = await open(page, '경기도 파주시');
+        ok(r.kind.join() === 'past,past' && /과거 집계/.test(r.dong) && /2024년 ~ 2026-0\d-\d\d/.test(r.dong) && /지금 시세가 아닙니다/.test(r.dong) && r.rows === REPORTS['경기도 파주시'].dongs.length, '동 표', r);
+        ok(!r.cards.length && !r.jumps && !/%/.test(r.top) && /순위를 보이지 않습니다/.test(r.top) && !r.wide, '순위가 보임', r.top); await page.evaluate(() => document.querySelector('[data-dong-report]').scrollIntoView()); await shot(page, `r14-past${mobile ? '-m' : ''}`);
+      }, { opt: { mobile } })],
+      [`지역 리포트: 섞인 단지·다른 동·비슷한 이름은 이동하지 않음${tail}`, Object.assign(async (page) => {
+        const r = await open(page, '서울특별시 강동구');
+        ok(r.cards.length === 4 && r.jumps === 0 && r.cards.every((c) => c[0] === 'DIV' && !c[1].includes('이동')), '잘못된 이동', r.cards); const was = await page.evaluate(() => document.getElementById('d-title').innerText);
+        for (const c of await page.locator('.jeonse-card').all()) await c.click(); await page.waitForTimeout(300); ok((await page.evaluate(() => document.getElementById('d-title').innerText)) === was && !(await picked(page)).pins, '눌러서 이동함');
+      }, { opt: { mobile, before: (page) => { const x = structuredClone(REPORTS), g = x['서울특별시 강동구'], b = g.topJeonseApts[0]; g.topJeonseApts = [{ ...b, apt: '다성이즈빌', dong: '길동' }, { ...b, dong: '없는동' }, { ...b, apt: b.apt.slice(0, 2) }, { ...b, dong: undefined }]; return page.route('**/data/district-reports.json', (q) => q.fulfill({ contentType: 'application/json', body: sized('district-reports.json', x) })); } } })],
+      [`단지 비교: 동 평균은 같은 기간으로 센 단지끼리만${tail}`, Object.assign(async (page) => {
+        await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); const a = await state(page); ok(/같은 기간\(2024년 ~ 2026-12-21\)/.test(a.bench) && /동 평균 대비\s*[\d.]+억/.test(a.bench), '갱신한 단지', a.bench.slice(0, 500));
+        await pick(page, '성원대치2단지아파트', '개포동', '강남구'); await page.waitForFunction(() => /기간이 다릅니다/.test(document.getElementById('complex-benchmark-host')?.innerText ?? ''), null, { timeout: 20000 }); const b = await state(page); ok(/동 평균 대비\s*—/.test(b.bench) && /구 평균 대비\s*—/.test(b.bench) && !/대장급|동 평균 대비 -/.test(b.bench), '기간이 다른 단지를 견줌', b.bench.slice(0, 500));
+      }, { opt: { mobile } })],
+    ];
+  })),
   '공식 좌표: 검색 없이 바로 확정': Object.assign(async (page) => {
     await page.evaluate(() => { window.__qa.fail = true; }); page.osm.mode = 'fail';
     for (const [name, dong, gu, at] of [['은마', '대치동', '강남구'], ['신동아', '수서동', '강남구'], ['올림픽파크포레온', '둔촌동', '강동구'], ['성원대치2단지아파트', '개포동', '강남구'], ['더클래시', '아현동', '마포구']].map((t) => [...t, OFFICIAL(...t)])) {

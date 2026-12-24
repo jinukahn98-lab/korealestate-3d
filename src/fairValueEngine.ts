@@ -142,7 +142,7 @@ export function calculateFairValue(
   // Resolve anchor price (complex actual avg > dong actual avg > gu average)
   const targetDong = realApt?.dong || complex?.dong || input.dongName || '';
   const dongRow = districtReport?.dongs.find(
-    (d) => targetDong && (d.dong === targetDong || targetDong.startsWith(d.dong) || d.dong.startsWith(targetDong))
+    (d) => targetDong && d.dong === targetDong.replace(/\s/g, '')
   );
   const dongPrice = parseEok(dongRow?.avgPrice);
   const realAvgPrice = realApt && realApt.avgPrice > 0 ? realApt.avgPrice : null;
@@ -190,7 +190,7 @@ export function calculateFairValue(
   const basePriceLabel = realAvgPrice
     ? '단지 실거래 평균'
     : dongPrice && dongRow
-      ? `${dongRow.dong} 평균`
+      ? `${dongRow.dong} 평균 (${districtReport?.period ? `${districtReport.period.from.slice(0, 7)} ~ ${districtReport.period.to.slice(0, 7)}` : '2026-07 이전 집계'})`
       : region
         ? `${region.shortName} 평균`
         : '지역 평균';

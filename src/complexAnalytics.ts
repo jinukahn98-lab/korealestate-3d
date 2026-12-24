@@ -7,7 +7,7 @@
  */
 
 import type { NearbyAnalysis } from './geoAnalysis';
-import type { DistrictReport, EnrichedRegion, RealAptComplex } from './types';
+import type { EnrichedRegion, RealAptComplex } from './types';
 
 export interface PeerComparisonRow {
   apt: RealAptComplex;
@@ -51,17 +51,21 @@ function refPriceOf(a: RealAptComplex): number {
   return a.avgPrice > 0 ? a.avgPrice : a.latestPrice;
 }
 
-function parseEok(s: string | undefined): number {
-  if (!s) return 0;
-  const n = parseFloat(String(s).replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) ? n : 0;
+/**
+ * 같은 기간의 거래로 센 단지끼리만 낸 평균(거래 건수로 가중). 견줄 다른 단지가 없으면 0.
+ * 서울은 공식 파일로 모두 다시 센 단지끼리만 견준다. 앞 집계를 둔 단지는 7월까지의 값이라 섞지 않는다.
+ */
+export function comparableAverage(target: RealAptComplex, among: RealAptComplex[]): number {
+  if (target.mixedCount || !target.avgPrice || (!target.fresh && target.keptWhy)) return 0;
+  const same = among.filter((a) => !a.mixedCount && a.fresh === target.fresh && !(!a.fresh && a.keptWhy) && a.avgPrice > 0 && a.tradeCount > 0);
+  const n = same.reduce((s, a) => s + a.tradeCount, 0);
+  return same.some((a) => a.id !== target.id) ? same.reduce((s, a) => s + a.avgPrice * a.tradeCount, 0) / n : 0;
 }
 
 export function analyzeComplexBenchmark(
   target: RealAptComplex,
   allApts: RealAptComplex[],
   region: EnrichedRegion | null,
-  districtReport: DistrictReport | undefined,
   analysis: NearbyAnalysis | null
 ): ComplexBenchmark {
   // 여러 단지가 합쳐진 줄은 한 단지의 값이 아니므로 비교에 넣지 않는다
@@ -71,19 +75,10 @@ export function analyzeComplexBenchmark(
   const targetPrice = refPriceOf(target);
 
   // Prices across same region / same dong
-  const regPrices = sameRegion.map(refPriceOf).filter((p) => p > 0);
   const dongPrices = sameDong.map(refPriceOf).filter((p) => p > 0);
 
-  const regionAvgFromApts = regPrices.length
-    ? regPrices.reduce((s, v) => s + v, 0) / regPrices.length
-    : 0;
-  const dongAvgFromApts = dongPrices.length
-    ? dongPrices.reduce((s, v) => s + v, 0) / dongPrices.length
-    : 0;
-
-  const dongRow = districtReport?.dongs.find((d) => d.dong === target.dong);
-  const dongAvgPrice = parseEok(dongRow?.avgPrice) || dongAvgFromApts;
-  const regionAvgPrice = region?.avgPrice || regionAvgFromApts;
+  const dongAvgPrice = comparableAverage(target, sameDong);
+  const regionAvgPrice = comparableAverage(target, sameRegion);
 
   // Jeonse rate averages (pure real complex data)
   const regJr = sameRegion.flatMap((a) => a.jeonseRate ?? []).filter((v) => v >= 15 && v <= 100);

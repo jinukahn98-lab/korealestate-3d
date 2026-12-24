@@ -72,12 +72,22 @@ export interface TopJeonseAptRow {
   jeonseRate: string;
   price: string;
   deposit: string;
+  /** 아래는 다시 계산한 지역에만 있다: 단지가 있는 동, 견준 전용면적, 그 면적의 매매·전세 건수 */
+  dong?: string;
+  area?: number;
+  sales?: number;
+  rents?: number;
 }
 
 export interface DistrictReport {
   dongs: DongReportRow[];
   topJeonseApts: TopJeonseAptRow[];
   reportDate: string;
+  /** 모든 동·단지·매매·전세에 똑같이 쓴 계약일 구간. 없으면 2026-07 에 멈춘 옛 집계다 */
+  period?: { from: string; to: string };
+  /** 전세가율을 견줄 수 있던 단지 수와 그 지역의 앱 단지 수 */
+  compared?: number;
+  total?: number;
 }
 
 export interface FlagshipComplex {

@@ -1,0 +1,55 @@
+/**
+ * district-reports.json 의 서울 25개 구를 서울시 파일로 다시 계산한다. 새로 받지 않는다. 경기·인천 줄은 그대로 둔다.
+ *   seoulSales=<csv>,… seoulRents=<csv>,… asof=YYYY-MM-DD [report=<json>] [dry]
+ * refresh-trades.mjs 뒤에 돌린다. 단지 자료의 fresh 칸과 주소록을 읽어 단지를 확인하기 때문이다.
+ */
+import { readArgs, readJson, writeJson } from './csv.mjs';
+import { comparableRate, dongRow, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
+import { seoulTrades } from './seoul-trades.mjs';
+
+const args = readArgs(), data = (n) => new URL(`../public/data/${n}.json`, import.meta.url);
+if (!/^\d{4}-\d\d-\d\d$/.test(args.asof ?? '') || !args.seoulSales || !args.seoulRents) throw new Error('asof, seoulSales, seoulRents 가 필요함');
+const period = reportPeriod(args.asof), TOP = 5;
+/** 지역 → 동 → 이름 → 거래 */
+const book = new Map();
+const child = (map, k, make) => { if (!map.has(k)) map.set(k, make()); return map.get(k); };
+await seoulTrades(args.seoulSales.split(','), args.seoulRents.split(','), (region, dong, name, day, where, kind, item, year) => {
+  if (day < period.from || day > period.to) return;
+  const e = child(child(child(book, region, () => new Map()), dong, () => new Map()), name, () => ({ sales: [], rents: [], lots: new Set(), years: new Set() }));
+  e[kind].push({ day, ...item }); e.years.add(year); e.lots.add(where ?? '지번 없음');
+});
+
+const apts = readJson(data('sudogwon-apts')), addresses = readJson(data('apt-addresses')).regions, C = Object.fromEntries(apts.cols.map((c, i) => [c, i]));
+const entryOf = (r) => addresses[r[C.region]]?.[r[C.dong]]?.[r[C.name]] ?? 0;
+const idRows = new Map();
+for (const r of apts.rows) { const e = entryOf(r); if (Array.isArray(e)) for (const id of [e[9]].flat()) if (id) idRows.set(id, (idRows.get(id) ?? 0) + 1); }
+
+const reports = readJson(data('district-reports')), out = {}, why = {};
+for (const [region, old] of Object.entries(reports)) {
+  if (!region.startsWith('서울특별시 ')) { out[region] = old; continue; }
+  const dongs = book.get(region);
+  if (!dongs) throw new Error(`${region}: 거래 없음`);
+  const rows = [...dongs].map(([d, names]) => dongRow(d, [...names.values()], period)).filter(Boolean).sort((a, b) => b.count - a.count || a.dong.localeCompare(b.dong, 'ko')).map(({ count, ...r }) => r);
+  const rated = [];
+  let total = 0;
+  for (const r of apts.rows) {
+    if (r[C.region] !== region) continue;
+    total++;
+    const trades = dongs.get(r[C.dong])?.get(r[C.name]), e = entryOf(r);
+    const no = excluded({ buildYear: r[C.buildYear], fresh: r[C.fresh] }, e, trades, idRows.get(e[9]));
+    const got = no ? null : comparableRate(trades, period);
+    if (!got) { const k = no ?? `같은 면적의 매매·전세가 ${MIN_EACH}건씩 없음`; why[k] = (why[k] ?? 0) + 1; continue; }
+    rated.push({ ...got, apt: r[C.name], dong: r[C.dong] });
+  }
+  rated.sort((a, b) => b.rate - a.rate || a.apt.localeCompare(b.apt, 'ko'));
+  out[region] = {
+    dongs: rows,
+    topJeonseApts: rated.slice(0, TOP).map((x) => ({ apt: x.apt, dong: x.dong, jeonseRate: `${x.rate.toFixed(1)}%`, price: `${x.price.toFixed(2)}억`, deposit: `${x.deposit.toFixed(2)}억`, area: x.area, sales: x.sales, rents: x.rents })),
+    reportDate: args.asof, period, compared: rated.length, total,
+  };
+}
+const seoul = Object.values(out).filter((r) => r.period), sum = (f) => seoul.reduce((a, r) => a + f(r), 0);
+const report = { asof: args.asof, period, regions: seoul.length, dongs: sum((r) => r.dongs.length), sales: sum((r) => r.dongs.reduce((a, d) => a + parseInt(d.trades, 10), 0)), complexes: sum((r) => r.total), compared: sum((r) => r.compared), ranked: sum((r) => r.topJeonseApts.length), notCompared: why, historical: Object.keys(out).length - seoul.length };
+console.log(JSON.stringify(report, null, 1));
+if (args.report) writeJson(args.report, report, 1);
+if (!args.dry) writeJson(data('district-reports'), out);

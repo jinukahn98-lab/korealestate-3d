@@ -2622,3 +2622,7 @@ body.drawer-peek .drawer-content { display: none; }
 .db-row dd { margin: 0; white-space: nowrap; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .db-row small { display: block; font-size: 11px; }
 @media (pointer: coarse) { .data-basis summary { padding: 13px 0; } }
+.dong-more > summary { cursor: pointer; padding: 8px 2px; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.jeonse-card { display: block; width: 100%; padding: 7px 10px; text-align: left; font: inherit; color: inherit; }
+[data-dong-report] > .data-note, [data-jeonse-top] > .data-note { margin-bottom: 6px; }
+.jeonse-card .rac-cta { flex-shrink: 0; white-space: nowrap; }
