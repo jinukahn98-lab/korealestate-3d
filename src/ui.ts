@@ -36,6 +36,7 @@ import {
 import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
+import { areaPrices, matchFlagship, scenario } from './areaPrices';
 import { evaluateComplex } from './valuation';
 import { reportSpan, reportTarget } from './districtReport';
 import {
@@ -174,9 +175,8 @@ export class MapUI {
   private selectedBuildingMeta: ReverseGeocodeResult | null = null;
   private activeAnalysis: NearbyAnalysis | null = null;
   private amenityFilter: AmenityCategory | 'all' = 'all';
-  private fvAreaSqm: number | null = null;
-  private fvRatePct = 3.8;
-  private fvAskingEok: number | null = null;
+  /** 가정 계산기에 직접 넣은 숫자. 단지를 바꾸면 비운다 */
+  private scn: Record<'price' | 'deposit' | 'loan' | 'rate', number | null> = { price: null, deposit: null, loan: null, rate: null };
   private mood: TimeOfDay = 'day';
   private isComplexView = true;
   private buildingColorMode: BuildingColorMode = 'architectural';
@@ -323,7 +323,7 @@ export class MapUI {
     this.renderSourcePill();
     this.renderKPIs();
     this.renderLists();
-    if (this.selectedComplex) this.selectedRealApt = this.findMatchingRealApt(this.selectedComplex);
+    if (this.selectedComplex) this.selectedRealApt = matchFlagship(this.selectedComplex, this.state.sudogwonApts);
     if (this.drawerEl.classList.contains('open')) this.renderCurrentDrawer(false);
     if (this.gsOpen) this.renderGlobalSearch();
   }
@@ -554,15 +554,6 @@ export class MapUI {
       <span class="dot">·</span>
       <span>개발 사업 <strong>${this.projects.length}</strong></span>
     `;
-  }
-
-  private findMatchingRealApt(c: FlagshipComplex): RealAptComplex | null {
-    const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase();
-    const target = norm(c.name);
-    const exact = this.state.sudogwonApts.find(
-      (a) => a.region === c.region && (norm(a.name) === target || norm(a.name).includes(target) || target.includes(norm(a.name)))
-    );
-    return exact ?? null;
   }
 
   private setPanelOpen(open: boolean): void {
@@ -1566,7 +1557,7 @@ export class MapUI {
     const valHost = document.getElementById('valuation-host');
     if (valHost && (this.selectedComplex || this.selectedRealApt || this.selectedBuilding)) {
       valHost.innerHTML = this.renderValuationHtml(analysis);
-      this.bindValuationEvents(valHost);
+      this.bindRetry(valHost);
     }
     const benchHost = document.getElementById('complex-benchmark-host');
     if (benchHost && this.selectedRealApt) {
@@ -1578,13 +1569,12 @@ export class MapUI {
   public openComplexDrawer(c: FlagshipComplex | null, analysis: NearbyAnalysis | null): void {
     this.clearDevSelection();
     this.selectedComplex = c;
-    this.selectedRealApt = c ? this.findMatchingRealApt(c) : null;
+    this.selectedRealApt = c ? matchFlagship(c, this.state.sudogwonApts) : null;
     this.selectedBuilding = null;
     this.selectedBuildingMeta = null;
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
-    this.fvAskingEok = null;
-    this.fvAreaSqm = null;
+    this.scn = { price: null, deposit: null, loan: null, rate: null };
     if (!c) {
       this.openDetailDrawer(null);
       return;
@@ -1607,8 +1597,7 @@ export class MapUI {
     this.selectedBuildingMeta = null;
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
-    this.fvAskingEok = null;
-    this.fvAreaSqm = null;
+    this.scn = { price: null, deposit: null, loan: null, rate: null };
     if (!apt) {
       this.openDetailDrawer(null);
       return;
@@ -1633,8 +1622,7 @@ export class MapUI {
     this.unscoredRegionName = null;
     this.selectedRegion = ctx.region;
     this.activeAnalysis = ctx.analysis;
-    this.fvAskingEok = null;
-    this.fvAreaSqm = null;
+    this.scn = { price: null, deposit: null, loan: null, rate: null };
     this.renderComplexList();
     this.renderRegionList();
     document.body.classList.add('drawer-open');
@@ -1657,7 +1645,7 @@ export class MapUI {
       const valHost = document.getElementById('valuation-host');
       if (valHost && this.activeAnalysis) {
         valHost.innerHTML = this.renderValuationHtml(this.activeAnalysis);
-        this.bindValuationEvents(valHost);
+        this.bindRetry(valHost);
       }
     });
   }
@@ -1706,7 +1694,7 @@ export class MapUI {
     this.renderCurrentDrawer(true);
   }
 
-  /** 위치와 주변 시설이 확정되기 전에는 점수·참고 가격 대신 이 안내를 보여 준다. */
+  /** 위치와 주변 시설이 확정되기 전에는 점수 대신 이 안내를 보여 준다. */
   private renderAnalysisWaitHtml(title: string, status: Exclude<AnalysisStatus, 'ready'>): string {
     const retry = '<button type="button" class="drawer-link-btn" data-retry-analysis>다시 시도</button>';
     const body = {
@@ -1984,133 +1972,51 @@ export class MapUI {
     });
   }
 
-  private renderValuationHtml(analysis: NearbyAnalysis): string {
-    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 참고 점수 · 참고 가격', analysis.status);
-    const r = this.selectedRegion;
-    const complex = this.selectedComplex;
-    const realApt = this.selectedRealApt;
-    const building = this.selectedBuilding;
-    const rep = r ? this.state.districtReports[r.region] : undefined;
-
-    const val = evaluateComplex(
-      {
-        region: r,
-        districtReport: rep,
-        complex,
-        realApt,
-        analysis,
-        buildingHeightM: building?.heightMeters,
-        estFloors: building?.estFloors,
-        dongName: realApt?.dong || this.selectedBuildingMeta?.dong,
-      },
-      {
-        targetAreaSqm: this.fvAreaSqm,
-        interestRatePct: this.fvRatePct,
-        askingPriceEok: this.fvAskingEok,
-      }
-    );
-
-    const fv = val.fairValue;
-    const cmp = fv.comparison;
-    const comparisonHtml = cmp
-      ? `<div class="fv-verdict">
-           <span>${esc(cmp.compareLabel)} ${cmp.comparePriceEok.toFixed(1)}억</span>
-           <strong>참고값과 ${cmp.gapPct >= 0 ? '+' : ''}${cmp.gapPct.toFixed(1)}% 차이</strong>
-         </div>`
-      : '';
-    const omittedHtml = fv.omitted.length
-      ? `<div class="data-note" id="fv-omitted">계산에서 뺀 항목: ${fv.omitted.map(esc).join(' · ')}</div>`
-      : '';
-
-    const areaBtns = [
-      { label: `기본(${fv.refAreaSqm}㎡)`, val: '' },
-      { label: '59㎡', val: '59' },
-      { label: '84㎡', val: '84' },
-      { label: '114㎡', val: '114' },
-    ].filter(() => fv.refAreaSqm != null);
-
-    const fairCardHtml = fv.hasData
-      ? `
-      <div class="val-card">
-        <div class="val-head">
-          <div>
-            <div class="val-kicker">
-              모델 참고 가격
-              <span class="est-pill">검증 안 됨 · 실거래 아님</span>
-            </div>
-            <div class="val-price">${fv.fairPriceEok.toFixed(1)}<small>억</small>
-              <span class="val-prem ${fv.premiumVsBasePct >= 0 ? 'pos' : 'neg'}">${fv.premiumVsBasePct >= 0 ? '+' : ''}${fv.premiumVsBasePct.toFixed(1)}%</span>
-            </div>
-            <div class="val-range">
-              ${esc(fv.basePriceLabel)} ${fv.basePriceEok.toFixed(1)}억에 가정치를 곱한 값입니다. 실제 매매가와 맞춰 본 적이 없어 신뢰도와 저평가 여부를 말할 수 없습니다.
-            </div>
-          </div>
-        </div>
-
-        ${comparisonHtml}
-        ${omittedHtml}
-
-        <div class="fv-methods">
-          <div class="fvm-sub">아래 값들은 서로 같은 입력을 쓰므로, 비슷하게 나와도 검증된 것이 아닙니다.</div>
-          ${fv.methods
-            .map(
-              (m) => `
-              <div class="fvm-row">
-                <div class="fvm-top">
-                  <span><strong>${esc(m.label)}</strong> <small>${m.weightPct}%</small></span>
-                  <span class="fvm-price">${m.priceEok.toFixed(1)}억 <em>(${m.diffFromBasePct >= 0 ? '+' : ''}${m.diffFromBasePct.toFixed(1)}%)</em></span>
-                </div>
-                <div class="fvm-sub">${esc(m.summary)}</div>
-              </div>`
-            )
-            .join('')}
-        </div>
-
-        <!-- Interactive Fair Value Simulator -->
-        <div class="fv-sim">
-          <div class="fv-area-row">
-            ${areaBtns
-              .map((b) => {
-                const isAct = (b.val === '' && this.fvAreaSqm == null) || (b.val !== '' && this.fvAreaSqm === Number(b.val));
-                return `<button type="button" class="fv-abtn ${isAct ? 'active' : ''}" data-fv-area="${b.val}">${b.label}</button>`;
-              })
-              .join('')}
-          </div>
-          <div class="fv-rate-row">
-            <label for="fv-rate-slider">가정 금리 <strong>${this.fvRatePct.toFixed(1)}%</strong></label>
-            <input id="fv-rate-slider" type="range" min="2.5" max="6.0" step="0.1" value="${this.fvRatePct}" />
-          </div>
-          <div class="fv-ask-row">
-            <label for="fv-ask-input">비교 호가(억)</label>
-            <input id="fv-ask-input" type="number" step="0.5" min="0" placeholder="예: ${fv.fairPriceEok.toFixed(0)}" value="${this.fvAskingEok ?? ''}" />
-          </div>
-        </div>
-
-        <div class="val-mini-grid">
-          <div class="val-mini"><span>전용 평당가(${fmt(fv.targetAreaSqm, 0, '㎡')})</span><strong>${fmt(fv.estPyeongPriceMan, 0, '만')}</strong></div>
-          <div class="val-mini"><span>추정 전세가(${fmt(fv.jeonseRatePct, 1, '%')})</span><strong>${fmt(fv.estJeonseEok, 1, '억')}</strong></div>
-          <div class="val-mini"><span>예상 갭(매-전)</span><strong>${fmt(fv.estGapEok, 1, '억')}</strong></div>
-        </div>
-
-        ${
-          fv.hedonicBreakdown.length
-            ? `<div class="val-adj-list">${fv.hedonicBreakdown
-                .map(
-                  (a) => `
-                  <div class="val-adj-row">
-                    <span><strong>${esc(a.label)}</strong> · ${esc(a.reason)}</span>
-                    <em class="${a.pct >= 0 ? 'pos' : 'neg'}">${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}%</em>
-                  </div>`
-                )
-                .join('')}</div>`
-            : ''
-        }
-      </div>`
-      : `
-      <div class="val-card">
-        <div class="val-kicker">모델 참고 가격</div>
-        <div class="val-range">해당 지역의 실거래 기준가 데이터가 없어 점수만 표시합니다.</div>
+  /** 신고된 매매의 면적별 평균. 추정값이 아니다. */
+  private renderAreaPricesHtml(): string {
+    const apt = this.selectedRealApt, region = apt?.region ?? '';
+    const r = areaPrices(apt, this.benchmarks, this.state.trades.through[region]);
+    const title = (right = '') => `<div class="section-title"><span>면적별 실거래 평균</span>${right ? `<span>${right}</span>` : ''}</div>`;
+    if (!r.ok) return `${title()}<div class="data-note" data-area-missing><span><strong>면적별 가격이 없습니다.</strong> ${esc(r.why)} 다른 면적이나 동 평균으로 추정하지 않습니다.</span></div>`;
+    const src = this.state.trades.official[region];
+    const link = src ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(r.asof)} 신고분)` : `서울시 부동산 실거래가(${esc(r.asof)} 신고분)`;
+    return `${title(`${r.period.from.slice(0, 7)} ~ ${r.period.to.slice(0, 7)}`)}
+      <div class="val-card area-prices">
+        ${r.rows.map((x) => `<div class="ap-row" data-area="${x.area}"><span>전용 ${x.area}㎡대</span><span>매매 ${x.sales}건</span><strong>${x.price.toFixed(2)}억</strong></div>`).join('')}
+        <div class="val-range">신고된 매매의 단순 평균입니다. 층·향·수리 상태를 보정하지 않았으며 적정가나 앞으로의 가격이 아닙니다. ${r.min}건이 안 되는 면적은 싣지 않습니다. ${link}.</div>
       </div>`;
+  }
+
+  private renderScenarioHtml(): string {
+    const input = (key: keyof typeof this.scn, label: string, unit: string, step: string) =>
+      `<label class="scn-in"><span>${label}</span><input type="number" inputmode="decimal" min="0" step="${step}" data-scn="${key}" value="${this.scn[key] ?? ''}" /><em>${unit}</em></label>`;
+    return `<details class="scn-card">
+        <summary><span>가정 계산기</span><span class="est-pill">직접 넣은 숫자만 계산 · 실거래 아님</span></summary>
+        <div class="scn-grid">${input('price', '매매가', '억', '0.1')}${input('deposit', '전세금', '억', '0.1')}${input('loan', '대출', '억', '0.1')}${input('rate', '대출 금리', '%', '0.1')}</div>
+        <div class="val-mini-grid" aria-live="polite">${this.scenarioOutHtml()}</div>
+        <div class="val-range">이 단지의 자료를 쓰지 않습니다. 세금·중개 보수·원금 상환은 빠져 있습니다. 없는 항목은 0을 넣으세요.</div>
+      </details>`;
+  }
+
+  private scenarioOutHtml(): string {
+    const s = scenario(this.scn), eok = (v: number | null) => (v === null ? '—' : `${v.toFixed(2)}억`);
+    const cell = (label: string, v: string) => `<div class="val-mini"><span>${label}</span><strong>${v}</strong></div>`;
+    return cell('매매가 − 전세금', eok(s.gap)) + cell('전세금·대출을 뺀 돈', eok(s.own)) + cell('한 해 이자', s.yearInterestMan === null ? '—' : `${Math.round(s.yearInterestMan).toLocaleString('ko-KR')}만원`);
+  }
+
+  private bindScenario(container: HTMLElement): void {
+    container.querySelectorAll<HTMLInputElement>('[data-scn]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const n = el.value.trim() === '' ? NaN : Number(el.value);
+        this.scn[el.dataset.scn as keyof typeof this.scn] = Number.isFinite(n) && n >= 0 ? n : null;
+        container.querySelector('.scn-card .val-mini-grid')!.innerHTML = this.scenarioOutHtml();
+      });
+    });
+  }
+
+  private renderValuationHtml(analysis: NearbyAnalysis): string {
+    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 어림 점수', analysis.status);
+    const val = evaluateComplex({ region: this.selectedRegion, complex: this.selectedComplex, realApt: this.selectedRealApt, analysis, estFloors: this.selectedBuilding?.estFloors });
 
     const factorRowsHtml = val.factors
       .map((f) => {
@@ -2129,48 +2035,16 @@ export class MapUI {
 
     return `
       <div class="section-title">
-        <span>입지 참고 점수 · 참고 가격</span>
+        <span>입지 어림 점수</span>
       </div>
       <div class="cscore-hero">
         <div>
           <div class="cs-num">${val.totalScore}<small>/ ${val.totalMax}</small></div>
-          <div class="cs-sub">자료가 있는 ${val.factors.filter((f) => f.score != null).length}개 항목만 더한 값입니다. 추천 등급이 아닙니다.</div>
+          <div class="cs-sub">자료가 있는 ${val.factors.filter((f) => f.score != null).length}개 항목만 더한 값입니다. 배점은 이 앱이 정했고 가격과 맞춰 본 적이 없습니다. 시세·적정가·투자 의견이 아닙니다.</div>
         </div>
       </div>
-      ${fairCardHtml}
       <div class="cf-list">${factorRowsHtml}</div>
     `;
-  }
-
-  private bindValuationEvents(container: HTMLElement): void {
-    this.bindRetry(container);
-    const rerender = () => {
-      if (!this.activeAnalysis) return;
-      container.innerHTML = this.renderValuationHtml(this.activeAnalysis);
-      this.bindValuationEvents(container);
-    };
-    container.querySelectorAll<HTMLButtonElement>('.fv-abtn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const raw = btn.dataset.fvArea;
-        this.fvAreaSqm = raw ? Number(raw) : null;
-        rerender();
-      });
-    });
-    const rateEl = container.querySelector<HTMLInputElement>('#fv-rate-slider');
-    if (rateEl) {
-      rateEl.addEventListener('change', () => {
-        this.fvRatePct = Number(rateEl.value);
-        rerender();
-      });
-    }
-    const askEl = container.querySelector<HTMLInputElement>('#fv-ask-input');
-    if (askEl) {
-      askEl.addEventListener('change', () => {
-        const num = parseFloat(askEl.value);
-        this.fvAskingEok = Number.isFinite(num) && num > 0 ? num : null;
-        rerender();
-      });
-    }
   }
 
   private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
@@ -2489,7 +2363,7 @@ export class MapUI {
             <div class="kb-val" style="color:var(--accent)">${realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : '—'} <small style="font-size:10px;color:var(--text-muted)">${fmt(realApt.latestArea, 0, '㎡')}</small></div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">${mixed ? `${mixed}곳 합산` : '단지'} 평균(2024+)</div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산` : '단지'} 평균(2024+ · 모든 면적)</div>
             <div class="kb-val">${fmt(realApt.avgPrice || null, 2, '억')}</div>
           </div>
           <div class="kpi-box">
@@ -2526,6 +2400,8 @@ export class MapUI {
       this.activeAnalysis && isComplexFocused
         ? `<div id="valuation-host">${this.renderValuationHtml(this.activeAnalysis)}</div>`
         : '';
+    const areaPricesHtml = isComplexFocused ? `<div id="area-prices-host">${this.renderAreaPricesHtml()}</div>` : '';
+    const scenarioHtml = isComplexFocused ? this.renderScenarioHtml() : '';
 
     const nearbyHtml = this.activeAnalysis
       ? `<div id="nearby-analysis-host">${this.renderNearbyHtml(this.activeAnalysis)}</div>`
@@ -2562,9 +2438,10 @@ export class MapUI {
       }
 
       this.stopRoadview();
-      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${roadviewHtml}${valuationHtml}${benchmarkHtml}${nearbyHtml}`;
+      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${roadviewHtml}${areaPricesHtml}${benchmarkHtml}${valuationHtml}${scenarioHtml}${nearbyHtml}`;
+      this.bindScenario(content);
       const vh = document.getElementById('valuation-host');
-      if (vh) this.bindValuationEvents(vh);
+      if (vh) this.bindRetry(vh);
       const bh = document.getElementById('complex-benchmark-host');
       if (bh) this.bindPeerClicks(bh);
       const nbHost = document.getElementById('nearby-analysis-host');
@@ -2727,14 +2604,17 @@ export class MapUI {
       ${complexHeroHtml}
       ${!complex && realApt ? realAptHeroHtml : ''}
       ${roadviewHtml}
-      ${valuationHtml}
+      ${areaPricesHtml}
       ${benchmarkHtml}
+      ${valuationHtml}
+      ${scenarioHtml}
       ${nearbyHtml}
       ${macroWrapped}
     `;
 
+    this.bindScenario(content);
     const valHost = document.getElementById('valuation-host');
-    if (valHost) this.bindValuationEvents(valHost);
+    if (valHost) this.bindRetry(valHost);
 
     const benchHost = document.getElementById('complex-benchmark-host');
     if (benchHost) this.bindPeerClicks(benchHost);

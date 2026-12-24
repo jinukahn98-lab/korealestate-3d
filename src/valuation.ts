@@ -1,6 +1,5 @@
-import { calculateFairValue, type FairValueOptions, type FairValueOutput } from './fairValueEngine';
 import { straightWalkLabel, type NearbyAnalysis } from './geoAnalysis';
-import type { DistrictReport, EnrichedRegion, FlagshipComplex, RealAptComplex } from './types';
+import type { EnrichedRegion, FlagshipComplex, RealAptComplex } from './types';
 
 export interface ComplexFactorScore {
   key: string;
@@ -17,18 +16,14 @@ export interface ComplexValuation {
   totalScore: number;
   totalMax: number;
   factors: ComplexFactorScore[];
-  fairValue: FairValueOutput;
 }
 
 export interface ValuationInput {
   region: EnrichedRegion | null;
-  districtReport?: DistrictReport;
   complex: FlagshipComplex | null;
   realApt?: RealAptComplex | null;
   analysis: NearbyAnalysis;
-  buildingHeightM?: number;
   estFloors?: number;
-  dongName?: string;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -36,13 +31,10 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
- * 단지 입지·상품성 참고 점수. 등급이나 추천은 내지 않는다: 실제 가격 결과와 맞춰 본 적이 없다.
+ * 단지 입지·상품성 어림 점수. 배점은 사람이 정한 것이고 실제 가격과 맞춰 본 적이 없다. 등급·추천·가격은 내지 않는다.
  * 자료가 없거나 믿을 수 없는 항목은 점수와 만점에서 함께 뺀다.
  */
-export function evaluateComplex(
-  input: ValuationInput,
-  fairValueOptions: FairValueOptions = {}
-): ComplexValuation {
+export function evaluateComplex(input: ValuationInput): ComplexValuation {
   const { region, complex, realApt, analysis } = input;
   const loc = analysis.scores;
 
@@ -117,7 +109,7 @@ export function evaluateComplex(
     age != null ? `${age}년차` : '연식 미상',
   ].join(' · ');
 
-  // (8) 투자 모멘텀 (10)
+  // (8) 지역 점수 (10)
   const fMomentum = official?.score == null ? null : clamp(Math.round(((official.score - 20) / 76) * 10 * 10) / 10, 1.5, 10);
   const momDetail = official
     ? `지역 점수 ${official.score?.toFixed(1)}`
@@ -130,7 +122,7 @@ export function evaluateComplex(
     { key: 'product', label: '단지 상품성', score: fProduct, max: 15, color: '#0ea5e9', detail: prodDetail },
     { key: 'park', label: '자연·쾌적성', score: fPark, max: 10, color: '#22c55e', detail: parkDetail },
     { key: 'retail', label: '상권·생활', score: fRetail, max: 10, color: '#f97316', detail: retailDetail },
-    { key: 'momentum', label: '투자 모멘텀', score: fMomentum, max: 10, color: '#ff4d6d', detail: momDetail },
+    { key: 'momentum', label: '지역 점수', score: fMomentum, max: 10, color: '#ff4d6d', detail: momDetail },
     { key: 'medcult', label: '의료·문화', score: fMedCult, max: 7, color: '#f43f5e', detail: medCultDetail },
   ];
 
@@ -138,12 +130,9 @@ export function evaluateComplex(
   const totalScore = Math.round(scored.reduce((acc, f) => acc + (f.score ?? 0), 0));
   const totalMax = scored.reduce((acc, f) => acc + f.max, 0);
 
-  const fairValue = calculateFairValue(input, fairValueOptions);
-
   return {
     totalScore,
     totalMax,
     factors,
-    fairValue,
   };
 }

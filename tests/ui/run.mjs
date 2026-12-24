@@ -199,7 +199,7 @@ const state = (page) => page.evaluate(() => {
   const m = window.__map;
   return {
     title: text('d-title'), eyebrow: text('d-eyebrow'), open: document.body.classList.contains('drawer-open'),
-    val: text('valuation-host'), near: text('nearby-analysis-host'), rv: text('roadview-host'), bench: text('complex-benchmark-host'),
+    val: text('valuation-host'), near: text('nearby-analysis-host'), rv: text('roadview-host'), bench: text('complex-benchmark-host'), area: text('area-prices-host'),
     basis: text('building-basis'), detail: m.getSource('building-detail')?.serialize().data.features?.length ?? 0,
     amenities: document.querySelectorAll('.amenity-row').length,
     links: [...document.querySelectorAll('#roadview-host a')].map((a) => decodeURIComponent(a.href)),
@@ -333,8 +333,8 @@ const tests = {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
     await page.waitForFunction(() => document.getElementById('building-basis')?.innerText.includes('OpenStreetMap'), null, { timeout: 20000 });
     const s = await state(page);
-    ok(!/강력추천|\(매수 유리\)|고평가|신뢰구간|등급 ·/.test(s.val) && /검증 안 됨/.test(s.val), '의견·신뢰도가 보임', s.val.slice(0, 300));
-    ok(/층수 \(자료 없음\)/.test(s.val) && /세대수 \(자료 없음\)/.test(s.val) && /세대수 미상 · 층수 미상/.test(s.val) && /\/ 90/.test(s.val), '빈 값 처리', s.val.slice(0, 400));
+    ok(!/강력추천|\(매수 유리\)|고평가|신뢰구간|등급 ·/.test(s.val) && /가격과 맞춰 본 적이 없습니다/.test(s.val) && !/억/.test(s.val), '의견·신뢰도가 보임', s.val.slice(0, 300));
+    ok(/세대수 미상 · 층수 미상/.test(s.val) && /\/ 90/.test(s.val), '빈 값 처리', s.val.slice(0, 400));
     ok(/5m로 낮게|높이는 기록된 높이나 층수를 환산/.test(s.basis) && s.detail > 50, '건물 근거', [s.basis, s.detail]);
     const layers = await page.evaluate(() => { const m = window.__map; return { pattern: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-pattern'), op: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-opacity'), base: !!m.getLayer('building-detail') }; });
     ok(!layers.pattern && layers.op === 1 && layers.base, '외벽 무늬', layers);
@@ -499,6 +499,8 @@ const tests = {
       return page.evaluate(() => { const d = document.querySelector('[data-dong-report]'), j = document.querySelector('[data-jeonse-top]'); return { kind: [d.dataset.dongReport, j.dataset.jeonseTop], dong: d.innerText, rows: d.querySelectorAll('tbody tr').length, links: d.querySelectorAll('a[href*="data.seoul.go.kr"]').length, top: j.innerText, cards: [...j.querySelectorAll('.jeonse-card')].map((c) => [c.tagName, c.innerText, c.dataset.jumpAptId ?? '']), jumps: j.querySelectorAll('[data-jump-apt-id]').length, wide: [d, j].some((e) => e.scrollWidth > e.clientWidth) || [...j.querySelectorAll('.rac-cta')].some((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size !== 1; }) || [...d.querySelectorAll('.data-note a')].some((e) => getComputedStyle(e).display !== 'inline') }; }); };
     const APTS = JSON.parse(readFileSync(new URL('../../public/data/sudogwon-apts.json', import.meta.url), 'utf8')), ROWS = APTS.rows;
     const bench = (page) => page.evaluate(() => { const h = document.getElementById('complex-benchmark-host'); return { cohort: h.querySelector('[data-cohort]')?.dataset.cohort, boxes: [...h.querySelectorAll('.bench-box')].map((b) => b.innerText.replace(/\s+/g, ' ')), basis: h.querySelector('[data-average-basis]')?.innerText ?? '', links: h.querySelectorAll('[data-average-basis] a[href*="data.seoul.go.kr"]').length, peers: [...h.querySelectorAll('.peer-row')].map((p) => [p.querySelector('.peer-name').textContent, p.querySelector('.peer-meta').textContent]), wide: h.scrollWidth > h.clientWidth }; });
+    const area = (page) => page.evaluate(() => { const h = document.getElementById('area-prices-host'); return { rows: [...h.querySelectorAll('.ap-row')].map((x) => [x.dataset.area, x.innerText.replace(/\s+/g, ' ')]), text: h.innerText, links: h.querySelectorAll('a[href*="data.seoul.go.kr"]').length, wide: h.scrollWidth > h.clientWidth, old: document.querySelectorAll('.fv-abtn, .fv-methods, #fv-rate-slider').length, all: document.getElementById('valuation-host').innerText + h.innerText + (document.getElementById('complex-benchmark-host')?.innerText ?? '') }; });
+    const calc = (page) => page.evaluate(() => { const c = document.querySelector('.scn-card'); return { in: [...c.querySelectorAll('input')].map((x) => x.value), out: [...c.querySelectorAll('.val-mini strong')].map((x) => x.innerText), text: c.innerText, wide: c.scrollWidth > c.clientWidth }; });
     return [
       [`지역 리포트: 서울은 같은 12개월, 이름이 같아도 그 동의 단지로 이동${tail}`, Object.assign(async (page) => {
         const want = REPORTS['서울특별시 강남구'], r = await open(page, '서울특별시 강남구');
@@ -534,6 +536,32 @@ const tests = {
         for (const [name, dong, gu, why] of [['성원대치2단지아파트', '개포동', '강남구', '집계 기간이 다릅니다'], ['공덕SK리더스뷰', '공덕동', '마포구', '같은 이름의 공식 단지가 2곳'], ['갤러리아팰리스', '잠실동', '송파구', '집계 기간이 다릅니다'], ['강산마을코오롱대성107동', '와부읍덕소리', '남양주시', '주소를 함께'], ['광교중흥에스클래스', '원천동', '영통구', '멈춘 과거 집계']]) {
           await pick(page, name, dong, gu); await page.waitForFunction(([n, w]) => document.getElementById('d-title').innerText === n && document.querySelector('[data-compare-blocked]')?.innerText.includes(w), [name, why], { timeout: 20000 });
           const r = await bench(page), b = (await state(page)).bench; ok(!r.cohort && !r.boxes.length && !r.peers.length && !/#\d|상위 \d|평균보다|전세가율 \d/.test(b), `${name}: 비교 값이 보임`, b); if (gu === '강남구' || gu === '마포구') { await page.evaluate(() => document.getElementById('complex-benchmark-host').scrollIntoView()); await shot(page, `r15-${gu === '강남구' ? 'seongwon' : 'gongdeok'}${mobile ? '-m' : ''}`); }
+        }
+      }, { opt: { mobile } })],
+      [`면적별 실거래: 은마는 76·84㎡대만, 가정 계산기는 넣은 숫자만${tail}`, Object.assign(async (page) => {
+        await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await page.waitForSelector('.ap-row', { timeout: 20000 });
+        const r = await area(page);
+        ok(JSON.stringify(r.rows) === JSON.stringify([['76', '전용 76㎡대 매매 43건 32.84억'], ['84', '전용 84㎡대 매매 23건 37.00억']]), '면적별 평균', r); ok(/2025-11 ~ 2026-10/.test(r.text) && /2026-12-24 신고분/.test(r.text) && r.links === 1 && /적정가나 앞으로의 가격이 아닙니다/.test(r.text) && !r.wide, '기간·출처', r);
+        ok(!/(59|93|114)㎡/.test(r.text) && !r.old && !/모델|적정 가격|저평가|매수/.test(r.all), '없는 면적·추정 가격이 보임', r); const s = await state(page); ok(!/억/.test(s.val) && /투자 의견이 아닙니다/.test(s.val), '점수에 가격이 섞임', s.val);
+        await page.evaluate(() => document.getElementById('area-prices-host').scrollIntoView()); await shot(page, `r16-eunma${mobile ? '-m' : ''}`);
+        ok(!(await page.evaluate(() => document.querySelector('.scn-card').open)), '계산기가 열려 있음'); await page.locator('.scn-card summary').focus(); await page.keyboard.press('Enter');
+        let c = await calc(page); ok(c.in.length === 4 && c.in.every((v) => v === '') && c.out.every((v) => v === '—') && /실거래 아님/.test(c.text) && !c.wide, '빈 계산기', c);
+        for (const [k, v] of [['price', '20'], ['deposit', '8'], ['loan', '5'], ['rate', '4']]) await page.locator(`[data-scn=${k}]`).fill(v);
+        c = await calc(page); ok(c.out.join() === '12.00억,7.00억,2,000만원', '계산', c); ok(JSON.stringify((await area(page)).rows) === JSON.stringify(r.rows), '실거래가 바뀜');
+        await page.evaluate(() => document.querySelector('#valuation-host').scrollIntoView()); await shot(page, `r16-calc${mobile ? '-m' : ''}`);
+        await page.locator('[data-scn=deposit]').fill(''); c = await calc(page); ok(c.out.join() === '—,—,2,000만원', '빈칸을 0으로 봄', c);
+        await pick(page, '개포래미안포레스트', '개포동', '강남구'); await page.waitForFunction(() => document.getElementById('d-title').innerText === '개포래미안포레스트' && document.querySelectorAll('.ap-row').length === 5, null, { timeout: 20000 }); c = await calc(page); ok(c.in.every((v) => v === ''), '앞 단지의 숫자가 남음', c);
+      }, { opt: { mobile } })],
+      [`면적별 실거래: 옛 집계·동명·섞임·공유·멈춘 지역·적은 거래는 가격 없이 이유만${tail}`, Object.assign(async (page) => {
+        const few = ROWS.find((x) => x[1] === '서울특별시 강남구' && x[2] === '역삼동' && x[14] === 1 && x[10] < 3 && !(`${x[1]}|${x[2]}|${x[0]}` in APTS.identity) && !APTS.sharedAddress.includes(`${x[1]}|${x[2]}|${x[0]}`));
+        for (const [name, dong, gu, why] of [['성원대치2단지아파트', '개포동', '강남구', '집계 기간이 다릅니다'], ['공덕SK리더스뷰', '공덕동', '마포구', '2곳이라'], ['다성이즈빌', '길동', '강동구', '6곳을 합친 값'], ['강산마을코오롱대성107동', '와부읍덕소리', '남양주시', '주소를 함께'], ['광교중흥에스클래스', '원천동', '영통구', '과거 집계'], [few[0], '역삼동', '강남구', '3건 이상 팔린 기록이 없습니다']]) {
+          await pick(page, name, dong, gu); await page.waitForFunction(([n, w]) => document.getElementById('d-title').innerText === n && document.querySelector('[data-area-missing]')?.innerText.includes(w), [name, why], { timeout: 20000 });
+          const r = await area(page); ok(!r.rows.length && !/\d\s*억|㎡대/.test(r.text) && !r.old && !r.wide, `${name}: 가격이 보임`, r); if (gu === '영통구') { await page.evaluate(() => document.getElementById('area-prices-host').scrollIntoView()); await shot(page, `r16-past${mobile ? '-m' : ''}`); }
+        }
+        for (const [id, title, n] of [['eunma', '은마아파트', 2], ['tower-palace', '타워팰리스', 0]]) {
+          await page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); document.getElementById('btn-clear-region')?.click(); const e = document.querySelector('#pane-complex input'); e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); }); await page.waitForSelector(`[data-complex-id="${id}"]`, { state: 'attached', timeout: 20000 });
+          await page.evaluate((v) => document.querySelector(`[data-complex-id="${v}"]`).click(), id); await page.waitForFunction((t) => document.getElementById('d-title').innerText.includes(t), title, { timeout: 20000 }); await page.waitForTimeout(500);
+          const r = await area(page); ok(r.rows.length === n && (n || (/이어지지 않았습니다/.test(r.text) && !/타워팰리스1/.test(r.all))), `대표 단지 ${title}`, r);
         }
       }, { opt: { mobile } })],
       [`단지 비교: 거래가 모자라면 그 항목만 비움, 자료를 못 받아도 순위는 남음${tail}`, Object.assign(async (page) => {
@@ -780,7 +808,7 @@ const tests = {
       const d = await page.evaluate(() => ({ card: document.querySelector('.complex-card.selected')?.innerText, hero: document.querySelector('.complex-hero').innerText, eye: document.getElementById('d-eyebrow').innerText, bench: document.getElementById('complex-benchmark-host').innerText, rows: document.querySelectorAll('.peer-row, .bench-box').length }));
       ok(d.card.includes(`같은 이름 ${n}곳 합산`) && d.card.includes(`${count}건`), '카드', d.card); ok(d.eye.includes(`${count}건 (같은 이름 ${n}곳 합산)`), '제목 줄', d.eye);
       ok(d.hero.includes(`단지가 ${n}곳`) && /한 단지의 시세가 아닙니다/.test(d.hero) && d.hero.includes(`${n}곳 합산 평균`) && d.hero.includes(`${n}곳 중 가장 최근 거래`) && d.hero.includes(`${n}곳 합산 거래량`) && !/단지 평균\(|준공/.test(d.hero), '상세', d.hero);
-      ok(!d.rows && /비교하지 않습니다/.test(d.bench), '비교표가 있음', d.bench); await expectHidden(page); if (n === 6) await shot(page, 'r10-mixed');
+      ok(!d.rows && /비교할 수 없습니다/.test(d.bench), '비교표가 있음', d.bench); await expectHidden(page); if (n === 6) await shot(page, 'r10-mixed');
     }
     await page.keyboard.press('Meta+k'); await page.fill('#gs-input', '다성이즈빌'); await page.waitForFunction(() => /같은 이름 6곳 합산/.test(document.getElementById('gs-body').innerText), null, { timeout: 8000 });
   },

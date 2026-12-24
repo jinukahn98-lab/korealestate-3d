@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyWeightSimulation, formatMetricValue, isMetricCurrent, isStale, loadApts, loadCore, positive } from '../../src/data';
 import { DistrictIndex } from '../../src/districts';
 import { groupDevelopments } from '../../src/developments';
-import { calculateFairValue } from '../../src/fairValueEngine';
 import type { NearbyAnalysis } from '../../src/geoAnalysis';
 import { assessRegion, uniqueProjects } from '../../src/scoreQuality';
 import type { DevelopmentProject, EnrichedRegion, RealAptComplex, SnapshotPayload } from '../../src/types';
@@ -143,7 +142,7 @@ describe('빈 값', () => {
   });
 });
 
-describe('단지 참고 점수와 참고 가격', () => {
+describe('입지 어림 점수', () => {
   const analysis = {
     status: 'ready', stations: [], schools: [], parks: [], retail: [], hospitals: [], culture: [], nearestJobs: [], hasElementary300m: false,
     scores: { transit: 60, school: 60, park: 60, retail: 60, hospital: 60, job: 60, total: 60 },
@@ -154,33 +153,19 @@ describe('단지 참고 점수와 참고 가격', () => {
   });
   const run = (region: EnrichedRegion | null, a: RealAptComplex) => evaluateComplex({ region, complex: null, realApt: a, analysis });
 
-  it('세대수·층수·전세가 없으면 채우지 않고 빼고, 이유를 남긴다', async () => {
-    const r = (await load()).regions[0];
-    const v = run(r, apt({ jeonse: null, jeonseRate: null }));
-    expect(v.fairValue).toMatchObject({ jeonseRatePct: null, estJeonseEok: null, estGapEok: null, impliedCapRatePct: null });
-    expect(v.fairValue.methods.map((m) => [m.key, m.weightPct])).toEqual([['hedonic', 100]]);
-    const omitted = v.fairValue.omitted.join('\n');
-    for (const word of ['층수', '세대수', '전세 환산', '개발호재', '최근 추세']) expect(omitted).toContain(word);
-    expect(v.fairValue.hedonicBreakdown.map((b) => b.label)).not.toContain('층수·조망');
+  it('세대수·층수가 없으면 채우지 않고 미상으로 둔다', async () => {
+    const v = run((await load()).regions[0], apt({ jeonse: null, jeonseRate: null }));
     expect(v.factors.find((f) => f.key === 'product')!.detail).toBe('세대수 미상 · 층수 미상 · 16년차');
   });
   it('믿을 수 없는 지역 점수는 단지 점수에서 빼고 만점도 줄인다', async () => {
-    const r = (await load()).regions[0];
-    const v = run(r, apt());
+    const v = run((await load()).regions[0], apt());
     expect(v.factors.find((f) => f.key === 'momentum')!.score).toBeNull();
     expect(v.totalMax).toBe(90);
-    const bumped = { ...r, score: 10, factors: { ...r.factors, 개발호재: { score: 0, value: '0건' } } };
-    expect(run(bumped, apt()).fairValue.fairPriceEok).toBe(v.fairValue.fairPriceEok);
   });
-  it('신뢰도·구간·저평가 판정·등급을 내지 않는다', () => {
+  it('거래 가격과 무관하고 가격·신뢰도·판정·등급을 내지 않는다', () => {
     const v = run(null, apt());
-    for (const key of ['confidence', 'confidenceLabel', 'verdict', 'fairLowEok', 'fairHighEok']) expect(v.fairValue).not.toHaveProperty(key);
-    expect(v).not.toHaveProperty('gradeLabel');
-    expect(JSON.stringify(v)).not.toMatch(/매수|저평가|추천/);
-  });
-  it('기준가의 면적을 모르면 면적 환산도 최근 거래 비교도 하지 않는다', () => {
-    const fv = calculateFairValue({ region: null, complex: null, realApt: apt(), analysis }, { targetAreaSqm: 59 });
-    expect(fv).toMatchObject({ refAreaSqm: null, targetAreaSqm: null, estPyeongPriceMan: null, comparison: null, basePriceEok: 21 });
-    expect(calculateFairValue({ region: null, complex: null, realApt: apt(), analysis }, { askingPriceEok: 25 }).comparison?.compareLabel).toBe('입력한 호가');
+    expect(run(null, apt({ avgPrice: 99, latestPrice: 1, jeonse: 1, tradeCount: 1 }))).toEqual(v);
+    expect(Object.keys(v).sort()).toEqual(['factors', 'totalMax', 'totalScore']);
+    expect(JSON.stringify(v)).not.toMatch(/억|매수|저평가|추천|투자|신뢰/);
   });
 });
