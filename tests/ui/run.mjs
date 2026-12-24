@@ -17,7 +17,7 @@ const PLACES = [
   ['신동아아파트', APT, '서울 강남구 수서동 736', 127.0980084255632, 37.48649718938998],
   ['신동아아파트', APT, '인천 계양구 오류동 180', 126.73336542261175, 37.58040032235141],
   // 좌표는 OpenStreetMap 의 주거 구역 중심
-  ['아크로리버파크아파트', APT, '서울 서초구 반포동', 126.99387, 37.50617],
+  ['아크로리버파크아파트', APT, '서울 서초구 반포동 2-12', 126.99387, 37.50617],
 ];
 const EUNMA = [37.497418, 127.065327];
 const SUSEO = [37.486497, 127.098008];
@@ -36,7 +36,7 @@ const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=me
 /** 페이지 안에서 도는 가짜 카카오 SDK. window.__qa 로 실패·응답 보류를 조절한다. */
 function stubKakao(places) {
   window.__KAKAO_JS_KEY__ = 'test';
-  window.__qa = { hold: false, held: [], fail: false, panos: [], searches: [] };
+  window.__qa = { hold: false, held: [], fail: false, panos: [], searches: [], addresses: [] };
   class LatLng { constructor(lat, lng) { this.lat = lat; this.lng = lng; } getLat() { return this.lat; } getLng() { return this.lng; } }
   window.kakao = { maps: {
     load: (cb) => cb(),
@@ -46,7 +46,21 @@ function stubKakao(places) {
       setPanoId(_, p) { this.el.dataset.pano = `${p.lat},${p.lng}`; window.__qa.panos.push([p.lat, p.lng]); }
     },
     RoadviewClient: class { getNearestPanoId(p, r, cb) { setTimeout(() => cb(1), 30); } },
-    services: { Places: class {
+    services: { Geocoder: class {
+      // 실제 주소 검색처럼 지번이 다른 이웃 주소도 섞어 돌려준다. 고르는 쪽이 걸러야 한다.
+      addressSearch(q, cb) {
+        window.__qa.searches.push(q); window.__qa.addresses.push(q);
+        const fail = window.__qa.fail;
+        const answer = () => {
+          if (fail) return cb([], 'ERROR');
+          const hits = places.filter(([, c, a]) => c.includes('주거시설') && q.endsWith(a.split(' ').slice(2).join(' ')) && q.includes(a.split(' ')[1]));
+          const row = (a, x, y) => { const lot = a.split(' ').pop().split('-'); return { address_name: a, x: String(x), y: String(y), road_address: null, address: { address_name: a, mountain_yn: 'N', main_address_no: lot[0], sub_address_no: lot[1] ?? '' } }; };
+          cb(hits.flatMap(([, , a, x, y]) => [row(a.replace(/\S+$/, '9999'), x + 0.002, y), row(a, x, y)]), hits.length ? 'OK' : 'ZERO_RESULT');
+        };
+        if (window.__qa.hold) window.__qa.held.push([q, answer]);
+        else setTimeout(answer, 60);
+      }
+    }, Places: class {
       keywordSearch(q, cb) {
         window.__qa.searches.push(q);
         const fail = window.__qa.fail;
@@ -183,10 +197,36 @@ const tests = {
   },
   '미확인: 점수·시설·로드뷰 없음 (신동아 본동)': async (page) => {
     await pick(page, '신동아', '본동', '동작구');
-    await settle(page, '찾지 못해'); await page.waitForTimeout(1500);
+    await settle(page, '공식 주소(서울특별시 동작구 본동 481)는 확인했지만'); await page.waitForTimeout(1500);
     const s = await expectHidden(page);
+    ok(s.links.some((l) => l.includes('본동 481')), '공식 주소 검색 링크', s.links);
+    const n = await page.evaluate(() => window.__qa.addresses.length); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click());
+    await page.waitForFunction((k) => window.__qa.addresses.length > k, n); await settle(page, '확인했지만'); await expectHidden(page);
     ok(s.links.some((l) => l.includes('link/search/')), '이름 검색 링크', s.links); ok(s.panos.length === 0, '로드뷰 호출됨');
     await shot(page, 'unresolved');
+  },
+  '미확인 사유: 같은 이름 여러 곳, 공식 자료에 없음': async (page) => {
+    await pick(page, '공작아파트', '관양동', '동안구'); await settle(page, '같은 동, 같은 이름의 단지가 3곳'); await expectHidden(page);
+    ok(await page.evaluate(() => window.__qa.searches.length === 0 && !document.querySelector('[data-retry-analysis]')), '추측 검색을 했거나 소용없는 다시 시도가 보임');
+    await pick(page, '신동아', '방배동', '서초구'); await settle(page, '공식 단지 자료에 같은 이름이 없고'); await expectHidden(page);
+    ok(await page.evaluate(() => !!document.querySelector('[data-retry-analysis]')), '다시 시도 없음'); await shot(page, 'reason');
+  },
+  '한 글자·괄호 이름도 목록에서 찾기': async (page) => {
+    const first = async (q) => { await page.evaluate((v) => { const e = document.querySelector('#pane-complex input'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, q); await page.waitForTimeout(600); return page.evaluate(() => document.querySelector('.complex-card[data-apt-id]')?.innerText ?? ''); };
+    for (const [q, dong] of [['탑', '봉천동'], ['봉천동 탑', '봉천동'], ['한가람(세경)', '관양동']]) { const t = await first(q); ok(t.includes(dong) && t.split('\n').some((l) => l.trim() === q.split(' ').pop()), q, t); }
+  },
+  '확정 좌표 보관: 다시 열면 검색 없이, 틀린 값은 버림': async (page) => {
+    await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA);
+    ok((await state(page)).rv.includes('공식 주소 2026-08-31 기준'), '근거 문구', (await state(page)).rv);
+    const reopen = async () => { await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 60000 }); await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); return page.evaluate(() => window.__qa.addresses.length); };
+    ok(await reopen() === 0, '보관된 좌표를 쓰지 않음');
+    await page.evaluate(() => { const k = 'kre3d.confirmed-locations.v1', all = JSON.parse(localStorage.getItem(k)); for (const v of Object.values(all)) v.location.lat = 37.7; localStorage.setItem(k, JSON.stringify(all)); });
+    ok(await reopen() > 0, '경계 밖으로 바뀐 값을 그대로 씀');
+  },
+  '공식 주소 자료를 못 받으면 추측하지 않고 다시 시도': async (page) => {
+    await page.route('**/apt-addresses.json', (r) => r.abort());
+    await pick(page, '은마', '대치동', '강남구'); await settle(page, '위치 검색에 실패'); await expectHidden(page);
+    await page.unroute('**/apt-addresses.json'); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click()); await expectResolved(page, EUNMA);
   },
   '빠른 전환: 늦게 온 앞 결과 무시': async (page) => {
     // 세 검색을 모두 붙잡아 두고, 마지막 선택의 응답부터 거꾸로 돌려준다.

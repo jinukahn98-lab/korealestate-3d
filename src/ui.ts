@@ -789,14 +789,15 @@ export class MapUI {
       if (this.aptDongFilter && a.dong !== this.aptDongFilter) return false;
       if (this.aptProvFilter !== 'all' && !a.region.startsWith(this.aptProvFilter)) return false;
       if (!q) return true;
-      return (
-        a.name.toLowerCase().includes(q) ||
-        a.dong.toLowerCase().includes(q) ||
-        a.region.toLowerCase().includes(q)
-      );
+      // '봉천동 탑'처럼 띄어 쓴 말은 지역·동·이름에 모두 있어야 한다.
+      const text = `${a.region} ${a.dong} ${a.name}`.toLowerCase();
+      return text.includes(q) || q.split(/\s+/).every((w) => text.includes(w));
     });
 
-    const shown = filtered.slice(0, 80);
+    // 이름이 검색어와 똑같은 단지를 앞에 둔다. '탑'처럼 짧은 이름이 80개 밖으로 밀리지 않게 한다.
+    const words = q.split(/\s+/);
+    const isExact = (a: RealAptComplex) => q !== '' && a.name.toLowerCase().replace(/아파트$/, '') === words[words.length - 1].replace(/아파트$/, '');
+    const shown = [...filtered.filter(isExact), ...filtered.filter((a) => !isExact(a))].slice(0, 80);
     if (countEl) {
       const total = this.state.sudogwonApts.length.toLocaleString('ko-KR');
       const matched = filtered.length.toLocaleString('ko-KR');
@@ -1442,9 +1443,25 @@ export class MapUI {
       pending: `<div class="analysis-wait" role="status"><span class="aw-spin" aria-hidden="true"></span>단지 위치와 주변 시설을 확인하는 중입니다. 끝나면 표시합니다.</div>`,
       'poi-failed': `<div class="analysis-wait failed" role="alert">주변 시설을 불러오지 못해 표시하지 않습니다.${retry}</div>`,
       'location-error': `<div class="analysis-wait failed" role="alert">위치 검색에 실패해 표시하지 않습니다.${retry}</div>`,
-      unresolved: `<div class="analysis-wait failed" role="note">단지명·동·시군구가 모두 맞는 위치를 찾지 못해 표시하지 않습니다.</div>`,
+      unresolved: `<div class="analysis-wait failed" role="note">${esc(this.unresolvedReason())}${this.activeAnalysis?.unresolved?.reason === 'same-name' ? '' : retry}</div>`,
     }[status];
     return `<div class="section-title"><span>${title}</span></div>${body}`;
+  }
+
+  private unresolvedReason(): string {
+    const why = this.activeAnalysis?.unresolved;
+    switch (why?.reason) {
+      case 'same-name':
+        return `공식 단지 자료에 같은 동, 같은 이름의 단지가 ${why.count}곳이라 어느 곳인지 정할 수 없어 표시하지 않습니다.`;
+      case 'no-coordinate':
+        return `공식 주소(${why.address})는 확인했지만 지도에서 그 주소를 찾지 못해 표시하지 않습니다.`;
+      case 'ambiguous':
+        return '이름과 동이 같은 위치가 여러 곳 나와 정할 수 없어 표시하지 않습니다.';
+      default:
+        return why?.approvedThrough && (this.selectedRealApt?.buildYear ?? 0) > Number(why.approvedThrough.slice(0, 4))
+          ? `공식 단지 자료(${why.approvedThrough}까지 준공분)에 아직 없는 신축이고, 지도 검색에서도 찾지 못해 표시하지 않습니다.`
+          : '공식 단지 자료에 같은 이름이 없고, 지도 검색에서도 이름·동·시군구가 모두 맞는 위치를 찾지 못해 표시하지 않습니다.';
+    }
   }
 
   /** 확정된 위치가 있을 때만 로드뷰를 띄운다. 없으면 이름 검색 링크만 준다. */
@@ -1460,20 +1477,23 @@ export class MapUI {
     const naver = link(buildNaverMapUrl(query), '네이버 지도');
 
     if (!loc) {
+      const why = this.activeAnalysis?.unresolved;
+      const official = why?.reason === 'no-coordinate' ? why.address : '';
       const note =
         status === 'pending'
           ? '단지 위치를 확인하는 중입니다.'
-          : '단지 위치를 확인하지 못해 로드뷰를 표시하지 않습니다. 아래에서 이름으로 찾아 주세요.';
+          : `단지 위치를 확인하지 못해 로드뷰를 표시하지 않습니다. 아래에서 ${official ? '공식 주소로' : '이름으로'} 찾아 주세요.`;
       return `
         <div class="rv-head"><span>현장 외관 · 로드뷰</span><span class="rv-tag">${status === 'pending' ? '위치 확인 중' : '위치 미확인'}</span></div>
         <div class="rv-note">${note}</div>
-        <div class="rv-links">${link(buildKakaoSearchUrl(query), '카카오맵 검색')}${naver}</div>`;
+        <div class="rv-links">${link(buildKakaoSearchUrl(official || query), '카카오맵 검색')}${naver}</div>`;
     }
 
     const hasKey = isKakaoRoadviewConfigured();
     const found = this.activeAnalysis?.location;
+    const mapName = found?.source === 'kakao' ? '카카오' : 'OpenStreetMap';
     const basis = found
-      ? `<div class="rv-note" data-location-basis>위치: ${esc(found.placeName)} · ${esc(found.address)} (${found.source === 'kakao' ? '카카오' : 'OpenStreetMap'} 검색${found.match === 'partial' ? ', 이름 일부 일치' : ''})</div>`
+      ? `<div class="rv-note" data-location-basis>위치: ${esc(found.placeName)} · ${esc(found.address)} (${found.basis === 'official' ? `공식 주소 ${found.asOf} 기준, 좌표 ${mapName}` : `${mapName} 이름 검색${found.match === 'partial' ? ', 이름 일부 일치' : ''}`})</div>`
       : '';
     return `
       <div class="rv-head">

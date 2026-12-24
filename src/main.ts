@@ -2,8 +2,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { FLAGSHIP_COMPLEXES } from './complexes';
 import { loadApts, loadCore, loadLive, loadReports } from './data';
-import { kakaoProvider, osmProvider } from './locationProviders';
+import { loadAddressBook } from './addressBook';
+import { kakaoGeocoder, kakaoProvider, osmGeocoder, osmProvider } from './locationProviders';
 import { LocationResolver } from './locationResolver';
+import { browserLocationStore } from './locationStore';
 import { MapApp } from './mapApp';
 import { getKakaoJsKey } from './roadview';
 import { MapUI } from './ui';
@@ -27,6 +29,11 @@ async function bootstrap(): Promise<void> {
       async (t) => {
         const names = await namesReady;
         return names && (names.get(`${t.region}|${t.dong}`) ?? []);
+      },
+      {
+        book: loadAddressBook,
+        geocoders: [...(kakaoKey ? [kakaoGeocoder(kakaoKey)] : []), osmGeocoder()],
+        store: browserLocationStore((key, lng, lat) => districts.contains(key.split('|')[0], lng, lat, 200)),
       }
     );
 

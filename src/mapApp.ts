@@ -1378,6 +1378,7 @@ export class MapApp {
     let analysis: NearbyAnalysis;
     if (found.status !== 'resolved') {
       analysis = this.buildAnalysis(null, [], found.status === 'error' ? 'location-error' : 'unresolved');
+      if (found.status === 'unresolved') analysis.unresolved = found;
     } else {
       try {
         analysis = this.buildAnalysis(found, await loadPoisAround(found.lng, found.lat, 1250), 'ready');
@@ -1395,6 +1396,7 @@ export class MapApp {
 
   public retryAnalysis(): void {
     if (!this.analysisTarget) return;
+    this.resolver.forget(this.analysisTarget);
     this.cb.onUpdateAnalysis(this.beginAnalysis(this.analysisTarget));
     void this.runAnalysis();
   }

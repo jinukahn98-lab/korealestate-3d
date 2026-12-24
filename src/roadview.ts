@@ -24,7 +24,18 @@ export interface KakaoPlace {
   y: string;
 }
 
+export interface KakaoAddress {
+  address_name: string;
+  x: string;
+  y: string;
+  address: { address_name: string; mountain_yn: 'Y' | 'N'; main_address_no: string; sub_address_no: string } | null;
+  road_address: { road_name: string; main_building_no: string; sub_building_no: string } | null;
+}
+
 interface KakaoServices {
+  Geocoder: new () => {
+    addressSearch(query: string, cb: (data: KakaoAddress[], status: string) => void, options?: { analyze_type?: string }): void;
+  };
   Places: new () => {
     keywordSearch(query: string, cb: (data: KakaoPlace[], status: string) => void): void;
   };

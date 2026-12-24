@@ -1,4 +1,4 @@
-import type { ConfirmedLocation } from './locationResolver';
+import type { ConfirmedLocation, Unresolved } from './locationResolver';
 import { JOB_HUBS, type JobHub } from './locationData';
 
 export type SchoolLevel = 'elementary' | 'middle' | 'high' | 'kindergarten' | 'university' | 'other';
@@ -42,6 +42,8 @@ export interface NearbyAnalysis {
   status: AnalysisStatus;
   /** 확정된 위치. 없으면 핀·반경·로드뷰도 표시하지 않는다. */
   location: ConfirmedLocation | null;
+  /** status 가 unresolved 일 때 그 이유 */
+  unresolved?: Unresolved;
   schools: NearbyAmenity[];
   stations: NearbyAmenity[];
   parks: NearbyAmenity[];
