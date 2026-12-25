@@ -63,7 +63,7 @@
         <div class="brand-title">
           K-RE 3D
           <span id="mode-pill" class="mode-pill">단지 3D</span>
-          <span id="source-pill" class="source-pill">기준일 확인 중</span>
+          <button id="source-pill" type="button" class="source-pill" aria-expanded="false" aria-controls="source-detail">기준일 확인 중</button>
         </div>
         <div class="brand-kpis" id="brand-kpis">
           <span>단지 <strong>17</strong></span>
@@ -95,14 +95,7 @@
 
     <div class="mood-bar glass" aria-label="테마 및 시간대 조명 제어">
       <button id="btn-darklight" class="pill theme-pill" title="라이트/다크 모드 전환" aria-label="라이트/다크 모드 전환">☾ 다크</button>
-      <div class="icon-divider"></div>
-      <div class="mood-group" id="mood-group">
-        <button class="pill active" data-mood="day" title="주간 태양광">☀ 주간</button>
-        <button class="pill" data-mood="sunset" title="노을 조명">◐ 노을</button>
-        <button class="pill" data-mood="night" title="야경 모드">☾ 야경</button>
-      </div>
-      <div class="icon-divider"></div>
-      <button id="btn-orbit" class="icon-btn" title="자동 회전" aria-label="자동 회전" aria-pressed="false">↻</button>
+      <button id="btn-map-settings" class="pill map-settings-btn" type="button" aria-expanded="false" aria-controls="map-settings" aria-label="지도 설정"><span aria-hidden="true">⚙</span><span class="ms-label"> 지도 설정</span></button>
     </div>
   </header>
 
@@ -125,6 +118,7 @@
         <button class="tab-item" data-tab="ranking" role="tab" aria-selected="false">지역</button>
         <button class="tab-item" data-tab="dev" role="tab" aria-selected="false">호재</button>
         <button class="tab-item" data-tab="cyk" role="tab" aria-selected="false">청약</button>
+        <button class="tab-item" data-tab="interest" role="tab" aria-selected="false">관심</button>
         <button class="tab-item" data-tab="sim" role="tab" aria-selected="false">가중치</button>
       </div>
       <button id="btn-panel-close" class="panel-close" aria-label="패널 접기">✕</button>
@@ -204,6 +198,8 @@
         <div id="cyk-list" class="card-list"></div>
       </div>
 
+      <div id="pane-interest" class="pane hidden"></div>
+
       <div id="pane-sim" class="pane hidden">
         <div class="sim-intro">
           <div class="sim-desc">가중치를 조정하면 지도 권역 색상과 지역 순위가 실시간으로 재계산됩니다.</div>
@@ -218,35 +214,6 @@
       </div>
     </div>
 
-    <!-- Solar & Building controls footer -->
-    <div class="sun-footer">
-      <div class="sun-head">
-        <span>일조 방향</span>
-        <span id="sun-val">145°</span>
-      </div>
-      <input id="sun-slider" class="sim-range" type="range" min="0" max="360" step="5" value="145" />
-      <div class="color-mode-row" id="color-mode-row">
-        <button class="layer-chip active" data-bcolor="architectural">무채색</button>
-        <button class="layer-chip" data-bcolor="heatmap">높이 색</button>
-      </div>
-    </div>
-
-    <div class="layer-footer layer-footer-wrap">
-      <button class="layer-chip active" data-layer="buildings3d" aria-pressed="true">3D건물</button>
-      <button class="layer-chip" data-layer="satellite" aria-pressed="false">위성</button>
-      <button class="layer-chip active" data-layer="allApts" aria-pressed="true">전체단지</button>
-      <button class="layer-chip active" data-layer="complexPins" aria-pressed="true">대표핀</button>
-      <button class="layer-chip active" data-layer="schools" aria-pressed="true">학교</button>
-      <button class="layer-chip active" data-layer="transit" aria-pressed="true">지하철</button>
-      <button class="layer-chip active" data-layer="parks" aria-pressed="true">공원</button>
-      <button class="layer-chip active" data-layer="retail" aria-pressed="true">상권</button>
-      <button class="layer-chip active" data-layer="hospitals" aria-pressed="true">병원</button>
-      <button class="layer-chip active" data-layer="culture" aria-pressed="true">문화</button>
-      <button class="layer-chip active" data-layer="jobHubs" aria-pressed="true">업무지구</button>
-      <button class="layer-chip" data-layer="towers" aria-pressed="false">3D기둥</button>
-      <button class="layer-chip active" data-layer="gtxArcs" aria-pressed="true">GTX</button>
-      <button class="layer-chip active" data-layer="boundaries" aria-pressed="true">경계</button>
-    </div>
   </aside>
 
   <!-- ============== MAP DOCK: 지도 아래쪽 안내. 한 줄기로 쌓여 서로 겹치지 않는다 ============== -->
@@ -271,6 +238,51 @@
         <span><i style="background:#e879f9"></i>GTX-C</span>
       </div>
     </div>
+  </div>
+
+  <!-- ============== 지도 설정과 자료 날짜: 눌렀을 때만 뜬다 ============== -->
+  <div id="map-settings" class="pop glass hidden" role="dialog" aria-label="지도 설정">
+    <div class="pop-head"><strong>지도 설정</strong><button type="button" class="icon-btn" data-pop-close aria-label="지도 설정 닫기">✕</button></div>
+    <div class="pop-title">시간대</div>
+      <div class="mood-group" id="mood-group">
+        <button class="pill active" data-mood="day" title="주간 태양광">☀ 주간</button>
+        <button class="pill" data-mood="sunset" title="노을 조명">◐ 노을</button>
+        <button class="pill" data-mood="night" title="야경 모드">☾ 야경</button>
+      </div>
+    <button id="btn-orbit" class="layer-chip" type="button" aria-label="자동 회전" aria-pressed="false">↻ 자동 회전</button>
+    <div class="sun-footer">
+      <div class="sun-head">
+        <span>일조 방향</span>
+        <span id="sun-val">145°</span>
+      </div>
+      <input id="sun-slider" class="sim-range" type="range" min="0" max="360" step="5" value="145" />
+      <div class="color-mode-row" id="color-mode-row">
+        <button class="layer-chip active" data-bcolor="architectural">무채색</button>
+        <button class="layer-chip" data-bcolor="heatmap">높이 색</button>
+      </div>
+    </div>
+
+    <div class="pop-title">지도에 보일 것</div>
+    <div class="layer-footer layer-footer-wrap">
+      <button class="layer-chip active" data-layer="buildings3d" aria-pressed="true">3D건물</button>
+      <button class="layer-chip" data-layer="satellite" aria-pressed="false">위성</button>
+      <button class="layer-chip active" data-layer="allApts" aria-pressed="true">전체단지</button>
+      <button class="layer-chip active" data-layer="complexPins" aria-pressed="true">대표핀</button>
+      <button class="layer-chip active" data-layer="schools" aria-pressed="true">학교</button>
+      <button class="layer-chip active" data-layer="transit" aria-pressed="true">지하철</button>
+      <button class="layer-chip active" data-layer="parks" aria-pressed="true">공원</button>
+      <button class="layer-chip active" data-layer="retail" aria-pressed="true">상권</button>
+      <button class="layer-chip active" data-layer="hospitals" aria-pressed="true">병원</button>
+      <button class="layer-chip active" data-layer="culture" aria-pressed="true">문화</button>
+      <button class="layer-chip active" data-layer="jobHubs" aria-pressed="true">업무지구</button>
+      <button class="layer-chip" data-layer="towers" aria-pressed="false">3D기둥</button>
+      <button class="layer-chip active" data-layer="gtxArcs" aria-pressed="true">GTX</button>
+      <button class="layer-chip active" data-layer="boundaries" aria-pressed="true">경계</button>
+    </div>
+  </div>
+  <div id="source-detail" class="pop glass hidden" role="dialog" aria-label="자료 날짜">
+    <div class="pop-head"><strong>자료 날짜</strong><button type="button" class="icon-btn" data-pop-close aria-label="자료 날짜 닫기">✕</button></div>
+    <div id="source-detail-body"></div>
   </div>
 
   <!-- ============== RIGHT DETAIL DRAWER ============== -->

@@ -38,6 +38,8 @@ import { contextFor, describePlace, groupDevelopments, locateDevelopment, type D
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
 import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
+import { areaDeals } from './areaDeals';
+import { INTEREST, INTEREST_ASOF, OFFICIAL_LINKS, scheduleState, type InterestAction, type InterestSource } from './interest';
 import { jeonseView, type JeonseView } from './jeonse';
 import { atLeast, locationFacts, type Fact } from './locationFacts';
 import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
@@ -130,7 +132,9 @@ export interface UIState {
   trades: TradeCoverage;
 }
 
-type PanelTab = 'complex' | 'ranking' | 'dev' | 'cyk' | 'sim';
+type PanelTab = 'complex' | 'ranking' | 'dev' | 'cyk' | 'interest' | 'sim';
+/** 단지 상세의 구역. 위에 붙은 단추와 차례가 같다 */
+const SECTIONS = [['deal', '실거래'], ['compare', '비교'], ['place', '위치·지도'], ['facts', '단지 정보'], ['plans', '호재·청약']] as const;
 
 /** 차트 라이브러리는 가격 차트를 처음 그릴 때만 받는다. */
 function renderPriceTrendChart(canvas: HTMLCanvasElement, ...args: [MonthlyStat[], string, boolean]): void {
@@ -225,6 +229,8 @@ export class MapUI {
   private aptsSorted = new Map<string, RealAptComplex[]>();
   /** 단지마다 한 번만 구한 전세가율. 단지나 비교 자료가 새로 오면 비운다 */
   private jeonseCache = new Map<string, CurrentJeonse>();
+  /** 단지 상세에서 고른 전용면적. 다른 단지를 고르면 비운다 */
+  private dealArea: number | null = null;
   private tipApt: [RealAptComplex, number, number] | null = null;
   private activeTab: PanelTab = 'complex';
   private stalePanes = new Set<PanelTab>();
@@ -273,6 +279,7 @@ export class MapUI {
     this.renderLists();
     this.renderSimulator();
     this.renderLegend();
+    this.renderInterest();
     this.syncThemeButton();
     this.bindEvents();
   }
@@ -390,8 +397,10 @@ export class MapUI {
   /** 단지를 보고 있으면 로드뷰를 다시 띄우지 않도록 점수·비교만 새로 그린다. */
   private refreshOpenDrawer(): void {
     if (!this.drawerEl.classList.contains('open')) return;
-    if (!this.selectedDev && this.isComplexSelected() && this.activeAnalysis) this.updateNearbyAnalysis(this.activeAnalysis);
-    else this.renderCurrentDrawer(false);
+    if (!this.selectedDev && this.isComplexSelected() && this.activeAnalysis) {
+      this.refreshDeals();
+      this.updateNearbyAnalysis(this.activeAnalysis);
+    } else this.renderCurrentDrawer(false);
   }
 
   private syncThemeButton(): void {
@@ -504,11 +513,14 @@ export class MapUI {
 
   private renderSourcePill(): void {
     const pill = document.getElementById('source-pill')!;
-    const { trade, score, cheongyakEnd } = this.state.dataDates;
-    pill.innerHTML = trade
-      ? `${this.freshThrough() ? `<span class="sp-wide">서울 ${esc(this.freshThrough().slice(5))}·그 외 </span>` : '<span class="sp-wide">실거래 </span>'}${esc(trade)} ${this.freshThrough() ? '이전' : '까지'}`
+    const { trade, score, cheongyakEnd } = this.state.dataDates, mine = this.selectedFreshness();
+    pill.innerHTML = mine
+      ? `<span class="sp-wide">${esc(mine.where.split(' ').slice(0, -1).map((w) => `${w} `).join(''))}</span>${esc(mine.where.split(' ').at(-1)!)} ${esc(mine.when)}`
+      : trade
+      ? this.freshThrough() ? `서울 ${esc(this.freshThrough().slice(5))} · 그 외 <span class="sp-wide">${esc(trade.slice(0, 5))}</span>${esc(trade.slice(5))} 이전` : `<span class="sp-wide">실거래 </span>${esc(trade)} 까지`
       : this.aptsStatus === 'loading' ? '기준일 확인 중' : '기준일 미상';
-    pill.classList.toggle('snapshot', this.aptsStatus !== 'loading' && isStale(trade));
+    pill.classList.toggle('snapshot', mine ? mine.stale : this.aptsStatus !== 'loading' && isStale(trade));
+    pill.dataset.scope = mine ? 'selected' : 'all';
     pill.title = [
       `실거래: ${this.freshThrough() ? `서울 ${this.freshThrough()}까지(서울시 공식 파일), 경기·인천은 지역마다 다르며 가장 늦은 곳이 ` : ''}${trade || '미상'}까지`,
       `지역 점수: ${score || '미상'} 계산${this.scoresReliable() ? '' : ' (의견 표시 안 함)'}`,
@@ -519,6 +531,18 @@ export class MapUI {
     ]
       .filter(Boolean)
       .join('\n');
+    const apt = this.selectedRealApt, lines = pill.title.split('\n').map((l) => { const i = l.indexOf(': '); return i > 0 ? `<div><dt>${esc(l.slice(0, i))}</dt><dd>${esc(l.slice(i + 2))}</dd></div>` : `<div><dd>${esc(l)}</dd></div>`; });
+    document.getElementById('source-detail-body')!.innerHTML = `${mine ? `<div class="pop-title">지금 고른 곳</div><p data-selected-basis><strong>${esc(apt?.name ?? this.selectedComplex?.name ?? mine.where)}</strong> · ${esc(mine.where)} ${esc(mine.when)}<br/>${apt ? this.tradeBasis(apt) : esc(mine.note)}</p>` : ''}<div class="pop-title">앱 전체</div><dl class="src-lines">${lines.join('')}</dl><p>지역마다 자료를 모은 날이 다릅니다. 단지를 고르면 위쪽 날짜가 그 단지의 자료 날짜로 바뀝니다.</p>`;
+  }
+
+  /** 지금 보고 있는 단지나 지역의 거래 자료 날짜. 고른 것이 없으면 null */
+  private selectedFreshness(): { where: string; when: string; stale: boolean; note: string } | null {
+    const apt = this.selectedRealApt, region = apt?.region ?? this.selectedComplex?.region ?? this.selectedRegion?.region ?? this.unscoredRegionName;
+    if (!region || this.selectedDev || this.aptsStatus !== 'ready') return null;
+    const src = this.state.trades.official[region], through = this.state.trades.through[region], where = this.shortRegionLabel(region);
+    if (src && apt && !apt.fresh) return { where, when: apt.latestMoved ? '평균은 앞 집계' : '앞 집계', stale: true, note: '' };
+    if (src) return { where, when: `${src.date.slice(2)} 신고분`, stale: isStale(src.date), note: `${src.name} ${src.date} 신고분, 마지막 계약일 ${through || '미상'}` };
+    return { where, when: through ? `${through.slice(2)}까지` : '거래 자료 없음', stale: true, note: through ? `국토부 실거래 집계가 ${through}에 멈췄습니다. 지금 시세가 아닙니다.` : '이 지역의 단지 거래 자료가 없습니다.' };
   }
 
   public setZoomMode(_zoom: number, isComplexView: boolean): void {
@@ -850,6 +874,52 @@ export class MapUI {
     document.getElementById('picked-note')!.textContent = note;
   }
 
+  private pop: [btn: string, pop: string] | null = null;
+
+  private togglePop(btn: string, pop: string): void {
+    const same = this.pop?.[1] === pop;
+    this.closePop(same);
+    if (same) return;
+    this.pop = [btn, pop];
+    const el = document.getElementById(pop)!;
+    el.classList.remove('hidden');
+    document.getElementById(btn)!.setAttribute('aria-expanded', 'true');
+    el.querySelector<HTMLElement>('[data-pop-close]')!.focus({ preventScroll: true });
+  }
+
+  private closePop(refocus: boolean): void {
+    if (!this.pop) return;
+    const [btn, pop] = this.pop;
+    this.pop = null;
+    document.getElementById(pop)!.classList.add('hidden');
+    const b = document.getElementById(btn)!;
+    b.setAttribute('aria-expanded', 'false');
+    if (refocus) b.focus({ preventScroll: true });
+  }
+
+  /** 고른 날의 표본. 목록 탭 안에만 두어 지도를 가리지 않는다 */
+  private renderInterest(): void {
+    const host = document.getElementById('pane-interest')!, today = todayKst();
+    const src = (s: InterestSource) => `<a class="int-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span>${s.kind} · ${esc(s.publisher)} · ${esc(s.date)}${s.note && s.kind !== '공식' ? ` (${esc(s.note)})` : ''}</span><strong>${esc(s.title)} ↗</strong>${s.seen ? `<small>조회 ${s.seen.views.toLocaleString('ko-KR')} · 좋아요 ${s.seen.likes.toLocaleString('ko-KR')} (${esc(s.seen.at)}에 본 값)</small>` : ''}</a>`;
+    host.innerHTML = `<div class="data-note" data-interest-basis>${INTEREST_ASOF}에 사람이 고른 주제입니다. 실시간 순위나 인기 순위가 아니며, 차례에 뜻이 없습니다.</div>
+      ${INTEREST.map((c) => `<article class="mini-card int-card" data-interest="${c.id}"><h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p>${c.sources.map(src).join('')}<p class="int-unknown"><b>앱에 없는 것</b> ${esc(c.unknown)}</p>${c.action ? `<button type="button" class="int-go" data-interest-go="${c.id}">${esc(c.action.label)}</button>` : ''}</article>`).join('')}
+      <div class="section-title" style="margin-top:8px"><span>공식 자료</span></div>
+      ${OFFICIAL_LINKS.map((s) => `<article class="mini-card int-card" data-official-link>${src(s)}<p>${s.schedule ? `<b>${scheduleState(s.schedule, today)}</b> (공고 날짜 기준) ` : ''}${esc(s.note ?? '')}</p></article>`).join('')}`;
+    host.querySelectorAll<HTMLButtonElement>('[data-interest-go]').forEach((b) => b.addEventListener('click', () => this.runInterest(INTEREST.find((c) => c.id === b.dataset.interestGo)!.action!)));
+  }
+
+  private runInterest(a: InterestAction): void {
+    if (a.kind === 'region') {
+      this.mapApp.selectRegion(a.region, true);
+      if (window.innerWidth <= 820) this.setPanelOpen(false);
+    } else if (a.kind === 'tab') this.setTab(a.tab);
+    else {
+      this.setTab('complex');
+      document.querySelector<HTMLButtonElement>(`#apt-sort-chips [data-sort="${a.sort}"]`)!.click();
+    }
+    document.querySelector('.panel-body')!.scrollTop = 0;
+  }
+
   private setDrawerPeek(peek: boolean): void {
     document.body.classList.toggle('drawer-peek', peek);
     const btn = document.getElementById('btn-drawer-peek')!;
@@ -1044,7 +1114,7 @@ export class MapUI {
       const official = this.state.trades.official;
       const mixed = this.aptSort === 'trades' && filtered.some((a) => official[a.region]) && filtered.some((a) => !official[a.region]);
       const scope = this.aptRegionFilter ? `${esc(this.shortRegionLabel(this.aptRegionFilter))} 단지` : '검색결과';
-      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">서울은 최근까지, 경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}${basis ? `<span class="count-note" data-jeonse-basis>${esc(basis)}</span>` : ''}`;
+      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}${basis ? (this.benchmarks ? `<details class="count-note"><summary>${byRateNow ? `전세가율 순위 ${ratedAll.toLocaleString('ko-KR')}곳 · 값 없음 ${(filtered.length - ratedAll).toLocaleString('ko-KR')}곳` : '전세가율 기준'}</summary><span data-jeonse-basis>${esc(basis)}</span></details>` : `<span class="count-note" data-jeonse-basis>${esc(basis)}</span>`) : ''}`;
     }
 
     if (!shown.length) {
@@ -1609,17 +1679,17 @@ export class MapUI {
     }
     const host = document.getElementById('nearby-analysis-host');
     if (host) {
-      host.innerHTML = this.renderNearbyHtml(analysis);
+      this.setHost(host, this.renderNearbyHtml(analysis));
       this.bindAmenityClicks(host);
     }
     const valHost = document.getElementById('valuation-host');
     if (valHost && (this.selectedComplex || this.selectedRealApt || this.selectedBuilding)) {
-      valHost.innerHTML = this.renderValuationHtml(analysis);
+      this.setHost(valHost, this.renderValuationHtml(analysis));
       this.bindRetry(valHost);
     }
     const benchHost = document.getElementById('complex-benchmark-host');
     if (benchHost && this.selectedRealApt) {
-      benchHost.innerHTML = this.renderComplexBenchmarkHtml(this.selectedRealApt);
+      this.setHost(benchHost, this.renderComplexBenchmarkHtml(this.selectedRealApt));
       this.bindPeerClicks(benchHost);
     }
   }
@@ -1633,6 +1703,7 @@ export class MapUI {
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
+    this.dealArea = null;
     if (!c) {
       this.openDetailDrawer(null);
       return;
@@ -1656,6 +1727,7 @@ export class MapUI {
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
+    this.dealArea = null;
     if (!apt) {
       this.openDetailDrawer(null);
       return;
@@ -1681,6 +1753,7 @@ export class MapUI {
     this.selectedRegion = ctx.region;
     this.activeAnalysis = ctx.analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
+    this.dealArea = null;
     this.renderComplexList();
     this.renderRegionList();
     document.body.classList.add('drawer-open');
@@ -1742,6 +1815,7 @@ export class MapUI {
       this.drawerEl.classList.remove('open');
       this.drawerEl.setAttribute('aria-hidden', 'true');
       this.setDrawerPeek(false);
+      this.renderSourcePill();
       return;
     }
     this.applyRegionFilter(r.region, null, true);
@@ -2082,7 +2156,7 @@ export class MapUI {
     return `
       <div class="section-title"><span>입지 확인표</span></div>
       <div class="fact-list">${locationFacts(analysis).map((f) => this.factRow(f)).join('')}</div>
-      <div class="data-note" data-fact-basis><span>단지 대표 지점에서 시설의 지도 표시점까지 직선거리로 잰 값이며 걷는 길이나 정문까지의 거리가 아닙니다. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 지도 자료(OpenFreeMap ${esc(asof)})에서 직선 1.2km 안을 읽었습니다${c ? ` (조각 ${c.tiles}장${c.emptyTiles ? ` 중 ${c.emptyTiles}장은 비어 있음` : ''}, 기록 ${c.read.toLocaleString('ko-KR')}개)` : ''}. 이름이 적힌 기록만 센 최소 개수입니다. 여러 사람이 적는 지도라 빠지거나 옛 기록이 있을 수 있습니다.</span></div>
+      <details class="prov" data-fold="place"><summary>거리 기준과 출처 · OpenStreetMap</summary><div class="fold-body" data-fact-basis><span>단지 대표 지점에서 시설의 지도 표시점까지 직선거리로 잰 값이며 걷는 길이나 정문까지의 거리가 아닙니다. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 지도 자료(OpenFreeMap ${esc(asof)})에서 직선 1.2km 안을 읽었습니다${c ? ` (조각 ${c.tiles}장${c.emptyTiles ? ` 중 ${c.emptyTiles}장은 비어 있음` : ''}, 기록 ${c.read.toLocaleString('ko-KR')}개)` : ''}. 이름이 적힌 기록만 센 최소 개수입니다. 여러 사람이 적는 지도라 빠지거나 옛 기록이 있을 수 있습니다.</span></div></details>
     `;
   }
 
@@ -2130,7 +2204,7 @@ export class MapUI {
           </div>`}
         </div>` : ''}
 
-        <div class="data-note" data-average-basis><span>단지 하나로 확인되고 거래를 모두 새로 센 곳끼리만 견줍니다. 가격·거래 순위는 계약일 2024-01-01 ~ ${esc(through)}${nPrice ? `, 가격은 그중 매매 ${MIN_SALES}건 이상인 ${nPrice}곳` : ''}입니다. ${span ? `전세가율과 유사 단지는 계약일 ${esc(span)}입니다. ` : ''}${jeonse.ok ? `${JEONSE_NOTE} ` : ''}${link}. 최근 한 달 계약은 더 늘 수 있습니다.</span></div>
+        <details class="prov" data-fold="bench"><summary>비교 기준과 출처${span ? ` · ${esc(span)}` : ''}</summary><div class="fold-body" data-average-basis><span>단지 하나로 확인되고 거래를 모두 새로 센 곳끼리만 견줍니다. 가격·거래 순위는 계약일 2024-01-01 ~ ${esc(through)}${nPrice ? `, 가격은 그중 매매 ${MIN_SALES}건 이상인 ${nPrice}곳` : ''}입니다. ${span ? `전세가율과 유사 단지는 계약일 ${esc(span)}입니다. ` : ''}${jeonse.ok ? `${JEONSE_NOTE} ` : ''}${link}. 최근 한 달 계약은 더 늘 수 있습니다.</span></div></details>
         ${cpHtml}
       </div>
 
@@ -2332,7 +2406,105 @@ export class MapUI {
     });
   }
 
+  /** 내용을 다시 넣되 펼친 설명과 초점은 그대로 둔다 */
+  private setHost(host: HTMLElement, html: string): void {
+    const open = [...host.querySelectorAll<HTMLElement>('details[data-fold][open]')].map((d) => d.dataset.fold!), active = document.activeElement as HTMLElement | null;
+    const key = active && host.contains(active) ? active.dataset.key ?? active.closest<HTMLElement>('details[data-fold]')?.dataset.fold : undefined;
+    host.innerHTML = html;
+    for (const k of open) host.querySelector(`details[data-fold="${k}"]`)?.setAttribute('open', '');
+    if (key) host.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"], details[data-fold="${CSS.escape(key)}"] > summary`)?.focus({ preventScroll: true });
+  }
+
+  /** 근거와 덜 급한 값은 지우지 않고 접어 둔다 */
+  private fold(key: string, title: string, body: string, cls = 'fold'): string {
+    return `<details class="${cls}" data-fold="${key}"><summary>${title}</summary><div class="fold-body">${body}</div></details>`;
+  }
+
+  /** 단지 상세 첫 화면: 실제 전용면적 하나를 골라 같은 기간의 매매·전세 평균과 차이를 본다 */
+  private renderDealHtml(): string {
+    const apt = this.selectedRealApt, r = areaDeals(apt, this.benchmarks, this.state.trades.through[apt?.region ?? '']);
+    if (!r.ok) return `<div class="deal-card" data-deal-missing="${r.kind}"><div class="deal-head"><strong>전용면적별 실거래 평균</strong></div><p class="deal-why" role="${r.kind === 'waiting' ? 'status' : 'note'}"><b>${r.kind === 'waiting' ? '확인 중' : '보일 값이 없습니다'}</b> ${esc(r.why)}${r.kind === 'waiting' ? '' : ' 마지막 거래 한 건이나 다른 면적으로 대신하지 않습니다.'}</p></div>`;
+    const x = r.rows.find((d) => d.area === this.dealArea) ?? r.rows.find((d) => d.area === r.main) ?? r.rows[0], src = this.state.trades.official[apt!.region];
+    const num = (label: string, value: string, small: string, key: string) => `<div data-num="${key}"><span>${label}</span><strong>${value}</strong><small>${small}</small></div>`;
+    return `<div class="deal-card" data-deal="${x.area}">
+        <div class="deal-head"><strong>전용면적별 실거래 평균</strong><span>계약 ${esc(r.period.from.slice(0, 7))} ~ ${esc(r.period.to.slice(0, 7))}</span></div>
+        <div class="deal-areas" role="group" aria-label="전용면적 고르기">${r.rows.map((d) => `<button type="button" data-area="${d.area}" data-key="area-${d.area}" aria-pressed="${d.area === x.area}">${d.area}㎡</button>`).join('')}</div>
+        <div class="deal-nums" aria-live="polite">
+          ${num('매매 평균', `${x.price.toFixed(2)}억`, `${x.sales}건`, 'sale')}
+          ${num('전세 평균', x.deposit === null ? '—' : `${x.deposit.toFixed(2)}억`, x.deposit === null ? `${x.rents}건뿐 (${r.min}건부터)` : `${x.rents}건`, 'rent')}
+          ${num('매매 − 전세', x.gap === null ? '—' : `${x.gap.toFixed(2)}억`, x.rate === null ? '견줄 전세 부족' : `전세가율 ${x.rate.toFixed(1)}%`, 'gap')}
+        </div>
+        ${this.fold('deal', `서울시 실거래가·전월세가 · ${esc(r.asof)} 신고분`, `신고된 계약의 단순 평균입니다. 취소된 거래는 뺐고, 전용면적이 0.01㎡까지 같은 거래만 모았습니다. 새 전세와 갱신 전세를 나누지 않았고 층·향·수리 상태를 보정하지 않았습니다. 적정가나 앞으로의 가격이 아닙니다. 매매가 ${r.min}건이 안 되는 면적은 싣지 않습니다. ${JEONSE_NOTE} ${src ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>` : '서울시 부동산 실거래가·전월세가'}`, 'prov')}
+      </div>`;
+  }
+
+  private bindDeals(): void {
+    const host = document.getElementById('deal-host');
+    host?.querySelectorAll<HTMLButtonElement>('[data-area]').forEach((b) => b.addEventListener('click', () => { this.dealArea = Number(b.dataset.area); this.refreshDeals(); }));
+    const row = host?.querySelector<HTMLElement>('.deal-areas'), on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }
+
+  private refreshDeals(): void {
+    const deal = document.getElementById('deal-host'), area = document.getElementById('area-prices-host');
+    if (deal) { this.setHost(deal, this.renderDealHtml()); this.bindDeals(); }
+    if (area) this.setHost(area, this.renderAreaPricesHtml());
+  }
+
+  /** 단지 상세의 모든 구역. 첫 구역이 화면 맨 위에 온다 */
+  private complexSections(p: { region: string; breadcrumb: string; hero: string; building: string; official: string; roadview: string; area: string; bench: string; valuation: string; scenario: string; nearby: string; macro: string }): string {
+    const plans = p.region ? this.renderRelatedRegionItemsHtml(p.region) : '', where = p.region ? this.shortRegionLabel(p.region) : '이 지역';
+    const body: Record<(typeof SECTIONS)[number][0], string> = {
+      deal: `<div id="deal-host">${this.renderDealHtml()}</div>${p.breadcrumb}${this.fold('area', '1㎡ 단위로 묶은 매매 평균', p.area)}${p.hero ? this.fold('history', '2024년 이후 전체 집계 (모든 면적)', p.hero) : ''}${p.scenario}`,
+      compare: p.bench || '<div class="section-title"><span>단지 비교</span></div><div class="data-note">실거래 자료의 단지 하나로 이어지지 않아 견줄 수 없습니다.</div>',
+      place: `${p.building}${p.roadview}${p.valuation}${p.nearby}`,
+      facts: p.official || '<div class="section-title"><span>단지 공식 정보</span></div><div class="data-note">고른 건물이 어느 단지인지 확인되지 않아 비워 둡니다.</div>',
+      plans: `${plans ? `<div class="data-note">${esc(where)}에 이어진 자료입니다. 이 단지에 미치는 영향은 확인하지 않았습니다.</div>${plans}` : `<div class="section-title"><span>호재·청약</span></div><div class="data-note" data-no-plans>${esc(where)}에 이어진 개발 사업이나 청약 자료가 앱에 없습니다. 사업이 없다는 뜻은 아닙니다. <button type="button" class="drawer-link-btn" data-open-tab="cyk">청약 자료 보기</button></div>`}${p.macro}`,
+    };
+    return `<nav class="sec-nav" aria-label="상세 구역">${SECTIONS.map(([k, label], i) => `<button type="button" data-sec-go="${k}"${i ? '' : ' aria-current="true"'}>${label}</button>`).join('')}</nav>
+      ${SECTIONS.map(([k, label]) => `<section class="dsec" id="sec-${k}" data-sec="${k}" aria-label="${label}">${body[k]}</section>`).join('')}`;
+  }
+
+  private goal = '';
+
+  private markSection(): void {
+    const c = document.getElementById('drawer-content')!, secs = [...c.querySelectorAll<HTMLElement>('[data-sec]')];
+    if (!secs.length) return;
+    const top = c.getBoundingClientRect().top + 72, end = c.scrollTop + c.clientHeight >= c.scrollHeight - 2;
+    // 맨 끝에서는 짧은 구역이 위까지 못 올라오므로 누른 구역을 그대로 표시한다
+    const now = end && c.scrollTop > 0 ? secs.find((s) => s.dataset.sec === this.goal) ?? secs.at(-1)! : secs.filter((s) => s.getBoundingClientRect().top <= top).at(-1) ?? secs[0];
+    c.querySelectorAll<HTMLElement>('[data-sec-go]').forEach((b) => (b.dataset.secGo === now.dataset.sec ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  }
+
+  private bindSections(content: HTMLElement): void {
+    content.querySelectorAll<HTMLButtonElement>('[data-sec-go]').forEach((b) => b.addEventListener('click', () => {
+      const s = document.getElementById(`sec-${b.dataset.secGo}`)!, nav = content.querySelector<HTMLElement>('.sec-nav')!;
+      content.scrollTo({ top: b.dataset.secGo === 'deal' ? 0 : content.scrollTop + s.getBoundingClientRect().top - content.getBoundingClientRect().top - nav.offsetHeight - 6, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      this.goal = b.dataset.secGo!;
+      this.markSection();
+    }));
+    this.bindDeals();
+  }
+
   private renderCurrentDrawer(animateChart: boolean): void {
+    const content = document.getElementById('drawer-content')!, at = content.scrollTop;
+    if (animateChart) {
+      this.goal = '';
+      this.drawDrawer(true, content);
+    }
+    else {
+      const open = [...content.querySelectorAll<HTMLElement>('details[data-fold][open]')].map((d) => d.dataset.fold!), key = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#drawer-content [data-key], #drawer-content [data-sec-go]');
+      const sel = key ? (key.dataset.key ? `[data-key="${CSS.escape(key.dataset.key)}"]` : `[data-sec-go="${key.dataset.secGo}"]`) : '';
+      this.drawDrawer(false, content);
+      for (const k of open) content.querySelector(`details[data-fold="${k}"]`)?.setAttribute('open', '');
+      content.scrollTop = at;
+      if (sel) content.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+    }
+    this.markSection();
+    this.renderSourcePill();
+  }
+
+  private drawDrawer(animateChart: boolean, content: HTMLElement): void {
     const dev = this.selectedDev && this.projects.find((d) => d.id === this.selectedDev!.id);
     if (dev) {
       this.renderDevDrawer(dev, this.selectedDev!.region);
@@ -2344,7 +2516,6 @@ export class MapUI {
     const mixed = realApt?.mixedCount ?? 0;
     const building = this.selectedBuilding;
     const isDark = this.mood === 'night';
-    const content = document.getElementById('drawer-content')!;
 
     if (building) {
       document.getElementById('d-eyebrow')!.textContent =
@@ -2377,9 +2548,6 @@ export class MapUI {
       : '';
 
     const rep = r ? this.state.districtReports[r.region] : undefined;
-    const dongMatch = (complex || realApt) && rep
-      ? rep.dongs.find((d) => d.dong === (realApt?.dong || complex?.dong))
-      : undefined;
 
     const buildingHeroHtml = building
       ? `
@@ -2419,15 +2587,6 @@ export class MapUI {
       </div>`
       : '';
 
-    const complexHeroHtml = complex && r
-      ? `
-      <div class="complex-hero">
-        <div class="ch-grid">
-          <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${fmt(realApt.latestArea, 0, '㎡')})` : dongMatch && rep ? `${esc(complex.dong)} 평균 (${esc(reportSpan(rep, this.state.trades.through[r.region]))})` : `${esc(r.shortName)} 평균 (${esc(r.quality.month || '월 미상')})`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : fmt(r.avgPrice || null, 1, '억')}</div></div>
-        </div>
-      </div>`
-      : '';
-
     const roadviewHtml = isComplexFocused
       ? `<div class="roadview-card" id="roadview-host">${this.renderRoadviewHtml()}</div><div class="data-note" id="building-basis">${this.buildingBasis ? esc(describeBasis(this.buildingBasis)) : ''}</div>`
       : '';
@@ -2447,6 +2606,8 @@ export class MapUI {
     const benchmarkHtml = realApt
       ? `<div id="complex-benchmark-host">${this.renderComplexBenchmarkHtml(realApt)}</div>`
       : '';
+
+    const parts = { region: activeRegionName, breadcrumb: breadcrumbHtml, hero: realAptHeroHtml, building: buildingHeroHtml, official: officialHtml, roadview: roadviewHtml, area: areaPricesHtml, bench: benchmarkHtml, valuation: valuationHtml, scenario: scenarioHtml, nearby: nearbyHtml };
 
     if (!r) {
       if (this.unscoredRegionName && !isComplexFocused) {
@@ -2475,7 +2636,8 @@ export class MapUI {
       }
 
       this.stopRoadview();
-      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${officialHtml}${roadviewHtml}${areaPricesHtml}${benchmarkHtml}${valuationHtml}${scenarioHtml}${nearbyHtml}`;
+      content.innerHTML = this.complexSections({ ...parts, macro: '' });
+      this.bindSections(content);
       this.bindScenario(content);
       this.mountOfficial();
       const vh = document.getElementById('valuation-host');
@@ -2637,20 +2799,8 @@ export class MapUI {
       : macroSectionInner;
 
     this.stopRoadview();
-    content.innerHTML = `
-      ${breadcrumbHtml}
-      ${buildingHeroHtml}
-      ${complexHeroHtml}
-      ${!complex && realApt ? realAptHeroHtml : ''}
-      ${officialHtml}
-      ${roadviewHtml}
-      ${areaPricesHtml}
-      ${benchmarkHtml}
-      ${valuationHtml}
-      ${scenarioHtml}
-      ${nearbyHtml}
-      ${macroWrapped}
-    `;
+    content.innerHTML = isComplexFocused ? this.complexSections({ ...parts, macro: macroWrapped }) : macroWrapped;
+    if (isComplexFocused) this.bindSections(content);
 
     this.bindScenario(content);
     this.mountOfficial();
@@ -2911,6 +3061,13 @@ export class MapUI {
       });
     });
 
+    const drawer = document.getElementById('drawer-content')!;
+    drawer.addEventListener('scroll', () => this.markSection(), { passive: true });
+    for (const ev of ['wheel', 'touchmove', 'keydown']) drawer.addEventListener(ev, () => (this.goal = ''), { passive: true });
+    for (const [btn, pop] of [['btn-map-settings', 'map-settings'], ['source-pill', 'source-detail']]) document.getElementById(btn)!.addEventListener('click', () => this.togglePop(btn, pop));
+    document.querySelectorAll('[data-pop-close]').forEach((b) => b.addEventListener('click', () => this.closePop(true)));
+    document.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (this.pop && !t.closest?.(`#${this.pop[1]}, #${this.pop[0]}`)) this.closePop(false); });
+
     // Layer toggles
     document.querySelectorAll<HTMLButtonElement>('.layer-footer .layer-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2968,7 +3125,9 @@ export class MapUI {
         return;
       }
       if (e.key === 'Escape') {
-        if (this.gsOpen) {
+        if (this.pop) {
+          this.closePop(true);
+        } else if (this.gsOpen) {
           this.closeGlobalSearch();
         } else if (this.selectedRegion || this.selectedBuilding || this.unscoredRegionName || this.selectedDev) {
           this.mapApp.selectRegion(null, false);

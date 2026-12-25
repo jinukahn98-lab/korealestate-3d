@@ -1,3 +1,4 @@
+import type { AreaDeal } from './areaDeals';
 import type { JeonsePair } from './jeonse';
 export interface RawFactor {
   score: number;
@@ -90,9 +91,11 @@ export interface DistrictReport {
   total?: number;
 }
 
-/** 단지마다 [면적별 매매 [전용㎡, 건수, 평균가(억)][], 면적이 똑같은 매매·전세의 만원 합계?] */
-export type ComplexMarks = [[number, number, number][], JeonsePair?];
+/** 단지마다 [면적별 매매 [전용㎡, 건수, 평균가(억)][], 전세가율에 쓰는 면적의 만원 합계(없으면 null), 실제 전용면적마다의 합계] */
+export type ComplexMarks = [[number, number, number][], (JeonsePair | null)?, AreaDeal[]?];
 export interface Benchmarks {
+  /** 자료 형식 판. 2 부터 실제 전용면적 합계가 있다 */
+  schema?: number;
   asof: string;
   period: { from: string; to: string };
   min: number;

@@ -21,6 +21,12 @@ function round(num: bigint, den: bigint): number {
   return Number(num < 0n ? -q : q);
 }
 
+/** 만원 합계의 평균을 억, 소수 둘째 자리로 */
+export function meanEok(sum: number, n: number): number {
+  if (!(n > 0) || !(sum > 0)) throw new Error('합계가 없음');
+  return round(BigInt(sum), BigInt(n) * 100n) / 100;
+}
+
 export function jeonseView(p: JeonsePair): JeonseView {
   const [area] = p, [sales, rents, saleSum, rentSum] = p.slice(1).map(BigInt);
   if (sales <= 0n || rents <= 0n || saleSum <= 0n || rentSum <= 0n) throw new Error('매매·전세 합계가 없음');

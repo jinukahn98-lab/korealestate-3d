@@ -23,6 +23,8 @@
  },
  "identified": 5612,
  "withAreaSales": 2784,
+ "withExactAreas": 2649,
+ "exactAreas": 5587,
  "exactAverages": 67,
  "historical": 38
 }

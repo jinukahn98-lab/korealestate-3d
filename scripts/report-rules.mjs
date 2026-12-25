@@ -46,6 +46,18 @@ export function comparableRate(trades, period, min = MIN_EACH) {
   return [best.area, best.sales.length, best.rents.length, won(best.sales), won(best.rents)];
 }
 
+/**
+ * 전용면적(0.01㎡)이 똑같은 매매가 min 건 이상인 면적마다 [면적, 매매 건수, 전세 건수, 매매 합계, 전세 합계](만원). 면적 순.
+ * 전세가 min 건보다 적으면 건수만 두고 합계는 0 으로 비운다. 비슷한 면적을 합치지 않는다.
+ */
+export function areaDeals(trades, period, min = MIN_EACH) {
+  const by = new Map(), at = (x) => { const k = Number(x.area).toFixed(2); if (!by.has(k)) by.set(k, { area: Number(k), sales: [], rents: [] }); return by.get(k); };
+  for (const s of valid(within(trades.sales, period))) at(s).sales.push(s.price);
+  for (const r of distinct(within(trades.rents, period))) at(r).rents.push(r.deposit);
+  return [...by.values()].filter((g) => g.area > 0 && g.sales.length >= min).sort((a, b) => a.area - b.area)
+    .map((g) => [g.area, g.sales.length, g.rents.length, won(g.sales), g.rents.length >= min ? won(g.rents) : 0]);
+}
+
 /** 전용면적 1㎡ 단위(84.97 → 84)로 묶은 매매 [면적, 건수, 평균가(억)]. 기간 안에 min 건 이상인 묶음만, 거래가 많은 순 */
 export function areaSales(sales, period, min = MIN_EACH) {
   const by = new Map();
