@@ -33,7 +33,8 @@ import {
   type ReverseGeocodeResult,
 } from './geoAnalysis';
 import { CHECKED_AT } from './developmentFacts';
-import { DEV_STAGES, PLAN, PLAN_PROJECTS, PLAN_ZONES, areaLabel, distinctPlans, planTitle, plansIn, zoneOf, type DevStage, type PlanProject, type PlanZone } from './planProjects';
+import { RAIL_PLAN, RAIL_SITES, RAIL_STAGES, type RailSite } from './railPlan';
+import { DEV_STAGES, PLAN, PLAN_PROJECTS, PLAN_ZONES, PROGRAMS, areaLabel, distinctPlans, planTitle, plansIn, zoneOf, type DevStage, type PlanProject, type PlanZone, type Program } from './planProjects';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
@@ -267,6 +268,7 @@ export class MapUI {
   private devStage: DevStage | 'all' = 'all';
   private devSort: 'stage' | 'name' = 'stage';
   private devZone: PlanZone | 'all' = 'all';
+  private devProgram: Program | 'all' = 'all';
   private gsOpen = false;
   private gsQuery = '';
   private gsCategory: SearchCategory = 'all';
@@ -319,7 +321,7 @@ export class MapUI {
   }
 
   private get searchEngine(): UnifiedSearchEngine {
-    return (this.searchIndex ??= new UnifiedSearchEngine({ ...this.state, projects: this.projects, plans: this.plans }));
+    return (this.searchIndex ??= new UnifiedSearchEngine({ ...this.state, projects: this.projects, plans: this.plans, rails: RAIL_SITES }));
   }
 
   private renderLists(): void {
@@ -853,8 +855,8 @@ export class MapUI {
       if (window.innerWidth <= 820) this.setPanelOpen(false);
     } else if (item.kind === 'apt') {
       this.selectRealAptFromPanel(item.apt);
-    } else if (item.kind === 'dev' && item.plan) {
-      this.selectPlan(item.plan.id);
+    } else if (item.kind === 'dev' && (item.plan ?? item.rail)) {
+      this.selectPlan((item.plan ?? item.rail)!.id);
     } else if (item.kind === 'dev' && item.project) {
       const project = item.project;
       const terms = this.gsQuery.trim().split(/\s+/).filter((t) => t.length > 1 && !project.name.includes(t));
@@ -1372,7 +1374,7 @@ export class MapUI {
 
   private bindDevButtons(host: HTMLElement): void {
     host.querySelectorAll<HTMLButtonElement>('[data-dev]').forEach((el) => {
-      el.addEventListener('click', () => (el.dataset.dev!.startsWith('plan5:') ? this.selectPlan(el.dataset.dev!) : this.selectDevelopment(el.dataset.dev!, el.dataset.devRegion ?? null)));
+      el.addEventListener('click', () => (/^(plan5|rail1):/.test(el.dataset.dev!) ? this.selectPlan(el.dataset.dev!) : this.selectDevelopment(el.dataset.dev!, el.dataset.devRegion ?? null)));
     });
     this.syncDevSelection();
   }
@@ -1391,24 +1393,90 @@ export class MapUI {
     if (this.deferPane('dev')) return;
     const host = document.getElementById('dev-list')!;
     const every = [
-      ...[...this.projects].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((d) => ({ zone: zoneOf(d.regions[0] ?? ''), stage: (d.fact?.stage ?? 'other') as DevStage, name: d.name, html: () => this.devCard(d) })),
-      ...this.plans.map((p) => ({ zone: p.zone as PlanZone | null, stage: p.stage as DevStage, name: planTitle(p), html: () => this.planCard(p) })),
-    ], all = every.filter((x) => this.devZone === 'all' || x.zone === this.devZone), order = DEV_STAGES.map(([k]) => k), n = (k: DevStage | 'all') => all.filter((x) => k === 'all' || x.stage === k).length;
+      ...[...this.projects].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((d) => ({ program: 'legacy' as Program, zone: zoneOf(d.regions[0] ?? ''), stage: (d.fact?.stage ?? 'other') as DevStage, name: d.name, html: () => this.devCard(d) })),
+      ...this.plans.map((p) => ({ program: 'metro' as Program, zone: p.zone as PlanZone | null, stage: p.stage as DevStage, name: planTitle(p), html: () => this.planCard(p) })),
+      ...RAIL_SITES.map((s) => ({ program: 'rail' as Program, zone: s.zone as PlanZone | null, stage: s.stage as DevStage, name: s.name, html: () => this.railCard(s) })),
+    ], inProgram = every.filter((x) => this.devProgram === 'all' || x.program === this.devProgram), stages = DEV_STAGES.filter(([k]) => inProgram.some((x) => x.stage === k)), all = inProgram.filter((x) => this.devZone === 'all' || x.zone === this.devZone), order = DEV_STAGES.map(([k]) => k), n = (k: DevStage | 'all') => all.filter((x) => k === 'all' || x.stage === k).length;
     const shown = all.filter((x) => this.devStage === 'all' || x.stage === this.devStage);
     // 영향도 점수로 줄 세우지 않는다
     if (this.devSort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name, 'ko')); else shown.sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
     const chip = (k: DevStage | 'all', label: string) => `<button type="button" class="dev-chip" data-dev-stage="${k}" data-key="stage-${k}" aria-pressed="${this.devStage === k}">${label} ${n(k)}</button>`;
     const news = this.plans.filter((p) => p.stage === 'adopted'), adopted = news.length, N = PLAN.nation, zoneName = this.devZone === 'all' ? '' : `${this.devZone} `;
     this.setHost(host, `
-      <div class="dev-regions" role="group" aria-label="사업 단계">${chip('all', '전체')}${DEV_STAGES.map(([k, label]) => chip(k, label)).join('')}</div>
-      <div class="dev-regions" role="group" aria-label="권역과 정렬"><select class="dev-chip" id="dev-zone" data-key="zone" aria-label="권역"><option value="all">전국</option>${PLAN_ZONES.map((z) => `<option${z === this.devZone ? ' selected' : ''}>${z}</option>`).join('')}</select>${([['stage', '단계순'], ['name', '이름순']] as const).map(([k, l]) => `<button type="button" class="dev-chip" data-dev-sort="${k}" data-key="sort-${k}" aria-pressed="${this.devSort === k}">${l}</button>`).join('')}</div>
-      <div class="data-note" data-dev-meaning role="status">${this.devStage === 'all' ? `${zoneName}항목 ${all.length}개. 영향도나 점수로 줄 세우지 않습니다.` : `${esc(DEV_STAGES.find(([k]) => k === this.devStage)![2])}. ${zoneName}${shown.length}개`}</div>
-      ${this.fold('plan-basis', '어디까지 담았나', `<span data-plan-cover>${esc(PLAN.title)}은 ${PLAN.adoptedOn} 의결로 확정됐습니다. 신규와 계속사업을 더해 전국 ${N.total}개(${Object.entries(N.byKind).map(([k, v]) => `${k} ${v}`).join(', ')}), 총 ${N.cost}(국비 ${N.treasury}), 2030년까지 국비 ${N.treasuryTo2030}입니다. <b>이 앱에는 그중 신규사업 ${adopted}개만</b> 하나씩 실었습니다(${PLAN_ZONES.map((z) => `${z} ${news.filter((p) => p.zone === z).length}`).join(', ')}). 나머지 계속사업 ${N.total - adopted}개는 싣지 않아 전체 목록이 아닙니다. 추가검토 ${this.plans.length - adopted}개는 확정된 사업이 아니며 ${N.total}개에 들어 있지 않습니다. 관보 고시는 ${PLAN.gazettePlannedOn} 예정으로 적혀 있고, 고시됐는지는 확인하지 않았습니다. <a href="${esc(PLAN.url)}" target="_blank" rel="noopener noreferrer">${esc(PLAN.urlLabel)}</a> 3~8쪽, ${PLAN.checkedOn} 대조. 계획과 따로 둔 기존 항목 ${this.projects.length}개는 원자료 ${this.state.development.length}행에서 같은 사업의 반복을 합친 것입니다.</span>`, 'prov')}
+      <div class="dev-regions" role="group" aria-label="사업 단계">${chip('all', '전체')}${stages.map(([k, label]) => chip(k, label)).join('')}</div>
+      <div class="dev-regions" role="group" aria-label="계획, 권역, 정렬"><select class="dev-chip" id="dev-program" data-key="program" aria-label="계획"><option value="all">모든 계획</option>${PROGRAMS.map(([k, l]) => `<option value="${k}"${k === this.devProgram ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="dev-chip" id="dev-zone" data-key="zone" aria-label="권역"><option value="all">전국</option>${PLAN_ZONES.map((z) => `<option${z === this.devZone ? ' selected' : ''}>${z}</option>`).join('')}</select>${([['stage', '단계순'], ['name', '이름순']] as const).map(([k, l]) => `<button type="button" class="dev-chip" data-dev-sort="${k}" data-key="sort-${k}" aria-pressed="${this.devSort === k}">${l}</button>`).join('')}</div>
+      <div class="data-note" data-dev-meaning role="status">${this.devStage === 'all' ? `${zoneName}${PROGRAMS.filter(([k]) => this.devProgram === 'all' || k === this.devProgram).map(([k, l]) => `${l} ${all.filter((x) => x.program === k).length}개`).join(', ')}. ${this.devProgram === 'all' ? '서로 다른 계획이라 더한 수에는 뜻이 없습니다. ' : ''}영향도나 점수로 줄 세우지 않습니다.` : `${esc(DEV_STAGES.find(([k]) => k === this.devStage)![2])}. ${zoneName}${shown.length}개`}</div>
+      ${this.devProgram === 'rail' ? '' : this.fold('plan-basis', this.devProgram === 'all' ? '어디까지 담았나: 광역교통계획' : '어디까지 담았나', `<span data-plan-cover>${esc(PLAN.title)}은 ${PLAN.adoptedOn} 의결로 확정됐습니다. 신규와 계속사업을 더해 전국 ${N.total}개(${Object.entries(N.byKind).map(([k, v]) => `${k} ${v}`).join(', ')}), 총 ${N.cost}(국비 ${N.treasury}), 2030년까지 국비 ${N.treasuryTo2030}입니다. <b>이 앱에는 그중 신규사업 ${adopted}개만</b> 하나씩 실었습니다(${PLAN_ZONES.map((z) => `${z} ${news.filter((p) => p.zone === z).length}`).join(', ')}). 나머지 계속사업 ${N.total - adopted}개는 싣지 않아 전체 목록이 아닙니다. 추가검토 ${this.plans.length - adopted}개는 확정된 사업이 아니며 ${N.total}개에 들어 있지 않습니다. 관보 고시는 ${PLAN.gazettePlannedOn} 예정으로 적혀 있고, 고시됐는지는 확인하지 않았습니다. <a href="${esc(PLAN.url)}" target="_blank" rel="noopener noreferrer">${esc(PLAN.urlLabel)}</a> 3~8쪽, ${PLAN.checkedOn} 대조. 계획과 따로 둔 기존 항목 ${this.projects.length}개는 원자료 ${this.state.development.length}행에서 같은 사업의 반복을 합친 것입니다.</span>`, 'prov')}
+      ${this.devProgram === 'all' || this.devProgram === 'rail' ? this.fold('rail-basis', '어디까지 담았나: 철도 지하화', this.railCoverHtml(), 'prov') : ''}
       ${shown.map((x) => x.html()).join('')}`);
     host.querySelectorAll<HTMLElement>('[data-dev-stage]').forEach((b) => b.addEventListener('click', () => { this.devStage = b.dataset.devStage as DevStage | 'all'; this.renderDevList(); }));
+    host.querySelector<HTMLSelectElement>('#dev-program')!.addEventListener('change', (e) => {
+      this.devProgram = (e.target as HTMLSelectElement).value as Program | 'all';
+      // 고른 계획에 없는 단계가 남아 빈 목록이 되지 않게 한다
+      this.devStage = 'all';
+      this.renderDevList();
+    });
     host.querySelector<HTMLSelectElement>('#dev-zone')!.addEventListener('change', (e) => { this.devZone = (e.target as HTMLSelectElement).value as PlanZone | 'all'; this.renderDevList(); });
     host.querySelectorAll<HTMLElement>('[data-dev-sort]').forEach((b) => b.addEventListener('click', () => { this.devSort = b.dataset.devSort as 'stage' | 'name'; this.renderDevList(); }));
     this.bindDevButtons(host);
+  }
+
+  private railCoverHtml(): string {
+    const R = RAIL_PLAN, n = (f: (s: RailSite) => boolean) => RAIL_SITES.filter(f).length, sum = (k: 'km' | 'area' | 'cost') => RAIL_SITES.reduce((a, s) => a + Math.round(s[k] * 10), 0) / 10;
+    return `<span data-rail-cover>${esc(R.title)}에 담긴 ${R.stated.sites}곳을 모두 실었습니다(선도 ${n((s) => s.stage === 'basic')}, 신규 ${n((s) => s.stage !== 'basic')}. 지하화 ${n((s) => s.method === '지하화')}, 데크화 ${n((s) => s.method === '데크화')}). 원문이 적은 합계는 ${R.stated.km}km, ${R.stated.area}만㎡, ${R.stated.cost}조원이고, 반올림된 줄을 우리가 더한 값은 ${sum('km').toFixed(1)}km, ${sum('area').toFixed(1)}만㎡, ${sum('cost').toFixed(1)}조원입니다. 사업비는 모두 추정치입니다. 광역교통시행계획과는 근거 법이 다른 별도 계획이라 그쪽 수에 넣지 않습니다. 국토교통부는 ${R.announcedOn}에 발표하며 ${R.noticePlannedOn} 고시한다고 했고, 고시문 원문은 확인하지 못했습니다. <a href="${esc(R.url)}" target="_blank" rel="noopener noreferrer">${esc(R.urlLabel)}</a> 1·2쪽과 5~7쪽, ${R.checkedOn} 대조.</span>`;
+  }
+
+  private railCard(s: RailSite): string {
+    return `
+      <div class="mini-card dev-card" data-dev-card="${s.id}">
+        <button type="button" class="dev-main" data-dev="${s.id}" data-key="${s.id}">
+          <span class="mc-top"><span class="mc-title">${esc(s.name)}</span><span class="mc-tag">철도 ${s.method}</span></span>
+          <span class="dev-status">${esc(s.where)} · ${esc(s.line)}</span>
+          <span><span class="dev-level rail">${RAIL_STAGES[s.stage].label}</span> <span class="dev-sub">${s.zone}</span></span>
+        </button>
+      </div>`;
+  }
+
+  private renderRailDrawer(s: RailSite): void {
+    const R = RAIL_PLAN, st = RAIL_STAGES[s.stage], content = document.getElementById('drawer-content')!;
+    document.getElementById('d-eyebrow')!.textContent = `개발호재 · 철도 지하화 · ${s.where}`;
+    document.getElementById('d-title')!.textContent = `${s.name} ${s.method}`;
+    this.stopRoadview();
+    content.innerHTML = `
+      <div class="dev-head"><span class="dev-level rail">${st.label}</span><button type="button" class="drawer-link-btn" id="btn-dev-clear">선택 해제</button></div>
+      <p class="dev-text">${s.method === '지하화' ? '철길을 지하로 옮기거나 이전하고 지상 부지를 개발하려는' : '선로 위에 인공지반(데크)을 만들어 그 위와 주변을 개발하려는'} 계획입니다. 착공했거나 착공일이 정해진 사업이 아닙니다.</p>
+      <dl class="dev-facts">
+        <div><dt>계획</dt><dd>${esc(R.title)} · ${st.kind}</dd></div>
+        <div><dt>지금 단계</dt><dd>${st.now} (${R.announcedOn} 발표 기준)</dd></div>
+        <div><dt>다음 절차</dt><dd>${st.next}</dd></div>
+        <div><dt>구간</dt><dd>${esc(s.section)} (${s.spots}개소)</dd></div>
+        <div><dt>방식</dt><dd>${s.method}</dd></div>
+        <div><dt>연장</dt><dd>${s.km.toFixed(1)}km <span class="dev-sub">원문의 사업 구간 연장. 이름에 적힌 두 곳 사이 거리와 다를 수 있음</span></dd></div>
+        <div><dt>개발면적</dt><dd>${s.area.toFixed(1)}만㎡</dd></div>
+        <div><dt>총사업비</dt><dd>${s.cost.toFixed(1)}조원 (추정)</dd></div>
+        ${s.note ? `<div><dt>주요 특징</dt><dd>${esc(s.note)}</dd></div>` : ''}
+        <div><dt>고시</dt><dd>${R.noticePlannedOn} 고시한다고 발표. 고시문 원문은 확인하지 못함</dd></div>
+        <div><dt>사업 주체</dt><dd>부지개발 기본계획과 개발사업은 각 지방정부, 종합계획은 국토교통부</dd></div>
+        <div><dt>출처</dt><dd><a href="${esc(R.url)}" target="_blank" rel="noopener noreferrer">${esc(R.urlLabel)}</a> ${s.page}쪽 <span class="dev-sub">(${R.checkedOn} 대조)</span></dd></div>
+      </dl>
+      <div class="data-note">광역교통시행계획의 철도·환승센터 사업과는 다른 계획입니다. 이름에 같은 역이 있어도 같은 사업으로 묶지 않습니다.</div>
+      <div class="section-title"><span>지도 표시</span></div>
+      <p class="dev-text" id="dev-where">확인된 노선이나 부지 경계 좌표가 없어 지도에 선이나 점을 그리지 않았습니다. 원문의 위치도는 개략 그림이라 옮기지 않았습니다.</p>
+      <div class="section-title"><span>원문에 이름이 적힌 지역</span></div>
+      <p class="dev-text">${s.areas.map((a) => esc(areaLabel(a))).join(', ')}. 집값이나 주거 환경에 미칠 영향은 원문에 없어 적지 않습니다.</p>
+      ${this.districtChips(s)}`;
+    this.bindPlanDrawer(content);
+  }
+
+  private districtChips(p: { areas: readonly string[] }): string {
+    const known = [...new Set([...this.aptCountByRegion.keys(), ...this.state.regions.map((r) => r.region)])].filter((r) => plansIn([p], r).length);
+    return known.length ? `<div class="dev-regions">${known.map((r) => `<button type="button" class="dev-chip" data-open-district="${esc(r)}">${esc(this.shortRegionLabel(r))} ›</button>`).join('')}</div>` : '';
+  }
+
+  private bindPlanDrawer(content: HTMLElement): void {
+    content.querySelector('#btn-dev-clear')!.addEventListener('click', () => this.mapApp.selectRegion(null, false));
+    content.querySelectorAll<HTMLButtonElement>('[data-open-district]').forEach((b) => b.addEventListener('click', () => this.mapApp.selectRegion(b.dataset.openDistrict!, true)));
+    this.bindDevButtons(content);
   }
 
   private planCard(p: PlanProject): string {
@@ -1425,7 +1493,7 @@ export class MapUI {
 
   /** 시행계획의 사업. 확인된 위치가 없으므로 지도에 선·점·경계를 그리지 않고 지도를 옮기지도 않는다 */
   private selectPlan(id: string): void {
-    if (!this.plans.some((p) => p.id === id)) return;
+    if (![...this.plans, ...RAIL_SITES].some((p) => p.id === id)) return;
     this.mapApp.selectRegion(null, false);
     this.openDev({ id, region: null });
   }
@@ -1435,7 +1503,6 @@ export class MapUI {
     document.getElementById('d-eyebrow')!.textContent = `개발호재 · ${p.zone} ${p.kind}`;
     document.getElementById('d-title')!.textContent = p.name;
     this.stopRoadview();
-    const known = [...new Set([...this.aptCountByRegion.keys(), ...this.state.regions.map((r) => r.region)])].filter((r) => plansIn([p], r).length);
     content.innerHTML = `
       <div class="dev-head"><span class="dev-level ${p.stage}">${adopted ? '계획 확정' : '추가검토 · 확정 아님'}</span><button type="button" class="drawer-link-btn" id="btn-dev-clear">선택 해제</button></div>
       <p class="dev-text">${adopted
@@ -1454,10 +1521,8 @@ export class MapUI {
       <p class="dev-text" id="dev-where">확인된 노선이나 위치 좌표가 없어 지도에 선이나 점을 그리지 않았습니다. 원문의 계획도는 개략도라 옮기지 않았습니다.</p>
       <div class="section-title"><span>원문에 이름이 적힌 지역</span></div>
       ${p.areas.length ? `<p class="dev-text">${p.areas.map((a) => esc(areaLabel(a))).join(', ')}. 영향의 크기나 방향을 뜻하지 않습니다.</p>` : `<p class="dev-text">시·군·구 이름이 적혀 있지 않아 ${p.zone} 사업으로만 둡니다. 역이나 지명으로 짐작하지 않습니다.</p>`}
-      ${known.length ? `<div class="dev-regions">${known.map((r) => `<button type="button" class="dev-chip" data-open-district="${esc(r)}">${esc(this.shortRegionLabel(r))} ›</button>`).join('')}</div>` : ''}`;
-    content.querySelector('#btn-dev-clear')!.addEventListener('click', () => this.mapApp.selectRegion(null, false));
-    content.querySelectorAll<HTMLButtonElement>('[data-open-district]').forEach((b) => b.addEventListener('click', () => this.mapApp.selectRegion(b.dataset.openDistrict!, true)));
-    this.bindDevButtons(content);
+      ${this.districtChips(p)}`;
+    this.bindPlanDrawer(content);
   }
 
   /** 호재 선택의 유일한 입구. regionContext 는 원자료의 영향 지역 이름이며, 없으면 사업 전체를 본다. */
@@ -2481,8 +2546,14 @@ export class MapUI {
       return context ? [{ d, context }] : [];
     });
     const cyks = this.state.cheongyak.filter((c) => c.region === regionName || (c.region && regionName.startsWith(c.region))).slice(0, 4);
-    const plans = plansIn(this.plans, regionName);
-    if (!devs.length && !cyks.length && !plans.length) return '';
+    const plans = plansIn(this.plans, regionName), rails = plansIn(RAIL_SITES, regionName);
+    if (!devs.length && !cyks.length && !plans.length && !rails.length) return '';
+    const railHtml = rails.length
+      ? `<div data-region-rails>
+           <div class="section-title"><span>철도 지하화 계획 (${rails.length})</span><button type="button" class="drawer-link-btn" data-open-tab="dev">전체 ›</button></div>
+           <div class="card-list">${rails.map((s) => this.railCard(s)).join('')}</div>
+         </div>`
+      : '';
 
     const planHtml = plans.length
       ? `<div data-region-plans>
@@ -2513,7 +2584,7 @@ export class MapUI {
          </div>`
       : '';
 
-    return `${devHtml}${planHtml}${cykHtml}`;
+    return `${devHtml}${planHtml}${railHtml}${cykHtml}`;
   }
 
   private bindRegionDrawerLinks(container: HTMLElement, regionName: string): void {
@@ -2752,6 +2823,11 @@ export class MapUI {
   }
 
   private drawDrawer(animateChart: boolean, content: HTMLElement): void {
+    const rail = this.selectedDev && RAIL_SITES.find((s) => s.id === this.selectedDev!.id);
+    if (rail) {
+      this.renderRailDrawer(rail);
+      return;
+    }
     const plan = this.selectedDev && this.plans.find((p) => p.id === this.selectedDev!.id);
     if (plan) {
       this.renderPlanDrawer(plan);

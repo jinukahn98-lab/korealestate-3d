@@ -91,3 +91,13 @@
 - 관보 고시는 12월 29일 예정이라고만 적혀 있다. 고시를 확인하면 `PLAN` 과 화면 글을 고친다.
 - 국토교통부 [보도자료](https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092776)와 [사업 단계 안내](https://molit.go.kr/mta/USR/WPGE0201/m_37200/DTL.jsp)는 이 작업에서 열리지 않아 내용을 옮기지 않았다.
 - GTX-C 공사 착수는 [정책브리핑](https://www.korea.kr/news/policyNewsView.do?newsId=148971823)(2026-09-14, 15일 착공 예고)과 착공 뒤 보도로, 보상계획은 [동대문구 고시 제2026-158호](https://www.ddm.go.kr/www/selectEminwonWebView.do?key=3291&notAncmtMgtNo=22825&pageIndex=17&pageUnit=10&searchCnd=all)로 확인했다. 경기도 공고 페이지(gnews.gg.go.kr)는 접속이 차단돼 쓰지 않았다.
+
+## 철도 지하화 계획 자료 (`src/railPlan.ts`)
+
+- 원문: 제1차 철도지하화통합개발 종합계획 보도자료, 7쪽, sha256 `6d05793b39a089ca47c1b06bba12b91268465eb3e7d16bc239172dd4d92959e5`. [KDI 경제정책자료](https://eiec.kdi.re.kr/policy/materialView.do?num=291812&pg=&pp=&topic=L)를 직접 열어 7쪽 첨부와 '12.23. 고시한다'는 예고를 확인했다.
+- 광역교통시행계획과 근거 법·단계가 다른 별도 계획이다. 68·24·12 수에 더하지 않고 `PROGRAMS` 로 나눈다.
+- 원문 1쪽의 합계(12곳, 122.4km, 792만㎡, 53.6조원)와 5~7쪽 줄을 더한 값은 같다. 사업비는 모두 추정치다.
+- 고시문 원문과 국토교통부 [보도자료 페이지](https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092777)는 이 작업에서 확인하지 못했다. 비공식 사본의 고시 번호는 쓰지 않는다. 고시문을 확인하면 `RAIL_PLAN` 과 화면 글을 고친다.
+- 경기도가 따로 낸 수치([12월 22일 자료](https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=72358))는 추정 범위가 다르다고 전달받았다. 접속이 차단돼 읽지 못했고, 전국 수치와 섞거나 바꾸지 않았다.
+- 4쪽 위치도와 표 옆 그림은 개략도라 좌표로 옮기지 않는다.
+- GTX-C: 경기도 보도자료(2026-09-15, number=71494)는 별도 검토자가 직접 읽어 확인한 것이고, 이 작업 환경에서는 접속이 차단됐다. 화면 출처에도 그렇게 적는다.

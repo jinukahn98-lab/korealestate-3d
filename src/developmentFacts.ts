@@ -53,6 +53,7 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     asOf: '2026-10-26',
     sources: [
       { label: '대한민국 정책브리핑', url: 'https://www.korea.kr/news/policyNewsView.do?newsId=148971823', date: '2026-09-14' },
+      { label: '경기도 보도자료 (착수 뒤 발표, 별도 검토에서 확인)', url: 'https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=71494', date: '2026-09-15' },
       { label: '동대문구 고시 제2026-158호', url: 'https://www.ddm.go.kr/www/selectEminwonWebView.do?key=3291&notAncmtMgtNo=22825&pageIndex=17&pageUnit=10&searchCnd=all', date: '2026-10-26' },
       { label: 'MTN 머니투데이방송', url: 'https://news.mtn.co.kr/article/2026102616115615731', date: '2026-10-26' },
       { label: '시사저널e', url: 'https://www.sisajournal-e.com/news/articleView.html?idxno=423713', date: '2026-09-15' },

@@ -5,6 +5,7 @@
  */
 import type { Development } from './developments';
 import { regionBelongs } from './developments';
+import { RAIL_STAGES, type RailStage } from './railPlan';
 
 export const PLAN = {
   title: "제5차 대도시권 광역교통시행계획('26~'30)",
@@ -134,7 +135,7 @@ const REGIONAL: readonly PlanProject[] = [
 export const PLAN_PROJECTS: readonly PlanProject[] = [...CAPITAL, ...REGIONAL];
 
 /** 화면에 적는 지역 이름. 시·도는 빼고 원문에 있는 말만 남긴다 */
-export const areaLabel = (a: string): string => { const [head, ...rest] = a.split(' '), metro = /광역시|특별시|자치시$/.test(head); return [...(metro ? [head.replace(/(특별자치|특별|광역)시$/, '')] : []), ...rest].join(' '); };
+export const areaLabel = (a: string): string => { if (a === '전남광주') return a; const [head, ...rest] = a.split(' '), metro = /광역시|특별시|자치시$/.test(head); return [...(metro ? [head.replace(/(특별자치|특별|광역)시$/, '')] : []), ...rest].join(' '); };
 /** 기존 사업 목록의 지역이 속한 권역 */
 export const zoneOf = (region: string): PlanZone | null => (/^(서울|경기|인천)/.test(region) ? '수도권' : /^(부산|울산)/.test(region) ? BU : /^대구/.test(region) ? DG : /^광주/.test(region) ? GJ : /^대전/.test(region) ? DJ : null);
 
@@ -153,12 +154,16 @@ export function distinctPlans(plans: readonly PlanProject[], existing: readonly 
 }
 
 /** 시군구 상세에 이어 붙일 사업. 원문에 그 시·군·구 이름이 적힌 것만. 광역시 이름만 적힌 사업은 어느 구인지 몰라 붙이지 않는다(구가 없는 세종은 붙인다) */
-export const plansIn = (plans: readonly PlanProject[], district: string): PlanProject[] => plans.filter((p) => p.areas.some((a) => (a.includes(' ') || a === '세종특별자치시') && regionBelongs(district, a)));
+export const plansIn = <T extends { areas: readonly string[] }>(plans: readonly T[], district: string): T[] => plans.filter((p) => p.areas.some((a) => (a.includes(' ') || a === '세종특별자치시') && regionBelongs(district, a)));
 
-export type DevStage = 'underway' | 'adopted' | 'review' | 'other';
+export type DevStage = 'underway' | 'adopted' | 'review' | RailStage | 'other';
+/** 서로 다른 계획. 수를 섞지 않는다 */
+export const PROGRAMS = [['metro', '광역교통계획'], ['rail', '철도 지하화'], ['legacy', '기존 항목']] as const;
+export type Program = (typeof PROGRAMS)[number][0];
 export const DEV_STAGES: readonly (readonly [DevStage, string, string])[] = [
   ['underway', '공사 중', '공사가 시작된 것이 공식 자료나 보도로 확인된 사업. 모든 구간이 공사 중이라는 뜻도, 개통이나 준공도 아닙니다'],
-  ['adopted', '계획 확정', '시행계획에 신규로 들어간 사업. 착공이나 개통이 정해진 것이 아닙니다'],
+  ['adopted', '계획 확정', '광역교통시행계획에 신규로 들어간 사업. 착공이나 개통이 정해진 것이 아닙니다'],
   ['review', '추가검토', '여건이 바뀌면 추진을 검토할 사업. 확정된 사업이 아닙니다'],
+  ...(['basic', 'prestudy', 'conditional'] as const).map((k) => [k, RAIL_STAGES[k].label, RAIL_STAGES[k].meaning] as const),
   ['other', '그 밖·미확인', '다른 단계이거나 어느 사업인지, 어떤 상태인지 확인하지 못한 항목'],
 ];

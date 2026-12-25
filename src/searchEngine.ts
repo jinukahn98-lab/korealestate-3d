@@ -1,3 +1,4 @@
+import { RAIL_STAGES, railTitle, type RailSite } from './railPlan';
 import { areaLabel, planTitle, type PlanProject } from './planProjects';
 import { fmt, positive } from './data';
 import type { Development } from './developments';
@@ -63,9 +64,10 @@ export type UnifiedSearchItem =
       subtitle: string;
       badge: string;
       meta: string;
-      /** 둘 중 하나만 있다 */
+      /** 셋 중 하나만 있다 */
       project?: Development;
       plan?: PlanProject;
+      rail?: RailSite;
       score: number;
     }
   | {
@@ -130,9 +132,10 @@ export class UnifiedSearchEngine {
     sudogwonApts: RealAptComplex[];
     projects: Development[];
     plans?: readonly PlanProject[];
+    rails?: readonly RailSite[];
     cheongyak: CheongyakItem[];
   }) {
-    const { regions, complexes, sudogwonApts, projects, plans = [], cheongyak } = params;
+    const { regions, complexes, sudogwonApts, projects, plans = [], rails = [], cheongyak } = params;
     const regionMap = new Map<string, EnrichedRegion>();
     regions.forEach((r) => regionMap.set(r.region, r));
 
@@ -311,6 +314,16 @@ export class UnifiedSearchEngine {
         { kind: 'dev', key: `dev:${p.id}`, title, subtitle: `${p.kind} · ${p.areas.length ? p.areas.map(areaLabel).join(', ') : p.zone}`, badge: '호재', meta: stage, plan: p, score: 0 },
         title,
         `${p.zone} ${p.areas.join(' ')} ${p.kind} ${stage}`,
+        65
+      );
+    }
+
+    for (const s of rails) {
+      const title = railTitle(s), stage = RAIL_STAGES[s.stage].label;
+      pushEntry(
+        { kind: 'dev', key: `dev:${s.id}`, title, subtitle: `철도 지하화 · ${s.where}`, badge: '호재', meta: stage, rail: s, score: 0 },
+        title,
+        `철도 지하화 ${s.where} ${s.areas.join(' ')} ${s.line} ${s.section} ${stage}`,
         65
       );
     }

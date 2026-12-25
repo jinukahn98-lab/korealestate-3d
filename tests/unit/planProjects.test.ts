@@ -78,7 +78,7 @@ describe('비수도권 6~8쪽', () => {
     expect(['서울특별시', '경기도 화성시', '경남 창원시 진해구', '대구광역시 수성구', '세종특별자치시'].map(areaLabel)).toEqual(['서울', '화성시', '창원시 진해구', '대구 수성구', '세종']); expect(raw.map((d) => zoneOf(d.regions[0])).filter((z) => z !== '수도권').sort()).toEqual(['대구권', '대전권', '부산·울산권']);
   });
   it('대구 1호선: 기존 항목과 새 연장을 나누고 신규에는 한 번만 센다', () => { const y = PLAN_PROJECTS.filter((p) => p.name.startsWith('대구1호선')); expect(y).toMatchObject([{ route: '금호~동부', unlike: 'daegu-line1-ext', stage: 'adopted' }]); const f = DEVELOPMENT_FACTS.find((x) => x.id === 'daegu-line1-ext')!; expect(f.stage).toBeUndefined(); expect(f.status).toMatch(/안심~하양 구간은 2024년 12월 개통.*따로 실음/); });
-  it('GTX-C 는 공식 자료를 출처로 두고 모든 구간이 공사 중이라고 적지 않는다', () => { const c = DEVELOPMENT_FACTS.find((x) => x.id === 'gtx-c')!; expect(c.sources.map((s) => new URL(s.url).host).slice(0, 2)).toEqual(['www.korea.kr', 'www.ddm.go.kr']); expect(c.status).toContain('구간마다 공사가 시작됐는지는 확인되지 않음'); });
+  it('GTX-C 는 공식 자료를 출처로 두고 모든 구간이 공사 중이라고 적지 않는다', () => { const c = DEVELOPMENT_FACTS.find((x) => x.id === 'gtx-c')!; expect(c.sources.map((s) => new URL(s.url).host).slice(0, 3)).toEqual(['www.korea.kr', 'gnews.gg.go.kr', 'www.ddm.go.kr']); expect(c.status).toContain('구간마다 공사가 시작됐는지는 확인되지 않음'); });
 });
 
 describe('겹치는 사업', () => {
@@ -87,7 +87,7 @@ describe('겹치는 사업', () => {
     const [a] = PLAN_PROJECTS; expect(distinctPlans([a, { ...a, id: 'plan5:copy', route: '서울 ～ 화성' }], [])).toEqual([a]); expect(distinctPlans([a, a], [])).toEqual([a]); const hub = PLAN_PROJECTS.find((p) => p.id === 'plan5:hub-guil')!; expect(distinctPlans([hub], [{ id: 'x', name: '구일역환승센터' }])).toEqual([]);
   });
   it('비슷한 이름의 다른 사업은 따로 두고 서로 가리킨다', () => { for (const p of PLAN_PROJECTS) if (p.unlike) expect(DEVELOPMENT_FACTS.some((f) => f.id === p.unlike)).toBe(true); expect(PLAN_PROJECTS.find((p) => p.unlike === 'sinansan-line')).toMatchObject({ stage: 'review', name: '신안산선 대부도 연장' }); });
-  it('공사 중은 출처로 확인된 다섯 사업뿐이다', () => { const on = DEVELOPMENT_FACTS.filter((f) => f.stage === 'underway'); expect(on.map((f) => f.id)).toEqual(['gtx-a', 'gtx-c', 'yongsan-ibd', 'sinansan-line', 'daejeon-line2']); expect(on.every((f) => f.level === 'confirmed' && f.sources.length)).toBe(true); expect(DEV_STAGES.map(([k]) => k)).toEqual(['underway', 'adopted', 'review', 'other']); });
+  it('공사 중은 출처로 확인된 다섯 사업뿐이다', () => { const on = DEVELOPMENT_FACTS.filter((f) => f.stage === 'underway'); expect(on.map((f) => f.id)).toEqual(['gtx-a', 'gtx-c', 'yongsan-ibd', 'sinansan-line', 'daejeon-line2']); expect(on.every((f) => f.level === 'confirmed' && f.sources.length)).toBe(true); expect(DEV_STAGES.map(([k]) => k)).toEqual(['underway', 'adopted', 'review', 'basic', 'prestudy', 'conditional', 'other']); });
 });
 
 it('검색에서 계획 사업을 찾고 단계를 함께 보인다', () => {
