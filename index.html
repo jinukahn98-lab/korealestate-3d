@@ -168,6 +168,20 @@
             <button class="chip" data-sort="jeonse">전세가율</button>
             <button class="chip" data-sort="year">신축순</button>
           </div>
+          <details id="apt-filter" class="apt-filter">
+            <summary>가격·면적·세대수 조건</summary>
+            <div class="af-body">
+              <fieldset class="af-row"><legend>매매 평균 <small>억</small></legend><input type="text" inputmode="decimal" data-af="saleMin" aria-label="매매 평균 최소 억" placeholder="최소" autocomplete="off" maxlength="9" /><span aria-hidden="true">~</span><input type="text" inputmode="decimal" data-af="saleMax" aria-label="매매 평균 최대 억" placeholder="예: 35" autocomplete="off" maxlength="9" /></fieldset>
+              <fieldset class="af-row"><legend>전용면적 <small>㎡</small></legend><input type="text" inputmode="decimal" data-af="areaMin" aria-label="전용면적 최소 ㎡" placeholder="예: 76.79" autocomplete="off" maxlength="9" /><span aria-hidden="true">~</span><input type="text" inputmode="decimal" data-af="areaMax" aria-label="전용면적 최대 ㎡" placeholder="최대" autocomplete="off" maxlength="9" /></fieldset>
+              <div class="af-quick" role="group" aria-label="자주 쓰는 전용면적">
+                <button type="button" data-af-area="59,59.99" aria-pressed="false">59㎡대</button><button type="button" data-af-area="74,74.99" aria-pressed="false">74㎡대</button><button type="button" data-af-area="84,84.99" aria-pressed="false">84㎡대</button>
+              </div>
+              <fieldset class="af-row"><legend>세대수 <small>세대</small></legend><input type="text" inputmode="numeric" data-af="hhMin" aria-label="세대수 최소 세대" placeholder="최소" autocomplete="off" maxlength="9" /><span aria-hidden="true">~</span><input type="text" inputmode="numeric" data-af="hhMax" aria-label="세대수 최대 세대" placeholder="최대" autocomplete="off" maxlength="9" /></fieldset>
+              <fieldset class="af-row"><legend>사용승인 <small>연도</small></legend><input type="text" inputmode="numeric" data-af="yrMin" aria-label="사용승인 최소 연도" placeholder="예: 2000" autocomplete="off" maxlength="9" /><span aria-hidden="true">~</span><input type="text" inputmode="numeric" data-af="yrMax" aria-label="사용승인 최대 연도" placeholder="최대" autocomplete="off" maxlength="9" /></fieldset>
+              <p class="af-help">매매 평균과 전용면적은 같은 면적의 12개월 평균 한 줄에서 함께 맞아야 합니다. 양 끝 값을 포함하고, 반올림하기 전 값으로 견줍니다.</p>
+            </div>
+          </details>
+          <div id="apt-filter-bar" class="af-bar hidden"></div>
           <div id="apt-count-label" class="apt-count-label">수도권 단지 로딩 중…</div>
           <details id="data-basis" class="data-basis hidden"></details>
           <div id="apt-active-region-bar" class="apt-region-filter-bar hidden"></div>

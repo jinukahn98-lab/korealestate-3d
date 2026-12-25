@@ -2491,3 +2491,41 @@ button.source-pill::after { content: ''; position: absolute; inset: -14px -6px; 
   button.source-pill { max-width: 100%; overflow: clip; overflow-clip-margin: 14px; white-space: nowrap; letter-spacing: 0; }
 }
 .detail-drawer .drawer-head button.drawer-peek { min-height: 44px; }
+
+/* 가격·면적·세대수 조건 */
+.apt-filter { border: 1px solid var(--glass-border); border-radius: 10px; }
+.apt-filter > summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; list-style-position: inside; }
+.af-body { display: grid; gap: 8px; padding: 0 10px 10px; }
+.af-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; font-size: 12px; }
+.af-row legend { float: left; padding: 0; font-weight: 700; }
+.af-row legend small { font-weight: 500; color: var(--text-sub); }
+.af-row input { width: 100%; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--glass-border); border-radius: 9px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+.af-row input::placeholder { color: var(--text-sub); font-size: 12px; }
+.af-quick, .af-chips, .cmp-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.af-quick button, .af-chip, .af-reset, .cmp-acts button { min-height: 44px; padding: 0 12px; border: 1px solid var(--glass-border); border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.af-quick button, .cmp-acts button { flex: 1 1 0; }
+.af-quick button[aria-pressed='true'], .af-chip { border-color: #0369a1; background: #0369a1; color: #ffffff; }
+.af-reset { color: var(--text-sub); }
+.af-help, .af-counts, .af-err, .cmp-no { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--text-sub); word-break: keep-all; }
+.af-bar { display: grid; gap: 6px; min-width: 0; }
+.af-bar.hidden { display: none; }
+.af-counts { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.af-counts b { color: var(--text); }
+.af-err { color: #b91c1c; font-weight: 700; }
+:root[data-theme='dark'] .af-err { color: #fca5a5; }
+.af-gaps { margin: 0 0 6px; padding-left: 16px; }
+.cmp-acts button[aria-pressed='true'] { border-color: #0369a1; color: #0369a1; }
+:root[data-theme='dark'] .cmp-acts button[aria-pressed='true'] { border-color: #38bdf8; color: #38bdf8; }
+.cmp-acts button[aria-disabled='true'] { color: var(--text-sub); cursor: not-allowed; border-style: dashed; }
+#cmp-host { display: grid; gap: 8px; min-width: 0; }
+.cmp-wrap { overflow-x: auto; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cmp :is(th, td) { padding: 7px 6px; border-bottom: 1px solid var(--glass-border); text-align: right; vertical-align: top; overflow-wrap: anywhere; }
+.cmp :is(tbody th, thead td) { width: 58px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--text-sub); }
+.cmp small { display: block; font-size: 11px; font-weight: 500; color: var(--text-sub); }
+:is(.apt-filter > summary, .af-row input, .af-quick button, .af-chip, .af-reset, .cmp-acts button, .cmp-wrap):focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+/* 마우스를 쓰는 화면에서는 조건 칸을 낮춰 결과가 함께 보이게 한다 */
+@media (hover: hover) and (pointer: fine) and (min-width: 821px) {
+  .apt-filter > summary, .af-row input, .af-quick button, .af-chip, .af-reset { min-height: 34px; }
+  .af-body { gap: 5px; }
+}

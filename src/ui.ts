@@ -36,11 +36,15 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
+import type { AreaRow, CompareColumn, ComplexRecord, Condition, GapCode, Query, QueryResult } from './engine/contract';
+import { byMean, compare, isEmpty, parseScaled, runQuery } from './engine/engine';
+import { toRecord } from './engine/fromApp';
+import { sourceOf } from './engine/sources';
 import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
 import { AMENITY_KEYS, amenityView, filterAmenities, type AmenityFilter } from './amenities';
 import { areaDeals } from './areaDeals';
 import { INTEREST, INTEREST_ASOF, OFFICIAL_LINKS, scheduleState, type InterestAction, type InterestSource } from './interest';
-import { jeonseView, type JeonseView } from './jeonse';
+import { meanEok, jeonseView, type JeonseView } from './jeonse';
 import { atLeast, locationFacts, type Fact } from './locationFacts';
 import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
 import { reportSpan, reportTarget } from './districtReport';
@@ -134,6 +138,14 @@ export interface UIState {
 
 type PanelTab = 'complex' | 'ranking' | 'dev' | 'cyk' | 'interest' | 'sim';
 /** 단지 상세의 구역. 위에 붙은 단추와 차례가 같다 */
+/** 조건 칸: 이름, 단위, 소수 자리, 분석 형식의 이름 */
+const FILTERS = [['sale', '매매 평균', '억', 4, 'saleMan'], ['area', '전용', '㎡', 2, 'area100'], ['hh', '세대수', '세대', 0, 'households'], ['yr', '승인', '년', 0, 'approvedYear']] as const;
+const GAP_LABEL: Record<GapCode, string> = {
+  loading: '자료를 받는 중', 'load-failed': '자료를 받지 못함', invalid: '자료 형식이 맞지 않음', mixed: '여러 단지가 섞인 거래', shared: '다른 단지와 주소를 함께 씀', unresolved: '공식 단지 하나로 확인되지 않음',
+  'no-id': '단지고유번호 하나로 정해지지 않음', 'no-sample': '같은 면적 매매가 3건 이상인 면적이 없음', 'old-window': '거래 집계가 과거에 멈춤',
+};
+const GAP_ON: Record<Condition, string> = { deal: '거래', households: '세대수', approvedYear: '승인 연도' };
+
 const SECTIONS = [['deal', '실거래'], ['compare', '비교'], ['place', '위치·지도'], ['facts', '단지 정보'], ['plans', '호재·청약']] as const;
 
 /** 차트 라이브러리는 가격 차트를 처음 그릴 때만 받는다. */
@@ -234,6 +246,14 @@ export class MapUI {
   private jeonseCache = new Map<string, CurrentJeonse>();
   /** 단지 상세에서 고른 전용면적. 다른 단지를 고르면 비운다 */
   private dealArea: number | null = null;
+  /** 사용자가 직접 고른 전용면적. 다음 단지에도 똑같은 면적이 있을 때만 이어 쓴다 */
+  private keptArea: number | null = null;
+  /** 조건에 맞은 카드를 눌러 열 때 그 카드에 적힌 면적 */
+  private nextArea: number | null = null;
+  private aptFilter: Record<string, string> = {};
+  private records = new Map<string, ComplexRecord>();
+  /** 나란히 비교할 단지. 모두 같은 전용면적이다 */
+  private tray: { area: number; ids: string[] } | null = null;
   private tipApt: [RealAptComplex, number, number] | null = null;
   private activeTab: PanelTab = 'complex';
   private stalePanes = new Set<PanelTab>();
@@ -334,6 +354,8 @@ export class MapUI {
     this.state.dataDates.trade = tradeDate;
     this.state.trades = trades;
     this.aptsByRegion.clear();
+    this.records.clear();
+    this.tray = null;
     this.aptsSorted.clear();
     this.jeonseCache.clear();
     for (const a of apts) {
@@ -359,6 +381,7 @@ export class MapUI {
   /** null 이면 받지 못한 것 */
   public setBenchmarks(b: Benchmarks | null): void {
     this.benchmarks = b;
+    this.records.clear();
     applyAverages(this.state.sudogwonApts, b);
     this.aptsSorted.clear();
     this.jeonseCache.clear();
@@ -965,8 +988,64 @@ export class MapUI {
     return null;
   }
 
-  private selectRealAptFromPanel(apt: RealAptComplex): void {
+  /** 분석 형식으로 옮긴 단지. 자료가 새로 오면 비운다 */
+  private recordOf = (a: RealAptComplex): ComplexRecord => {
+    let r = this.records.get(a.id);
+    if (!r) this.records.set(a.id, (r = toRecord(a, this.benchmarks, this.officialBook, this.state.trades.through[a.region])));
+    return r;
+  };
+
+  private filterQuery(): { query: Query; errors: string[] } {
+    const errors: string[] = [], query: Record<string, { min?: number; max?: number }> = {};
+    for (const [k, label, unit, digits, field] of FILTERS) {
+      const [min, max] = ['Min', 'Max'].map((e) => parseScaled(this.aptFilter[k + e] ?? '', digits));
+      if (min === null || max === null) errors.push(`${label}: 숫자로 적어 주세요${digits ? ` (소수 ${digits}자리까지, ${unit})` : ''}.`);
+      else if (min !== undefined || max !== undefined) query[field] = { min, max };
+    }
+    return { query, errors };
+  }
+
+  private setFilter(patch: Record<string, string>): void {
+    Object.assign(this.aptFilter, patch);
+    document.querySelectorAll<HTMLInputElement>('[data-af]').forEach((el) => { const v = this.aptFilter[el.dataset.af!] ?? ''; if (el.value !== v) el.value = v; });
+    document.querySelectorAll<HTMLElement>('[data-af-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.afArea === `${this.aptFilter.areaMin ?? ''},${this.aptFilter.areaMax ?? ''}`)));
+    const { query } = this.filterQuery();
+    if (query.households || query.approvedYear) this.needOfficial();
+    this.renderComplexList();
+  }
+
+  /** 켠 조건, 맞은 수, 판단하지 못한 수와 까닭 */
+  private renderFilterBar(query: Query, errors: readonly string[], result: QueryResult | null): void {
+    const bar = document.getElementById('apt-filter-bar')!, m = this.benchmarks, n = (v: number) => v.toLocaleString('ko-KR');
+    const on = FILTERS.filter(([k]) => this.aptFilter[`${k}Min`]?.trim() || this.aptFilter[`${k}Max`]?.trim());
+    bar.classList.toggle('hidden', !on.length);
+    if (!on.length) { bar.innerHTML = ''; return; }
+    const chips = on.map(([k, label, unit]) => {
+      const a = this.aptFilter[`${k}Min`]?.trim(), b = this.aptFilter[`${k}Max`]?.trim(), text = `${label} ${a && b ? (a === b ? `${a}${unit}` : `${a}~${b}${unit}`) : a ? `${a}${unit} 이상` : `${b}${unit} 이하`}`;
+      return `<button type="button" class="af-chip" data-af-drop="${k}" data-key="af-${k}" aria-label="${esc(text)} 조건 지우기">${esc(text)} <span aria-hidden="true">×</span></button>`;
+    }).join('');
+    const deal = query.saleMan || query.area100, facts = query.households || query.approvedYear, src = sourceOf('data.go.kr:15106861')!, sale = sourceOf('seoul:OA-21275')!;
+    const body = errors.length ? `<p class="af-err" role="alert">${errors.map(esc).join('<br/>')}</p>` : result?.ok ? `
+      <p class="af-counts" role="status"><b data-af-match>맞음 ${n(result.counts.match)}곳</b> · 맞지 않음 ${n(result.counts.fail)}곳 · <span data-af-unknown>판단 못 함 ${n(result.counts.undetermined)}곳</span></p>
+      ${result.gaps.length ? this.fold('af-gaps', '판단하지 못한 까닭', `<ul class="af-gaps">${result.gaps.map((g) => `<li data-gap="${g.on}:${g.state}:${g.code}">${GAP_ON[g.on]} · ${GAP_LABEL[g.code]} <b>${n(g.n)}곳</b></li>`).join('')}</ul>모르는 값은 0으로 보지 않고, 맞는 단지에 넣지 않습니다. 까닭이 둘이면 양쪽에 셉니다.`, 'prov') : ''}${result.gaps.some((g) => g.on !== 'deal' && g.code === 'load-failed') ? '<button type="button" class="af-reset" data-af-retry data-key="af-retry">공식 단지 정보 다시 받기</button>' : ''}
+      ${this.fold('af-basis', '기준과 출처', `${deal ? `${m ? `계약 ${esc(m.period.from)} ~ ${esc(m.period.to)}, 같은 전용면적의 매매가 ${m.min}건 이상인 면적만. <a href="${sale.url}" target="_blank" rel="noopener noreferrer">${esc(sale.name)}</a> ${esc(m.asof)} 신고분. 지금은 서울만 있습니다. ` : '면적별 거래 자료가 아직 없습니다. '}` : ''}${facts ? `세대수와 사용승인일은 <a href="${src.url}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.asof!)} 기준)에서 단지고유번호 하나로 정해진 단지만. ` : ''}목록만 거르며 지도의 점은 그대로입니다.`, 'prov')}` : '';
+    this.setHost(bar, `<div class="af-chips">${chips}<button type="button" class="af-reset" data-af-reset data-key="af-reset">조건 모두 지우기</button></div>${body}`);
+    bar.querySelectorAll<HTMLElement>('[data-af-drop]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.afDrop!; this.setFilter({ [`${k}Min`]: '', [`${k}Max`]: '' }); this.focusFilter(); }));
+    bar.querySelector('[data-af-retry]')?.addEventListener('click', () => { this.officialBook = undefined; this.records.clear(); this.setFilter({}); });
+    bar.querySelector('[data-af-reset]')!.addEventListener('click', () => { this.setFilter(Object.fromEntries(FILTERS.flatMap(([k]) => [[`${k}Min`, ''], [`${k}Max`, '']]))); this.focusFilter(); });
+  }
+
+  private focusFilter(): void { document.querySelector<HTMLElement>('#apt-filter > summary')?.focus({ preventScroll: true }); }
+
+  /** 조건에 맞은 줄 가운데 카드에 적을 하나: 직접 고른 면적, 없으면 매매가 가장 많은 면적 */
+  private shownRow(rows: readonly AreaRow[]): AreaRow | undefined {
+    return rows.find((r) => r.area100 === Math.round((this.keptArea ?? 0) * 100)) ?? [...rows].sort((a, b) => b.sale.n - a.sale.n || a.area100 - b.area100)[0];
+  }
+
+  private selectRealAptFromPanel(apt: RealAptComplex, area: number | null = null): void {
+    this.nextArea = area;
     this.mapApp.selectRealApt(apt, true);
+    this.nextArea = null;
     if (window.innerWidth <= 820) this.setPanelOpen(false);
   }
 
@@ -1058,7 +1137,7 @@ export class MapUI {
         : !q && this.aptProvFilter === 'all'
           ? this.state.complexes
           : [];
-      if (matchingFlagships.length > 0 && !q) {
+      if (matchingFlagships.length > 0 && !q && isEmpty(this.filterQuery().query)) {
         const title = this.aptRegionFilter
           ? `${this.shortRegionLabel(this.aptRegionFilter)} 대표 랜드마크 (${matchingFlagships.length})`
           : `대표 랜드마크 (${matchingFlagships.length})`;
@@ -1093,7 +1172,8 @@ export class MapUI {
       return;
     }
 
-    const filtered = this.sortedApts().filter((a) => {
+    const { query, errors } = this.filterQuery(), filtering = errors.length > 0 || !isEmpty(query);
+    let filtered = this.sortedApts().filter((a) => {
       if (this.aptRegionFilter && a.region !== this.aptRegionFilter) return false;
       if (this.aptDongFilter && a.dong !== this.aptDongFilter) return false;
       if (this.aptProvFilter !== 'all' && !a.region.startsWith(this.aptProvFilter)) return false;
@@ -1102,6 +1182,16 @@ export class MapUI {
       const text = `${a.region} ${a.dong} ${a.name}`.toLowerCase();
       return text.includes(q) || q.split(/\s+/).every((w) => text.includes(w));
     });
+
+    const hits = new Map<string, readonly AreaRow[]>();
+    if (filtering) {
+      const byKey = new Map(filtered.map((a) => [this.recordOf(a).key, a])), result = errors.length ? null : runQuery(filtered.map(this.recordOf), query);
+      if (result?.ok) for (const v of result.verdicts) if (v.verdict === 'match') hits.set(byKey.get(v.key)!.id, v.rows);
+      filtered = filtered.filter((a) => hits.has(a.id));
+      // 카드에 적는 값으로 줄 세운다
+      if (this.aptSort === 'price' && (query.saleMan || query.area100)) filtered.sort((a, b) => byMean(this.shownRow(hits.get(b.id)!)!, this.shownRow(hits.get(a.id)!)!));
+      this.renderFilterBar(query, result && !result.ok ? result.errors : errors, result);
+    } else this.renderFilterBar(query, [], null);
 
     // 이름이 검색어와 똑같은 단지를 앞에 둔다. '탑'처럼 짧은 이름이 80개 밖으로 밀리지 않게 한다.
     const words = q.split(/\s+/);
@@ -1122,7 +1212,7 @@ export class MapUI {
     }
 
     if (!shown.length) {
-      host.innerHTML = `<div style="padding:22px 10px;text-align:center;color:var(--text-muted);font-size:12px;">일치하는 수도권 단지가 없습니다.${this.aptRegionFilter ? '<br/><button type="button" class="mini-btn" id="empty-clear-reg" style="margin-top:8px">지역 필터 해제</button>' : ''}</div>`;
+      host.innerHTML = `<div style="padding:22px 10px;text-align:center;color:var(--text-muted);font-size:12px;">${filtering ? '조건에 맞는다고 확인된 단지가 없습니다. 위의 판단 못 함 수도 함께 보세요.' : '일치하는 수도권 단지가 없습니다.'}${this.aptRegionFilter ? '<br/><button type="button" class="mini-btn" id="empty-clear-reg" style="margin-top:8px">지역 필터 해제</button>' : ''}</div>`;
       host.querySelector('#empty-clear-reg')?.addEventListener('click', () => {
         this.applyRegionFilter(null, null, false);
       });
@@ -1133,10 +1223,10 @@ export class MapUI {
       .map((a, i) => {
         const isSel = this.selectedRealApt?.id === a.id;
         const shortReg = this.shortRegionLabel(a.region);
-        const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
+        const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice, rows = hits.get(a.id) ?? [], hit = this.shownRow(rows);
         const yr = a.buildYear > 1950 && !a.mixedCount ? `${a.buildYear}년` : '연식미상';
         return `${i === firstUnrated ? this.unratedDivider(filtered.length - ratedAll) : ''}
-          <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0">
+          <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0"${hit ? ` data-hit="${hit.area100 / 100}"` : ''}>
             <div class="mc-top">
               <div style="min-width:0">
                 <div class="mc-region">${esc(shortReg)} ${esc(a.dong)} · ${yr}</div>
@@ -1145,9 +1235,9 @@ export class MapUI {
               <span class="mc-tag">${a.tradeCount}건</span>
             </div>
             <div class="mc-meta">
-              <span>${fmt(a.latestArea, 0, '㎡')}</span>
-              <strong style="color:var(--accent)">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
-            </div>${this.jeonseLine(a, byRateNow)}
+              ${hit ? `<span>전용 ${hit.area100 / 100}㎡ · 매매 ${hit.sale.n}건 평균${rows.length > 1 ? ` · 맞는 면적 ${rows.length}개` : ''}</span><strong style="color:var(--accent)">${meanEok(hit.sale.sumMan, hit.sale.n).toFixed(2)}억</strong>` : `<span>${fmt(a.latestArea, 0, '㎡')}</span>
+              <strong style="color:var(--accent)">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>`}
+            </div>${hit && !byRateNow ? '' : this.jeonseLine(a, byRateNow)}
           </div>`;
       })
       .join('');
@@ -1157,7 +1247,7 @@ export class MapUI {
       const go = () => {
         const apt = byId.get(el.dataset.aptId!);
         if (!apt) return;
-        this.selectRealAptFromPanel(apt);
+        this.selectRealAptFromPanel(apt, el.dataset.hit ? Number(el.dataset.hit) : null);
       };
       el.addEventListener('click', go);
       el.addEventListener('keydown', (e) => {
@@ -1708,7 +1798,7 @@ export class MapUI {
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
-    this.dealArea = null;
+    this.dealArea = this.keptArea;
     this.amenityAll = false;
     if (!c) {
       this.openDetailDrawer(null);
@@ -1733,7 +1823,7 @@ export class MapUI {
     this.unscoredRegionName = null;
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
-    this.dealArea = null;
+    this.dealArea = this.nextArea ?? this.keptArea;
     this.amenityAll = false;
     if (!apt) {
       this.openDetailDrawer(null);
@@ -1992,7 +2082,7 @@ export class MapUI {
     const label = (k: AmenityFilter) => (k === 'all' ? '전체' : AMENITY_META[k].label);
     const chips = (['all', ...AMENITY_KEYS] as AmenityFilter[]).map((k) => {
       const n = filterAmenities(src, k).length, on = k === this.amenityFilter;
-      return `<button type="button" class="am-fchip" data-am-filter="${k}" data-key="am-${k}" aria-pressed="${on}" aria-label="${label(k)}, ${atLeast(n, holes)}"><b>${label(k)}</b><span>${n ? `${n}+` : holes ? '?' : 0}</span></button>`;
+      return `<button type="button" class="am-fchip" data-am-filter="${k}" data-key="am-${k}" aria-pressed="${on}" aria-label="${label(k)}${k === 'mart' ? '(지도 원자료에 슈퍼마켓으로 분류된 시설)' : ''}, ${atLeast(n, holes)}"><b>${label(k)}</b><span>${n ? `${n}+` : holes ? '?' : 0}</span></button>`;
     }).join('');
 
     const rows = this.amenityAll ? v.items : v.near, what = label(this.amenityFilter);
@@ -2009,11 +2099,11 @@ export class MapUI {
       .join('');
     const unnamed = v.unnamed ? ` 이름 없는 기록 ${v.unnamed}곳은 뺐습니다.` : '';
     const note = v.state === 'found'
-      ? `${v.filter === 'all' ? `종류마다 가까운 곳을 섞어 ${v.items.length}곳 가운데 ${rows.length}곳을 보입니다.` : `지도에 ${what} ${v.items.length}곳을 모두 점으로 찍었고, 이름은 겹치면 일부만 보입니다. 목록은 ${rows.length < v.items.length ? `가까운 ${rows.length}곳` : `${rows.length}곳 모두`}입니다.`}${holes ? ' 지도 조각 일부가 비어 있어 더 있을 수 있습니다.' : ''}${unnamed}`
+      ? `${v.filter === 'all' ? `종류마다 가까운 곳을 섞어 ${v.items.length}곳 가운데 ${rows.length}곳을 보입니다.` : `${this.amenityFilter === 'mart' ? '지도 원자료에 슈퍼마켓으로 분류된 시설입니다. 이름이 상가여도 분류를 따릅니다. ' : ''}지도에는 불러온 ${v.items.length}곳을 모두 점으로 찍었고(이름은 겹치면 일부만), 목록은 ${rows.length < v.items.length ? `가까운 ${rows.length}곳` : `${rows.length}곳 모두`}, 선은 가까운 ${v.near.length}곳입니다.`}${holes ? ' 지도 조각 일부가 비어 있어 더 있을 수 있습니다.' : ''}${unnamed}`
       : v.state === 'unknown'
         ? `둘레의 지도 자료가 비었거나 일부만 와서 ${what} 기록이 있는지 알 수 없습니다.${unnamed}`
         : `반경 1.2km 안에 이름이 적힌 ${what} 기록이 없습니다. 실제로 없다는 뜻은 아닙니다.${unnamed}`;
-    const more = v.filter !== 'all' && v.items.length > v.near.length ? `<button type="button" class="am-more" data-am-more data-key="am-more" aria-expanded="${this.amenityAll}">${this.amenityAll ? '가까운 곳만' : `${v.items.length}곳 모두 보기`}</button>` : '';
+    const more = v.filter !== 'all' && v.items.length > v.near.length ? `<button type="button" class="am-more" data-am-more data-key="am-more" aria-expanded="${this.amenityAll}">${this.amenityAll ? `목록을 가까운 ${v.near.length}곳만` : `목록에 ${v.items.length}곳 모두 펼치기`}</button>` : '';
 
     return `
       <div class="section-title">
@@ -2022,7 +2112,7 @@ export class MapUI {
       </div>
       <div class="am-filter-row" role="group" aria-label="지도와 목록에 보일 시설 종류">${chips}</div>
       <div class="amenity-list" data-am-state="${v.state}">${listHtml}</div>
-      <div class="am-empty" data-am-note>${note} 종류는 지도에 적힌 분류 그대로입니다.</div>${more}
+      <div class="am-empty" data-am-note>${note}${this.amenityFilter === 'mart' ? '' : ' 종류는 지도에 적힌 분류 그대로입니다.'}</div>${more}
       ${jobsHtml}
     `;
   }
@@ -2130,8 +2220,23 @@ export class MapUI {
   private mountOfficial(): void {
     const host = document.getElementById('official-host');
     host?.querySelector('[data-retry-official]')?.addEventListener('click', () => { this.officialBook = undefined; this.refreshOfficial(); });
-    if (!host || this.officialBook !== undefined) return;
-    loadOfficialFacts().then((b) => { this.officialBook = b; }, (err) => { console.warn('공식 단지 정보를 불러오지 못했습니다.', err); this.officialBook = null; }).then(() => this.refreshOfficial());
+    if (host) this.needOfficial();
+  }
+
+  private officialAsked = false;
+
+  /** 공식 단지 정보는 단지를 고르거나 세대수·승인 연도 조건을 쓸 때 한 번만 받는다 */
+  private needOfficial(): void {
+    if (this.officialBook !== undefined || this.officialAsked) return;
+    this.officialAsked = true;
+    loadOfficialFacts().then((b) => { this.officialBook = b; }, (err) => { console.warn('공식 단지 정보를 불러오지 못했습니다.', err); this.officialBook = null; }).then(() => {
+      this.officialAsked = false;
+      this.records.clear();
+      const { query } = this.filterQuery();
+      if (query.households || query.approvedYear) this.renderComplexList();
+      this.refreshOfficial();
+      if (this.selectedRealApt) this.refreshDeals();
+    });
   }
 
   private refreshOfficial(): void {
@@ -2415,23 +2520,84 @@ export class MapUI {
   private renderDealHtml(): string {
     const apt = this.selectedRealApt, r = areaDeals(apt, this.benchmarks, this.state.trades.through[apt?.region ?? '']);
     if (!r.ok) return `<div class="deal-card" data-deal-missing="${r.kind}"><div class="deal-head"><strong>전용면적별 실거래 평균</strong></div><p class="deal-why" role="${r.kind === 'waiting' ? 'status' : 'note'}"><b>${r.kind === 'waiting' ? '확인 중' : '보일 값이 없습니다'}</b> ${esc(r.why)}${r.kind === 'waiting' ? '' : ' 마지막 거래 한 건이나 다른 면적으로 대신하지 않습니다.'}</p></div>`;
-    const x = r.rows.find((d) => d.area === this.dealArea) ?? r.rows.find((d) => d.area === r.main) ?? r.rows[0], src = this.state.trades.official[apt!.region];
+    // 앞 단지에서 고른 면적이 여기 없으면 다른 면적으로 바꿔 보이지 않고 고르게 한다
+    const x = this.dealArea !== null ? r.rows.find((d) => d.area === this.dealArea) : r.rows.find((d) => d.area === r.main) ?? r.rows[0], src = this.state.trades.official[apt!.region];
     const num = (label: string, value: string, small: string, key: string) => `<div data-num="${key}"><span>${label}</span><strong>${value}</strong><small>${small}</small></div>`;
-    return `<div class="deal-card" data-deal="${x.area}">
+    return `<div class="deal-card" data-deal="${x?.area ?? ''}">
         <div class="deal-head"><strong>전용면적별 실거래 평균</strong><span>계약 ${esc(r.period.from.slice(0, 7))} ~ ${esc(r.period.to.slice(0, 7))}</span></div>
-        <div class="deal-areas" role="group" aria-label="전용면적 고르기">${r.rows.map((d) => `<button type="button" data-area="${d.area}" data-key="area-${d.area}" aria-pressed="${d.area === x.area}">${d.area}㎡</button>`).join('')}</div>
-        <div class="deal-nums" aria-live="polite">
+        <div class="deal-areas" role="group" aria-label="전용면적 고르기">${r.rows.map((d) => `<button type="button" data-area="${d.area}" data-key="area-${d.area}" aria-pressed="${d.area === x?.area}">${d.area}㎡</button>`).join('')}</div>
+        ${x ? `<div class="deal-nums" aria-live="polite">
           ${num('매매 평균', `${x.price.toFixed(2)}억`, `${x.sales}건`, 'sale')}
           ${num('전세 평균', x.deposit === null ? '—' : `${x.deposit.toFixed(2)}억`, x.deposit === null ? `${x.rents}건뿐 (${r.min}건부터)` : `${x.rents}건`, 'rent')}
           ${num('매매 − 전세', x.gap === null ? '—' : `${x.gap.toFixed(2)}억`, x.rate === null ? '견줄 전세 부족' : `전세가율 ${x.rate.toFixed(1)}%`, 'gap')}
-        </div>
+        </div>` : `<p class="deal-why" role="status" data-area-gone="${this.dealArea}"><b>이 단지에는 전용 ${this.dealArea}㎡의 값이 없습니다.</b> 앞에서 고른 면적과 똑같은 매매가 이 기간에 ${r.min}건이 안 됩니다. 다른 면적으로 바꿔 보이지 않으니 위에서 골라 주세요.</p>`}
         ${this.fold('deal', `서울시 실거래가·전월세가 · ${esc(r.asof)} 신고분`, `신고된 계약의 단순 평균입니다. 취소된 거래는 뺐고, 전용면적이 0.01㎡까지 같은 거래만 모았습니다. 새 전세와 갱신 전세를 나누지 않았고 층·향·수리 상태를 보정하지 않았습니다. 적정가나 앞으로의 가격이 아닙니다. 매매가 ${r.min}건이 안 되는 면적은 싣지 않습니다. ${JEONSE_NOTE} ${src ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>` : '서울시 부동산 실거래가·전월세가'}`, 'prov')}
+        ${x ? this.compareButtons(apt!, x.area) : ''}
       </div>`;
+  }
+
+  private compareButtons(apt: RealAptComplex, area: number): string {
+    const t = this.tray, inTray = !!t?.ids.includes(apt.id), id = this.recordOf(apt).identity;
+    const no = id.state !== 'exact' ? (id.state === 'pending' ? '공식 번호를 확인하는 중입니다.' : `비교할 수 없습니다. ${id.why}`) : inTray ? '' : t && t.area !== area ? `지금은 ${t.area}㎡끼리 비교하고 있습니다. 비교를 비우면 바꿀 수 있습니다.` : t && t.ids.length >= 3 ? '세 곳까지 비교합니다.' : '';
+    return `<div class="cmp-acts"><button type="button" data-cmp-toggle data-key="cmp-toggle" aria-pressed="${inTray}"${no ? ' aria-disabled="true" aria-describedby="cmp-no"' : ''}>${inTray ? '비교에서 빼기' : `비교에 담기${t ? ` (${t.ids.length}/3)` : ''}`}</button><button type="button" data-same-area data-key="same-area">${area}㎡ 단지 찾기</button></div>${no ? `<p id="cmp-no" class="cmp-no">${esc(no)}</p>` : ''}`;
+  }
+
+  /** 같은 면적·기간·출처로 단지 2~3곳. 하나라도 다르면 표 대신 까닭을 적는다 */
+  private renderCompareHtml(): string {
+    const t = this.tray, title = `<div class="section-title"><span>같은 면적 나란히</span>${t ? `<span>전용 ${t.area}㎡ · ${t.ids.length}/3곳</span>` : ''}</div>`;
+    if (!t) return `${title}<div class="data-note" data-cmp="empty">위 '실거래'에서 면적을 고르고 '비교에 담기'를 누르면, 전용면적이 0.01㎡까지 같은 단지끼리 2~3곳을 견줍니다.</div>`;
+    const apts = t.ids.flatMap((id) => this.state.sudogwonApts.find((a) => a.id === id) ?? []), clear = '<button type="button" class="am-more" data-cmp-clear data-key="cmp-clear">비교 비우기</button>';
+    if (apts.length < 2) return `${title}<div class="data-note" data-cmp="one">${esc(apts[0]?.name ?? '')} 한 곳을 담았습니다. '${t.area}㎡ 단지 찾기'로 면적이 똑같은 단지를 골라 담으세요.</div>${clear}`;
+    const r = compare(apts.map(this.recordOf), Math.round(t.area * 100));
+    if (!r.ok) return `${title}<div class="data-note" data-cmp="blocked">견줄 수 없습니다. ${r.reasons.map((x) => esc(`${x.key?.split('|')[2] ?? ''} ${x.why}`)).join(' ')}</div>${clear}`;
+    const n = (v: number) => v.toLocaleString('ko-KR'), line = (label: string, key: string, f: (c: CompareColumn) => string) => `<tr data-cmp-row="${key}"><th scope="row">${label}</th>${r.columns.map((c) => `<td>${f(c)}</td>`).join('')}</tr>`;
+    const official = r.columns.find((c) => c.households.state === 'known')?.households, src = sourceOf(r.saleSourceId)!, rent = sourceOf(r.rentSourceId)!;
+    return `${title}<div class="cmp-wrap" data-cmp="ok" tabindex="0" role="region" aria-label="단지 비교표"><table class="cmp"><thead><tr><td></td>${r.columns.map((c) => `<th scope="col" data-cmp-id="${c.id}">${esc(c.name)}<small>${esc(this.shortRegionLabel(c.region))} ${esc(c.dong)}</small></th>`).join('')}</tr></thead><tbody>
+      ${line('매매 평균', 'sale', (c) => `<b>${meanEok(c.row.sale.sumMan, c.row.sale.n).toFixed(2)}억</b><small>${n(c.row.sale.n)}건</small>`)}
+      ${line('전세 평균', 'rent', (c) => (c.row.rent.enough ? `<b>${meanEok(c.row.rent.sumMan, c.row.rent.n).toFixed(2)}억</b><small>${n(c.row.rent.n)}건</small>` : `<b>—</b><small>${c.row.rent.n}건뿐</small>`))}
+      ${line('세대수', 'households', (c) => (c.households.state === 'known' ? n(c.households.value) : '모름'))}
+      ${line('사용승인', 'approved', (c) => (c.approved.state === 'known' ? c.approved.value : '모름'))}
+      ${line('공식 번호', 'id', (c) => `<small>${c.id}</small>`)}
+      </tbody></table></div>
+      <div class="data-note" data-cmp-basis><span>모두 계약 ${r.window.from} ~ ${r.window.to}, 전용 ${r.area100 / 100}㎡, 같은 면적 ${r.minSample}건 이상. <a href="${src.url}" target="_blank" rel="noopener noreferrer">매매</a>·<a href="${rent.url}" target="_blank" rel="noopener noreferrer">전월세</a> ${r.asof} 신고분${official?.state === 'known' ? `, 세대수·승인일은 한국부동산원 ${official.asof} 기준` : ''}. 층·향·수리 상태는 보정하지 않았고 우열을 매기지 않습니다.</span></div>${clear}`;
+  }
+
+  private refreshCompare(): void {
+    const host = document.getElementById('cmp-host');
+    if (!host) return;
+    this.setHost(host, this.renderCompareHtml());
+    this.bindCompare();
+  }
+
+  private bindCompare(): void {
+    document.querySelector('[data-cmp-clear]')?.addEventListener('click', () => { this.tray = null; this.refreshDeals(); document.querySelector<HTMLElement>('[data-cmp-toggle]')?.focus({ preventScroll: true }); });
+  }
+
+  private toggleCompare(area: number): void {
+    const id = this.selectedRealApt!.id, t = this.tray;
+    if (t?.ids.includes(id)) this.tray = t.ids.length > 1 ? { ...t, ids: t.ids.filter((x) => x !== id) } : null;
+    else this.tray = { area, ids: [...(t?.ids ?? []), id] };
+    this.refreshDeals();
+  }
+
+  /** 고른 면적과 0.01㎡까지 같은 단지만 서울 전체에서 찾는다 */
+  private findSameArea(area: number): void {
+    this.aptSearchQuery = '';
+    (document.getElementById('apt-search') as HTMLInputElement).value = '';
+    this.applyRegionFilter(null, null, true);
+    this.setPanelOpen(true);
+    (document.getElementById('apt-filter') as HTMLDetailsElement).open = false;
+    this.setFilter({ ...Object.fromEntries(FILTERS.flatMap(([k]) => [[`${k}Min`, ''], [`${k}Max`, '']])), areaMin: String(area), areaMax: String(area) });
+    document.querySelector<HTMLElement>('[data-af-drop="area"]')?.focus({ preventScroll: true });
   }
 
   private bindDeals(): void {
     const host = document.getElementById('deal-host');
-    host?.querySelectorAll<HTMLButtonElement>('[data-area]').forEach((b) => b.addEventListener('click', () => { this.dealArea = Number(b.dataset.area); this.refreshDeals(); }));
+    host?.querySelectorAll<HTMLButtonElement>('[data-area]').forEach((b) => b.addEventListener('click', () => { this.dealArea = this.keptArea = Number(b.dataset.area); this.refreshDeals(); }));
+    const area = Number(host?.querySelector<HTMLElement>('.deal-card')?.dataset.deal);
+    host?.querySelector('[data-cmp-toggle]')?.addEventListener('click', (e) => { if ((e.currentTarget as HTMLElement).getAttribute('aria-disabled') !== 'true') this.toggleCompare(area); });
+    host?.querySelector('[data-same-area]')?.addEventListener('click', () => this.findSameArea(area));
+    this.bindCompare();
     const row = host?.querySelector<HTMLElement>('.deal-areas'), on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
   }
@@ -2440,6 +2606,7 @@ export class MapUI {
     const deal = document.getElementById('deal-host'), area = document.getElementById('area-prices-host');
     if (deal) { this.setHost(deal, this.renderDealHtml()); this.bindDeals(); }
     if (area) this.setHost(area, this.renderAreaPricesHtml());
+    this.refreshCompare();
   }
 
   /** 단지 상세의 모든 구역. 첫 구역이 화면 맨 위에 온다 */
@@ -2447,7 +2614,7 @@ export class MapUI {
     const plans = p.region ? this.renderRelatedRegionItemsHtml(p.region) : '', where = p.region ? this.shortRegionLabel(p.region) : '이 지역';
     const body: Record<(typeof SECTIONS)[number][0], string> = {
       deal: `<div id="deal-host">${this.renderDealHtml()}</div>${p.breadcrumb}${this.fold('area', '1㎡ 단위로 묶은 매매 평균', p.area)}${p.hero ? this.fold('history', '2024년 이후 전체 집계 (모든 면적)', p.hero) : ''}${p.scenario}`,
-      compare: p.bench || '<div class="section-title"><span>단지 비교</span></div><div class="data-note">실거래 자료의 단지 하나로 이어지지 않아 견줄 수 없습니다.</div>',
+      compare: `<div id="cmp-host">${this.renderCompareHtml()}</div>` + (p.bench || '<div class="section-title"><span>단지 비교</span></div><div class="data-note">실거래 자료의 단지 하나로 이어지지 않아 견줄 수 없습니다.</div>'),
       place: `${p.nearby}${p.building}${p.roadview}${p.valuation}`,
       facts: p.official || '<div class="section-title"><span>단지 공식 정보</span></div><div class="data-note">고른 건물이 어느 단지인지 확인되지 않아 비워 둡니다.</div>',
       plans: `${plans ? `<div class="data-note">${esc(where)}에 이어진 자료입니다. 이 단지에 미치는 영향은 확인하지 않았습니다.</div>${plans}` : `<div class="section-title"><span>호재·청약</span></div><div class="data-note" data-no-plans>${esc(where)}에 이어진 개발 사업이나 청약 자료가 앱에 없습니다. 사업이 없다는 뜻은 아닙니다. <button type="button" class="drawer-link-btn" data-open-tab="cyk">청약 자료 보기</button></div>`}${p.macro}`,
@@ -2932,6 +3099,11 @@ export class MapUI {
       this.renderCheongyakList();
     });
     document.getElementById('btn-drawer-peek')!.addEventListener('click', () => this.setDrawerPeek(!document.body.classList.contains('drawer-peek')));
+
+    // 가격·면적·세대수 조건
+    let filterTimer = 0;
+    document.querySelectorAll<HTMLInputElement>('[data-af]').forEach((el) => el.addEventListener('input', () => { this.aptFilter[el.dataset.af!] = el.value; window.clearTimeout(filterTimer); filterTimer = window.setTimeout(() => this.setFilter({}), 150); }));
+    document.querySelectorAll<HTMLElement>('[data-af-area]').forEach((b) => b.addEventListener('click', () => { const [areaMin, areaMax] = b.getAttribute('aria-pressed') === 'true' ? ['', ''] : b.dataset.afArea!.split(','); this.setFilter({ areaMin, areaMax }); }));
 
     // 수도권 apartment search, province filter & sort
     const aptSearchInput = document.getElementById('apt-search') as HTMLInputElement | null;

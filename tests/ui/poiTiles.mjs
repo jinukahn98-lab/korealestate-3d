@@ -12,11 +12,14 @@ const MIX = [
 ];
 export const MARTS = (site) => ['마트1', '마트2', '마트3'].map((n) => `${site}${n}`);
 const N = 2 ** 14, TX = (lng) => ((lng + 180) / 360) * N, TY = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * N; };
-const ALL = SITES.flatMap(([site, lat, lng], s) => MIX.map(([name, cls, subclass, e, n], i) => ({ id: (s + 1) * 1000 + i, x: TX(lng + e / (111320 * Math.cos((lat * Math.PI) / 180))), y: TY(lat + n / 111320), tags: { ...(name ? { name: site + name, 'name:ko': site + name } : {}), class: cls, subclass, rank: 1 + i } })));
+const make = (MIX) => SITES.flatMap(([site, lat, lng], s) => MIX.map(([name, cls, subclass, e, n], i) => ({ id: (s + 1) * 1000 + i, x: TX(lng + e / (111320 * Math.cos((lat * Math.PI) / 180))), y: TY(lat + n / 111320), tags: { ...(name ? { name: site + name, 'name:ko': site + name } : {}), class: cls, subclass, rank: 1 + i } })));
 
 export const POI_TILE = /tiles\.openfreemap\.org\/planet\/.*\/14\/(\d+)\/(\d+)\.pbf/;
-export function poiTile(url) {
+const ALL = make(MIX);
+/** 마트가 아홉 곳인 둘레 */
+const NINE = make([...MIX, ...[4, 5, 6, 7, 8, 9].map((k) => [`마트${k}`, 'grocery', 'supermarket', 40 * k, 300 + 10 * k])]);
+export function poiTile(url, nine = false) {
   const [, x, y] = url.match(POI_TILE).map(Number);
-  const features = ALL.filter((p) => Math.floor(p.x) === x && Math.floor(p.y) === y).map((p) => ({ id: p.id, type: 1, geometry: [[Math.round((p.x - x) * 4096), Math.round((p.y - y) * 4096)]], tags: p.tags }));
+  const features = (nine ? NINE : ALL).filter((p) => Math.floor(p.x) === x && Math.floor(p.y) === y).map((p) => ({ id: p.id, type: 1, geometry: [[Math.round((p.x - x) * 4096), Math.round((p.y - y) * 4096)]], tags: p.tags }));
   return Buffer.from(fromGeojsonVt({ poi: { features } }, { version: 2, extent: 4096 }));
 }
