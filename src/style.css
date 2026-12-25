@@ -2395,3 +2395,9 @@ body.drawer-peek .drawer-content { display: none; }
 [data-dong-report] > .data-note, [data-jeonse-top] > .data-note { margin-bottom: 6px; }
 .jeonse-card .rac-cta { flex-shrink: 0; white-space: nowrap; }
 .bench-n { display: block; margin-top: 2px; font-size: 9.8px; line-height: 1.35; color: var(--text-muted); }
+
+/* 전세가율: 최근 거래 면적과 헷갈리지 않게 따로 한 줄로 둔다 */
+.mc-rate { margin-top: 4px; font-size: 10.5px; line-height: 1.4; text-align: left; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.mc-rate b { color: inherit; font-weight: 700; margin-right: 3px; }
+.rate-basis { margin-bottom: 6px; font-size: 11px; line-height: 1.45; color: var(--text-sub); word-break: keep-all; }
+.rate-divider { padding: 8px 2px 2px; font-size: 11px; font-weight: 700; color: var(--text-sub); }

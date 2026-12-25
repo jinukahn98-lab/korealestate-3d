@@ -199,8 +199,7 @@ export async function loadApts(
       mixedCount: Math.max(0, -(identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0)),
       standing: identity[`${row[1]}|${row[2]}|${row[0]}`] !== undefined ? 'unresolved' : shared.has(`${row[1]}|${row[2]}|${row[0]}`) ? 'shared' : 'individual',
       sameName: Math.max(0, identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0),
-      jeonse: positive(row[11]),
-      jeonseRate: positive(row[12]),
+      jeonse: positive(row[11]), // 12번 칸(모든 면적을 섞은 비율)은 읽지 않는다. 전세가율은 currentJeonse.ts
       coordUsable: false,
     })
   );

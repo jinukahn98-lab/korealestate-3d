@@ -528,6 +528,47 @@ const tests = {
         }
         await open(page, '서울특별시 강남구'); await page.evaluate(() => document.querySelector('[data-jeonse-top]').scrollIntoView()); await shot(page, `r19-top${mobile ? '-m' : ''}`);
       }, { opt: { mobile } })],
+      [`전세가율순: 자료가 온 뒤 다시 정렬하고, 목록·지역 상세·단지 상세가 같은 값${tail}`, Object.assign(async (page) => {
+        const B = JSON.parse(readFileSync(new URL('../../public/data/benchmarks.json', import.meta.url), 'utf8')), rate = (p) => ((p[4] * p[1]) / (p[3] * p[2])) * 100;
+        const top = Object.entries(B.regions).flatMap(([r, d]) => Object.entries(d).flatMap(([dong, x]) => Object.entries(x).filter(([, m]) => m[1]).map(([name, m]) => ({ r, dong, name, v: rate(m[1]) })))).sort((x, y) => y.v - x.v);
+        const list = () => page.evaluate(() => ({ cards: [...document.querySelectorAll('#complex-list .complex-card')].map((c) => [c.querySelector('.mc-title').textContent, c.querySelector('.mc-region').textContent, c.querySelector('.mc-rate')?.dataset.rate ?? null, c.querySelector('.mc-rate')?.innerText ?? '']), basis: document.querySelector('#apt-count-label [data-jeonse-basis]')?.innerText ?? '', divider: document.querySelectorAll('#complex-list .rate-divider').length, text: document.getElementById('complex-list').innerText, wide: [...document.querySelectorAll('#complex-list .complex-card, #apt-count-label')].some((e) => e.scrollWidth > e.clientWidth + 1), q: document.querySelector('#pane-complex input').value, focus: document.activeElement?.dataset?.aptId ?? '' }));
+        // 검색은 입력 90ms 뒤에 목록을 다시 그린다
+        const type = (v) => page.evaluate((x) => { const e = document.querySelector('#pane-complex input'); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, v).then(() => page.waitForTimeout(300));
+        await page.evaluate(() => { document.querySelector('.tab-item[data-tab="complex"]').click(); document.querySelector('[data-sort="jeonse"]').click(); });
+        let r = await list(); ok(/받는 중이라 아직 순위가 없습니다/.test(r.basis) && r.cards.length === 80 && r.cards.every((c) => c[2] === '') && !/%/.test(r.text) && r.divider === 1, '받기 전 순위가 보임', [r.basis, r.cards.slice(0, 3)]); await shot(page, `r20-wait${mobile ? '-m' : ''}`);
+        await type('올림픽카운티'); await page.locator('#complex-list .complex-card').first().focus(); const before = await list(), cam = await page.evaluate(() => window.__map.getCenter().toArray()); ok(before.focus && before.cards[0][2] === '', '받기 전 검색', before.cards);
+        page.release(); await page.waitForFunction(() => document.querySelector('#complex-list .mc-rate')?.dataset.rate === '90.1', null, { timeout: 20000 });
+        r = await list(); ok(r.q === '올림픽카운티' && r.focus === before.focus && /전세가율 90\.1% 전용 38\.22㎡ · 매매 3건 · 전세 6건/.test(r.cards[0][3]) && !/56/.test(r.text) && JSON.stringify(await page.evaluate(() => window.__map.getCenter().toArray())) === JSON.stringify(cam), '도착 뒤 검색·초점·지도', r);
+        await type(''); r = await list(); const rates = r.cards.map((c) => Number(c[2]));
+        ok(rates.length === 80 && rates.every((v, i) => v > 0 && Math.abs(v - top[i].v) <= 0.0501 && (!i || v <= rates[i - 1])) && r.cards.every((c, i) => Math.abs(top.find((x) => x.name === c[0] && c[1].includes(x.dong) && Math.abs(x.v - rates[i]) <= 0.0501)?.v - rates[i]) <= 0.0501), '전체 순위', r.cards.slice(0, 5));
+        ok(/순위 2,074곳 · 값 없음 11,400곳/.test(r.basis) && /2025-11 ~ 2026-10/.test(r.basis) && /2026-12-24 신고분/.test(r.basis) && !r.divider && !r.wide, '기준', [r.basis, r.wide]); await shot(page, `r20-list${mobile ? '-m' : ''}`);
+        const few = ROWS.find((x) => x[1] === '서울특별시 강남구' && x[14] === 1 && x[12] > 0 && !B.regions[x[1]]?.[x[2]]?.[x[0]]?.[1] && !(`${x[1]}|${x[2]}|${x[0]}` in APTS.identity) && !APTS.sharedAddress.includes(`${x[1]}|${x[2]}|${x[0]}`));
+        for (const [name, dong, why] of [['성원대치2단지아파트', '개포동', '과거 집계'], ['공덕SK리더스뷰', '공덕동', '단지 미확정'], ['다성이즈빌', '길동', '여러 단지를 합친 값'], ['강산마을코오롱대성107동', '와부읍덕소리', '주소를 함께 씀'], ['광교중흥에스클래스', '원천동', '과거 집계'], [few[0], few[2], '3건 미만']]) { await type(name); r = await list(); const c = r.cards.find((x) => x[0] === name && x[1].includes(dong)); ok(c && c[2] === '' && c[3].includes(why) && r.divider === 1, `${name}: 값 없음`, [c, r.basis]); }
+        await type('은마'); r = await list(); ok(r.cards.some((c) => c[0] === '은마' && c[2] === '20.4'), '은마', r.cards); await page.evaluate(() => document.querySelector('[data-sort="trades"]').click()); r = await list(); ok(r.cards.some((c) => c[0] === '은마' && c[2] === '20.4') && !/22%|전세가율 없음/.test(r.text) && /^전세가율: 계약/.test(r.basis), '다른 정렬의 배지', r);
+        for (const [name, dong, gu, v, area] of [['올림픽카운티', '방이동', '송파구', '90.1', '38.22'], ['은마', '대치동', '강남구', '20.4', '76.79']]) {
+          await pick(page, name, dong, gu); await page.waitForFunction((n) => document.getElementById('d-title').innerText === n && document.querySelectorAll('.bench-box').length === 6, name, { timeout: 20000 }); const b = await bench(page), hero = await page.evaluate(() => document.querySelector('.complex-hero').innerText);
+          ok(b.boxes[5].startsWith(`전세가율 ${v}% 전용 ${area}㎡`) && !/%|대비/.test(hero) && /전세 평균\(2024\+ · 모든 면적\)/.test(hero), `${name} 상세`, [b.boxes[5], hero]); if (name === '올림픽카운티') await shot(page, `r20-county${mobile ? '-m' : ''}`);
+        }
+        const drawer = async (gu) => { await open(page, gu); await page.evaluate(() => document.querySelector('[data-rapt-sort="jeonse"]').click()); return page.evaluate(() => { const s = document.querySelector('.region-apts-section'); s.scrollIntoView(); return { cards: [...s.querySelectorAll('.region-apt-card')].map((c) => [c.querySelector('.mc-title').textContent, c.querySelector('.mc-rate').dataset.rate]), divider: s.querySelector('.card-list').firstElementChild.className, basis: s.querySelector('[data-jeonse-basis]').innerText, text: s.innerText, wide: s.scrollWidth > s.clientWidth }; }); };
+        r = await drawer('서울특별시 송파구'); ok(JSON.stringify(r.cards.slice(0, 5)) === JSON.stringify(REPORTS['서울특별시 송파구'].topJeonseApts.map((x) => [x.apt, rate(x.pair).toFixed(1)])) && r.cards.length === 10 && r.cards.every((c, i) => Number(c[1]) > 0 && (!i || Number(c[1]) <= Number(r.cards[i - 1][1]))) && !r.wide, '송파구 상세 정렬', r); await shot(page, `r20-songpa${mobile ? '-m' : ''}`);
+        r = await drawer('경기도 파주시'); ok(r.divider === 'rate-divider' && r.cards.length === 10 && r.cards.every((c) => c[1] === '') && /순위 0곳/.test(r.basis) && !/\d%/.test(r.text), '파주시 상세 정렬', r); await shot(page, `r20-paju${mobile ? '-m' : ''}`);
+      }, { opt: { mobile, before: (page) => { const gate = new Promise((x) => (page.release = x)); return page.route('**/data/benchmarks.json', async (q) => { await gate; await q.continue(); }); } } })],
+      ...(mobile ? [] : [['전세가율: 지도 말풍선도 같은 면적 값이고, 값이 없으면 이유만', async (page) => {
+        const B = JSON.parse(readFileSync(new URL('../../public/data/benchmarks.json', import.meta.url), 'utf8')); await page.waitForFunction(() => document.querySelector('#apt-count-label [data-jeonse-basis]'), null, { timeout: 20000 });
+        const seen = { yes: 0, no: 0 };
+        for (const at of [[127.12, 37.512], [127.06, 37.495], [127.13, 37.44], [126.99, 37.26]]) {
+          await page.evaluate((c) => window.__map.jumpTo({ center: c, zoom: 14.2, pitch: 0, bearing: 0 }), at); await still(page);
+          const spots = await page.evaluate(() => { const m = window.__map, box = m.getCanvas().getBoundingClientRect(), out = []; for (const f of m.queryRenderedFeatures({ layers: ['sudogwon-unclustered-dot'] })) { const p = m.project(f.geometry.coordinates), x = box.left + p.x, y = box.top + p.y; if (document.elementFromPoint(x, y) === m.getCanvas()) out.push([x, y]); if (out.length === 6) break; } return out; });
+          for (const [x, y] of spots) {
+            await page.evaluate(([X, Y]) => window.__map.getCanvas().dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: X, clientY: Y, view: window })), [x, y]); await page.waitForTimeout(250);
+            const tip = await page.evaluate(() => { const t = document.getElementById('map-tooltip'), b = t.getBoundingClientRect(); return { show: t.classList.contains('show'), name: t.querySelector('.tt-name')?.textContent, sub: t.querySelector('.tt-sub')?.textContent, rate: t.querySelector('[data-tip-rate]')?.textContent, text: t.innerText, fits: b.bottom <= innerHeight && b.right <= innerWidth }; }); if (!tip.show || !tip.rate) continue;
+            const row = ROWS.find((q) => q[0] === tip.name && tip.sub.startsWith(`${q[1].replace(/^(서울특별시|경기도|인천광역시)\s*/, '')} ${q[2]}`)), p = row && B.regions[row[1]]?.[row[2]]?.[row[0]]?.[1];
+            ok(row && tip.fits && (p ? tip.rate === `${(Math.round((p[4] * p[1] * 1000) / (p[3] * p[2])) / 10).toFixed(1)}%` && tip.text.includes(`전용 ${p[0]}㎡ · 매매 ${p[1]}건 · 전세 ${p[2]}건`) && /2025-11 ~ 2026-10/.test(tip.text) && /2026-12-24 신고분/.test(tip.text) : tip.rate === '—' && /전세가율 없음: /.test(tip.text) && !/%/.test(tip.text)), '말풍선', [tip, p]);
+            if (!seen[p ? 'yes' : 'no']++) await shot(page, `r20-tip-${p ? 'yes' : 'no'}`);
+          }
+        }
+        ok(seen.yes > 0 && seen.no > 0, '두 경우를 모두 못 봄', seen);
+      }]]),
       [`지역 리포트: 멈춘 지역은 과거 집계라 적고 순위와 이동이 없음${tail}`, Object.assign(async (page) => {
         const r = await open(page, '경기도 파주시');
         ok(r.kind.join() === 'past,past' && /과거 집계/.test(r.dong) && /2024년 ~ 2026-0\d-\d\d/.test(r.dong) && /지금 시세가 아닙니다/.test(r.dong) && r.rows === REPORTS['경기도 파주시'].dongs.length, '동 표', r);
@@ -965,7 +1006,7 @@ Object.assign(tests, {
   },
   '호재: 검색과 지역 상세에서도 같은 선택': async (page) => {
     await devTab(page);
-    const find = async (q) => { await page.evaluate(() => document.getElementById('global-search-trigger').click()); await page.locator('#global-search-overlay input, .gs-overlay input').first().fill(q); await page.waitForFunction(() => document.querySelector('.gs-row')); await page.evaluate(() => [...document.querySelectorAll('.gs-row')].find((r) => r.innerText.includes('호재')).click()); await devReady(page); return dev(page); };
+    const find = async (q) => { await page.evaluate(() => document.getElementById('global-search-trigger').click()); await page.waitForFunction(() => document.activeElement?.id === 'gs-input'); /* 창이 커서를 옮긴 뒤에 넣는다 */ await page.locator('#gs-input').fill(q); await page.waitForFunction(() => document.querySelector('.gs-row')); await page.evaluate(() => [...document.querySelectorAll('.gs-row')].find((r) => r.innerText.includes('호재')).click()); await devReady(page); return dev(page); };
     let s = await find('GTX-A 화성'); ok(s.title === 'GTX-A' && s.pressed.join() === 'gtx-a|경기도 화성시' && s.focus === 'd-title', '지역 포함 검색', s);
     s = await find('용산국제'); ok(s.title === '용산국제업무지구' && s.areas === 1 && s.card === 'yongsan-ibd', '사업 검색', s);
     // 지역 상세의 호재 카드 → 그 지역 맥락으로 열린다

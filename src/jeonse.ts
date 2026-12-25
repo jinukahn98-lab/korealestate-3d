@@ -33,8 +33,10 @@ export function jeonseView(p: JeonsePair): JeonseView {
   };
 }
 
-/** 반올림하지 않은 전세가율이 높은 순 */
+/** 반올림하지 않은 전세가율이 높은 순. 소수로 뚜렷이 갈리지 않으면 정수로 가린다 */
 export function byRate(a: JeonsePair, b: JeonsePair): number {
+  const fa = (a[4] * a[1]) / (a[3] * a[2]), fb = (b[4] * b[1]) / (b[3] * b[2]);
+  if (Math.abs(fa - fb) > 1e-9 * fa) return fa > fb ? -1 : 1;
   const [, as, ar, aS, aR] = a.map((v, i) => (i ? BigInt(v) : 0n)), [, bs, br, bS, bR] = b.map((v, i) => (i ? BigInt(v) : 0n));
   const x = aR * as * bS * br, y = bR * bs * aS * ar;
   return x > y ? -1 : x < y ? 1 : 0;

@@ -282,7 +282,6 @@ export interface RealAptComplex {
   sameName: number;
   /** 전세 거래는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
   jeonse: number | null;
-  jeonseRate: number | null;
   /** 동 단위 추정 좌표로라도 지도에 찍을 수 있는지. 단지의 확정 위치라는 뜻은 아니다. */
   coordUsable: boolean;
 }

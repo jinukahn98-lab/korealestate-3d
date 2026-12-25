@@ -37,6 +37,7 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
+import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
 import { jeonseView, type JeonseView } from './jeonse';
 import { atLeast, locationFacts, type Fact } from './locationFacts';
 import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
@@ -222,6 +223,9 @@ export class MapUI {
   private subscriptionError = '';
   private aptsByRegion = new Map<string, RealAptComplex[]>();
   private aptsSorted = new Map<string, RealAptComplex[]>();
+  /** 단지마다 한 번만 구한 전세가율. 단지나 비교 자료가 새로 오면 비운다 */
+  private jeonseCache = new Map<string, CurrentJeonse>();
+  private tipApt: [RealAptComplex, number, number] | null = null;
   private activeTab: PanelTab = 'complex';
   private stalePanes = new Set<PanelTab>();
   private tooltipKey = '';
@@ -321,6 +325,7 @@ export class MapUI {
     this.state.trades = trades;
     this.aptsByRegion.clear();
     this.aptsSorted.clear();
+    this.jeonseCache.clear();
     for (const a of apts) {
       const list = this.aptsByRegion.get(a.region);
       if (list) list.push(a);
@@ -345,6 +350,15 @@ export class MapUI {
   public setBenchmarks(b: Benchmarks | null): void {
     this.benchmarks = b;
     applyAverages(this.state.sudogwonApts, b);
+    this.aptsSorted.clear();
+    this.jeonseCache.clear();
+    if (this.aptsStatus === 'ready') {
+      const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('#complex-list [data-apt-id]')?.dataset.aptId;
+      this.renderComplexList();
+      if (focused) document.querySelector<HTMLElement>(`#complex-list [data-apt-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    }
+    this.tooltipKey = '';
+    if (this.tipApt && this.tooltipEl.classList.contains('show')) this.showRealAptTooltip(...this.tipApt);
     this.refreshOpenDrawer();
   }
 
@@ -882,17 +896,42 @@ export class MapUI {
     if (window.innerWidth <= 820) this.setPanelOpen(false);
   }
 
+  private jeonseOf = (a: RealAptComplex): CurrentJeonse => {
+    let j = this.jeonseCache.get(a.id);
+    if (!j) this.jeonseCache.set(a.id, (j = currentJeonse(a, this.benchmarks, this.state.trades.through[a.region])));
+    return j;
+  };
+
+  /** 카드의 전세가율 줄. 값이 없는 까닭은 전세가율순일 때만 적는다 */
+  private jeonseLine(a: RealAptComplex, sorting: boolean): string {
+    const j = this.jeonseOf(a);
+    if (j.ok) return `<div class="mc-rate" data-rate="${j.view.rate.toFixed(1)}"><b>전세가율 ${j.view.rate.toFixed(1)}%</b> 전용 ${j.view.area}㎡ · 매매 ${j.view.sales}건 · 전세 ${j.view.rents}건</div>`;
+    return sorting ? `<div class="mc-rate" data-rate=""><b>전세가율 없음</b> ${esc(j.short)}</div>` : '';
+  }
+
+  private jeonseBasis(sorting: boolean, rated: number, unrated: number): string {
+    const m = this.benchmarks;
+    if (!m) return sorting ? `전세가율 자료를 ${m === undefined ? '받는 중이라 아직' : '받지 못해'} 순위가 없습니다. 이름순입니다.` : '';
+    if (!sorting && !rated) return '';
+    const span = `${m.period.from.slice(0, 7)} ~ ${m.period.to.slice(0, 7)}`;
+    if (!sorting) return `전세가율: 계약 ${span}, 같은 면적 ${m.min}건 이상, 서울시 ${m.asof} 신고분`;
+    const basis = `계약 ${span}, 전용면적이 똑같은 매매·전세가 ${m.min}건씩 이상인 단지만. 서울시 실거래가·전월세가 ${m.asof} 신고분`;
+    return `전세가율 순위 ${rated.toLocaleString('ko-KR')}곳 · 값 없음 ${unrated.toLocaleString('ko-KR')}곳(순위 밖). ${basis}`;
+  }
+
   /** 정렬은 기준마다 한 번만 하고, 검색·지역 필터는 정렬된 순서에서 거른다. */
   private sortedApts(): RealAptComplex[] {
     let list = this.aptsSorted.get(this.aptSort);
-    if (!list) {
-      const value: Record<typeof this.aptSort, (a: RealAptComplex) => number> = {
+    if (!list && this.aptSort === 'jeonse') {
+      const { rated, unrated } = orderByJeonse(this.state.sudogwonApts, this.jeonseOf);
+      this.aptsSorted.set('jeonse', (list = [...rated, ...unrated]));
+    } else if (!list) {
+      const value: Record<Exclude<typeof this.aptSort, 'jeonse'>, (a: RealAptComplex) => number> = {
         price: (a) => a.latestPrice || a.avgPrice,
-        jeonse: (a) => a.jeonseRate ?? -1,
         year: (a) => a.buildYear,
         trades: (a) => a.tradeCount,
       };
-      const by = value[this.aptSort];
+      const by = value[this.aptSort as keyof typeof value];
       list = [...this.state.sudogwonApts].sort((a, b) => by(b) - by(a));
       this.aptsSorted.set(this.aptSort, list);
     }
@@ -993,14 +1032,19 @@ export class MapUI {
     // 이름이 검색어와 똑같은 단지를 앞에 둔다. '탑'처럼 짧은 이름이 80개 밖으로 밀리지 않게 한다.
     const words = q.split(/\s+/);
     const isExact = (a: RealAptComplex) => q !== '' && a.name.toLowerCase().replace(/아파트$/, '') === words[words.length - 1].replace(/아파트$/, '');
-    const shown = [...filtered.filter(isExact), ...filtered.filter((a) => !isExact(a))].slice(0, 80);
+    let shown = [...filtered.filter(isExact), ...filtered.filter((a) => !isExact(a))].slice(0, 80);
+    const byRateNow = this.aptSort === 'jeonse';
+    // 전세가율순에서는 이름이 같은 단지도 자르지만 않고, 순위 차례는 지킨다
+    if (byRateNow) { const keep = new Set(shown); shown = filtered.filter((a) => keep.has(a)); }
+    const ratedAll = byRateNow ? filtered.filter((a) => this.jeonseOf(a).ok).length : 0, basis = this.jeonseBasis(byRateNow, byRateNow ? ratedAll : shown.filter((a) => this.jeonseOf(a).ok).length, filtered.length - ratedAll);
+    const firstUnrated = byRateNow ? shown.findIndex((a) => !this.jeonseOf(a).ok) : -1;
     if (countEl) {
       const total = this.state.sudogwonApts.length.toLocaleString('ko-KR');
       const matched = filtered.length.toLocaleString('ko-KR');
       const official = this.state.trades.official;
       const mixed = this.aptSort === 'trades' && filtered.some((a) => official[a.region]) && filtered.some((a) => !official[a.region]);
       const scope = this.aptRegionFilter ? `${esc(this.shortRegionLabel(this.aptRegionFilter))} 단지` : '검색결과';
-      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">서울은 최근까지, 경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}`;
+      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">서울은 최근까지, 경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}${basis ? `<span class="count-note" data-jeonse-basis>${esc(basis)}</span>` : ''}`;
     }
 
     if (!shown.length) {
@@ -1012,13 +1056,12 @@ export class MapUI {
     }
 
     host.innerHTML = shown
-      .map((a) => {
+      .map((a, i) => {
         const isSel = this.selectedRealApt?.id === a.id;
         const shortReg = this.shortRegionLabel(a.region);
         const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
         const yr = a.buildYear > 1950 && !a.mixedCount ? `${a.buildYear}년` : '연식미상';
-        const jr = a.jeonseRate != null ? ` · 전세 ${a.jeonseRate.toFixed(0)}%` : '';
-        return `
+        return `${i === firstUnrated ? this.unratedDivider(filtered.length - ratedAll) : ''}
           <div class="mini-card complex-card ${isSel ? 'selected' : ''}" data-apt-id="${esc(a.id)}" role="button" tabindex="0">
             <div class="mc-top">
               <div style="min-width:0">
@@ -1028,9 +1071,9 @@ export class MapUI {
               <span class="mc-tag">${a.tradeCount}건</span>
             </div>
             <div class="mc-meta">
-              <span>${fmt(a.latestArea, 0, '㎡')}${jr}</span>
+              <span>${fmt(a.latestArea, 0, '㎡')}</span>
               <strong style="color:var(--accent)">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
-            </div>
+            </div>${this.jeonseLine(a, byRateNow)}
           </div>`;
       })
       .join('');
@@ -1050,6 +1093,10 @@ export class MapUI {
         }
       });
     });
+  }
+
+  private unratedDivider(n: number): string {
+    return `<div class="rate-divider">전세가율 값 없음 ${n.toLocaleString('ko-KR')}곳 · 순위 없이 이름순</div>`;
   }
 
   private renderRegionList(): void {
@@ -1512,6 +1559,7 @@ export class MapUI {
   }
 
   public showRealAptTooltip(apt: RealAptComplex | null, x: number, y: number): void {
+    this.tipApt = apt && [apt, x, y];
     if (!apt) {
       this.tooltipEl.classList.remove('show');
       return;
@@ -1519,15 +1567,17 @@ export class MapUI {
     const shortReg = apt.region.replace(/^(서울특별시|경기도|인천광역시)\s*/, '');
     if (this.tooltipKey !== `apt:${apt.id}`) {
       this.tooltipKey = `apt:${apt.id}`;
+      const j = this.jeonseOf(apt), m = this.benchmarks;
       this.tooltipEl.innerHTML = `
       <div class="tt-name">${esc(apt.name)}</div>
       <div class="tt-sub" style="color:var(--accent)">${esc(shortReg)} ${esc(apt.dong)}${apt.buildYear > 1950 ? ` · ${apt.buildYear}년` : ''}</div>
       <div class="tt-grid">
         <span class="tt-k">최근 실거래</span><span class="tt-v">${apt.latestPrice > 0 ? `${apt.latestPrice.toFixed(2)}억 (${fmt(apt.latestArea, 0, '㎡')})` : '—'}</span>
         <span class="tt-k">평균(2024+)</span><span class="tt-v">${fmt(apt.avgPrice || null, 2, '억')}</span>
-        <span class="tt-k">전세/매매(모든 면적)</span><span class="tt-v">${fmt(apt.jeonseRate, 1, '%')}</span>
         <span class="tt-k">누적 거래량</span><span class="tt-v">${apt.tradeCount.toLocaleString('ko-KR')}건</span>
+        <span class="tt-k">전세가율</span><span class="tt-v" data-tip-rate>${j.ok ? `${j.view.rate.toFixed(1)}%` : '—'}</span>
       </div>
+      <div class="tt-sub">${j.ok && m ? `전용 ${j.view.area}㎡ · 매매 ${j.view.sales}건 · 전세 ${j.view.rents}건<br/>계약 ${esc(m.period.from.slice(0, 7))} ~ ${esc(m.period.to.slice(0, 7))} · 서울시 ${esc(m.asof)} 신고분` : j.ok ? '' : `전세가율 없음: ${esc(j.short)}`}</div>
       <div class="tt-sub">점 위치는 동 단위 추정입니다. 누르면 실제 위치를 확인합니다.</div>`;
     }
     this.positionTooltip(x, y);
@@ -1536,7 +1586,7 @@ export class MapUI {
   private positionTooltip(x: number, y: number): void {
     const pad = 16;
     const tx = Math.min(window.innerWidth - 215, Math.max(12, x + pad));
-    const ty = Math.min(window.innerHeight - 150, Math.max(12, y - 12));
+    const ty = Math.min(window.innerHeight - 210, Math.max(12, y - 12));
     this.tooltipEl.style.left = `${tx}px`;
     this.tooltipEl.style.top = `${ty}px`;
     this.tooltipEl.classList.add('show');
@@ -2120,12 +2170,13 @@ export class MapUI {
   private renderRegionAptsSectionHtml(regionName: string, dongFilter: string | null = null): string {
     const allApts = this.getRegionApts(regionName, dongFilter);
     if (!allApts.length) return '';
-    const sorted = [...allApts].sort((a, b) => {
+    const byRateNow = this.regionAptSort === 'jeonse', groups = byRateNow ? orderByJeonse(allApts, this.jeonseOf) : null;
+    const sorted = groups ? [...groups.rated, ...groups.unrated] : [...allApts].sort((a, b) => {
       if (this.regionAptSort === 'price') return (b.latestPrice || b.avgPrice) - (a.latestPrice || a.avgPrice);
-      if (this.regionAptSort === 'jeonse') return (b.jeonseRate ?? -1) - (a.jeonseRate ?? -1);
       return b.tradeCount - a.tradeCount;
     });
-    const top = sorted.slice(0, 10);
+    const top = sorted.slice(0, 10), rated = groups?.rated.length ?? 0;
+    const basis = this.jeonseBasis(byRateNow, groups ? rated : top.filter((a) => this.jeonseOf(a).ok).length, allApts.length - rated);
     const shortReg = this.shortRegionLabel(regionName);
     const titleLabel = dongFilter ? `${esc(dongFilter)} 실거래 단지` : `${esc(shortReg)} 실거래 단지`;
     const flagships = this.state.complexes.filter((c) => c.region === regionName && (!dongFilter || c.dong === dongFilter));
@@ -2148,13 +2199,13 @@ export class MapUI {
           <button type="button" class="chip ${this.regionAptSort === 'price' ? 'active' : ''}" data-rapt-sort="price">실거래가</button>
           <button type="button" class="chip ${this.regionAptSort === 'jeonse' ? 'active' : ''}" data-rapt-sort="jeonse">전세가율</button>
         </div>
+        ${basis ? `<div class="rate-basis" data-jeonse-basis>${esc(basis)}</div>` : ''}
         <div class="card-list">
           ${top
-            .map((a) => {
+            .map((a, i) => {
               const p = a.latestPrice > 0 ? a.latestPrice : a.avgPrice;
               const yr = a.buildYear > 1950 && !a.mixedCount ? `${a.buildYear}년` : '';
-              const jr = a.jeonseRate != null ? `전세 ${a.jeonseRate.toFixed(0)}%` : '';
-              return `
+              return `${byRateNow && i === rated ? this.unratedDivider(allApts.length - rated) : ''}
                 <button type="button" class="mini-card region-apt-card" data-jump-apt-id="${esc(a.id)}">
                   <div class="mc-top">
                     <div style="min-width:0;text-align:left">
@@ -2164,9 +2215,9 @@ export class MapUI {
                     <strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
                   </div>
                   <div class="mc-meta">
-                    <span>${fmt(a.latestArea, 0, '㎡')}${jr ? ` · ${jr}` : ''}</span>
+                    <span>${fmt(a.latestArea, 0, '㎡')}</span>
                     <span class="rac-cta">상세 ›</span>
-                  </div>
+                  </div>${this.jeonseLine(a, byRateNow)}
                 </button>`;
             })
             .join('')}
@@ -2356,15 +2407,15 @@ export class MapUI {
             <div class="kb-val">${fmt(realApt.avgPrice || null, 2, '억')}</div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">${mixed ? `${mixed}곳 합산 ` : ''}전세 평균 / 매매 평균 대비(2024+ · 모든 면적)</div>
-            <div class="kb-val">${fmt(realApt.jeonse, 2, '억')} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate != null ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산 ` : ''}전세 평균(2024+ · 모든 면적)</div>
+            <div class="kb-val">${fmt(realApt.jeonse, 2, '억')}</div>
           </div>
           <div class="kpi-box">
             <div class="kb-label">${mixed ? `${mixed}곳 합산 거래량` : '준공 / 거래량'}</div>
             <div class="kb-val">${mixed ? '' : `${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · `}${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
-        <div class="real-apt-note">${this.tradeBasis(realApt)} 전세는 자료에 없으면 비워 둡니다.</div>
+        <div class="real-apt-note">${this.tradeBasis(realApt)} 전세는 자료에 없으면 비워 둡니다. 면적을 섞은 평균이라 전세가율은 아래 단지 비교에서 같은 면적끼리만 냅니다.</div>
       </div>`
       : '';
 

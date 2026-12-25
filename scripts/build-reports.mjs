@@ -8,6 +8,9 @@ import { byRate } from '../src/jeonse.ts';
 import { areaSales, comparableRate, dongRow, exactAverage, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
 import { seoulTrades } from './seoul-trades.mjs';
 
+/** 앱(currentJeonse.ts)과 같은 동률 순서 */
+const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const args = readArgs(), data = (n) => new URL(`../public/data/${n}.json`, import.meta.url);
 if (!/^\d{4}-\d\d-\d\d$/.test(args.asof ?? '') || !args.seoulSales || !args.seoulRents) throw new Error('asof, seoulSales, seoulRents 가 필요함');
 const period = reportPeriod(args.asof), TOP = 5;
@@ -51,7 +54,7 @@ for (const [region, old] of Object.entries(reports)) {
     if (!got) { const k = no ?? `같은 면적의 매매·전세가 ${MIN_EACH}건씩 없음`; why[k] = (why[k] ?? 0) + 1; continue; }
     rated.push({ apt: r[C.name], dong: r[C.dong], pair: got });
   }
-  rated.sort((a, b) => byRate(a.pair, b.pair) || a.apt.localeCompare(b.apt, 'ko'));
+  rated.sort((a, b) => byRate(a.pair, b.pair) || order(a.apt, b.apt) || order(a.dong, b.dong));
   out[region] = {
     dongs: rows,
     topJeonseApts: rated.slice(0, TOP),
