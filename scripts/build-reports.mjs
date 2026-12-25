@@ -4,7 +4,8 @@
  * refresh-trades.mjs 뒤에 돌린다. 단지 자료의 fresh 칸과 주소록을 읽어 단지를 확인하기 때문이다.
  */
 import { readArgs, readJson, writeJson } from './csv.mjs';
-import { areaSales, comparableRate, dongRow, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
+import { byRate } from '../src/jeonse.ts';
+import { areaSales, comparableRate, dongRow, exactAverage, excluded, MIN_EACH, reportPeriod } from './report-rules.mjs';
 import { seoulTrades } from './seoul-trades.mjs';
 
 const args = readArgs(), data = (n) => new URL(`../public/data/${n}.json`, import.meta.url);
@@ -12,8 +13,11 @@ if (!/^\d{4}-\d\d-\d\d$/.test(args.asof ?? '') || !args.seoulSales || !args.seou
 const period = reportPeriod(args.asof), TOP = 5;
 /** 지역 → 동 → 이름 → 거래 */
 const book = new Map();
+/** 단지 줄의 평균을 대조할 2024-01-01 부터의 모든 매매 */
+const since2024 = new Map();
 const child = (map, k, make) => { if (!map.has(k)) map.set(k, make()); return map.get(k); };
 await seoulTrades(args.seoulSales.split(','), args.seoulRents.split(','), (region, dong, name, day, where, kind, item, year) => {
+  if (kind === 'sales' && day >= '2024-01-01' && day <= args.asof) child(since2024, `${region}|${dong}|${name}`, () => []).push({ day, ...item });
   if (day < period.from || day > period.to) return;
   const e = child(child(child(book, region, () => new Map()), dong, () => new Map()), name, () => ({ sales: [], rents: [], lots: new Set(), years: new Set() }));
   e[kind].push({ day, ...item }); e.years.add(year); e.lots.add(where ?? '지번 없음');
@@ -41,21 +45,26 @@ for (const [region, old] of Object.entries(reports)) {
     const got = no ? null : comparableRate(trades, period);
     if (!no) {
       checked++;
-      const a = areaSales(trades.sales, period), j = got && [got.area, got.sales, got.rents, got.priceEok, got.depositEok];
+      const a = areaSales(trades.sales, period), j = got;
       if (a.length) { withAreas++; ((areas[region] ??= {})[r[C.dong]] ??= {})[r[C.name]] = j ? [a, j] : [a]; }
     }
     if (!got) { const k = no ?? `같은 면적의 매매·전세가 ${MIN_EACH}건씩 없음`; why[k] = (why[k] ?? 0) + 1; continue; }
-    rated.push({ ...got, apt: r[C.name], dong: r[C.dong] });
+    rated.push({ apt: r[C.name], dong: r[C.dong], pair: got });
   }
-  rated.sort((a, b) => b.rate - a.rate || a.apt.localeCompare(b.apt, 'ko'));
+  rated.sort((a, b) => byRate(a.pair, b.pair) || a.apt.localeCompare(b.apt, 'ko'));
   out[region] = {
     dongs: rows,
-    topJeonseApts: rated.slice(0, TOP).map((x) => ({ apt: x.apt, dong: x.dong, jeonseRate: `${x.rate.toFixed(1)}%`, price: `${x.priceEok.toFixed(2)}억`, deposit: `${x.depositEok.toFixed(2)}억`, area: x.area, sales: x.sales, rents: x.rents })),
+    topJeonseApts: rated.slice(0, TOP),
     reportDate: args.asof, period, compared: rated.length, total,
   };
 }
+const averages = {}; let fixed = 0;
+for (const r of apts.rows) {
+  const v = exactAverage({ fresh: r[C.fresh], tradeCount: r[C.tradeCount], avgPrice: r[C.avgPrice] }, since2024.get(`${r[C.region]}|${r[C.dong]}|${r[C.name]}`) ?? []);
+  if (v !== null) { ((averages[r[C.region]] ??= {})[r[C.dong]] ??= {})[r[C.name]] = v; fixed++; }
+}
 const seoul = Object.values(out).filter((r) => r.period), sum = (f) => seoul.reduce((a, r) => a + f(r), 0);
-const report = { asof: args.asof, period, regions: seoul.length, dongs: sum((r) => r.dongs.length), sales: sum((r) => r.dongs.reduce((a, d) => a + parseInt(d.trades, 10), 0)), complexes: sum((r) => r.total), compared: sum((r) => r.compared), ranked: sum((r) => r.topJeonseApts.length), notCompared: why, identified: checked, withAreaSales: withAreas, historical: Object.keys(out).length - seoul.length };
+const report = { asof: args.asof, period, regions: seoul.length, dongs: sum((r) => r.dongs.length), sales: sum((r) => r.dongs.reduce((a, d) => a + parseInt(d.trades, 10), 0)), complexes: sum((r) => r.total), compared: sum((r) => r.compared), ranked: sum((r) => r.topJeonseApts.length), notCompared: why, identified: checked, withAreaSales: withAreas, exactAverages: fixed, historical: Object.keys(out).length - seoul.length };
 console.log(JSON.stringify(report, null, 1));
 if (args.report) writeJson(args.report, report, 1);
-if (!args.dry) { writeJson(data('district-reports'), out); writeJson(data('benchmarks'), { asof: args.asof, period, min: MIN_EACH, regions: areas }); }
+if (!args.dry) { writeJson(data('district-reports'), out); writeJson(data('benchmarks'), { asof: args.asof, period, min: MIN_EACH, regions: areas, averages }); }

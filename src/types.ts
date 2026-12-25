@@ -1,3 +1,4 @@
+import type { JeonsePair } from './jeonse';
 export interface RawFactor {
   score: number;
   value: string | number;
@@ -69,14 +70,13 @@ export interface DongReportRow {
 
 export interface TopJeonseAptRow {
   apt: string;
-  jeonseRate: string;
-  price: string;
-  deposit: string;
-  /** 아래는 다시 계산한 지역에만 있다: 단지가 있는 동, 견준 전용면적, 그 면적의 매매·전세 건수 */
+  /** 다시 계산한 지역에만 있다: 단지가 있는 동과, 단지 상세(benchmarks.json)와 똑같은 매매·전세 합계 */
   dong?: string;
-  area?: number;
-  sales?: number;
-  rents?: number;
+  pair?: JeonsePair;
+  /** 옛 집계에만 남은 값. 화면에 쓰지 않는다 */
+  jeonseRate?: string;
+  price?: string;
+  deposit?: string;
 }
 
 export interface DistrictReport {
@@ -90,13 +90,15 @@ export interface DistrictReport {
   total?: number;
 }
 
-/** 단지마다 [면적별 매매 [전용㎡, 건수, 평균가(억)][], 면적이 똑같은 매매·전세 [전용㎡, 매매 건수, 전세 건수, 매매 평균, 전세 평균]?] */
-export type ComplexMarks = [[number, number, number][], [number, number, number, number, number]?];
+/** 단지마다 [면적별 매매 [전용㎡, 건수, 평균가(억)][], 면적이 똑같은 매매·전세의 만원 합계?] */
+export type ComplexMarks = [[number, number, number][], JeonsePair?];
 export interface Benchmarks {
   asof: string;
   period: { from: string; to: string };
   min: number;
   regions: Record<string, Record<string, Record<string, ComplexMarks>>>;
+  /** 단지 줄의 모든 면적 평균 가운데, 같은 거래를 정수로 다시 세어 0.01억 바로잡은 값. 줄 자료는 고치지 않는다 */
+  averages?: Record<string, Record<string, Record<string, number>>>;
 }
 
 export interface FlagshipComplex {

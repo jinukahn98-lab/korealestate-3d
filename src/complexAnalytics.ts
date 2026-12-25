@@ -8,6 +8,7 @@
  * 조건에 맞지 않으면 숫자 대신 이유를 돌려준다.
  */
 
+import { jeonseView, type JeonseView } from './jeonse';
 import type { Benchmarks, RealAptComplex } from './types';
 
 export const MIN_SALES = 3;
@@ -32,7 +33,7 @@ export interface ComplexBenchmark {
   region: Result<GroupPrice & { topPct: number }>;
   dong: Result<GroupPrice & { min: number; max: number; positionPct: number | null }>;
   trades: Result<{ rank: number; n: number; topPct: number; tier: 'top' | 'high' | 'mid' | 'low'; label: string }>;
-  jeonse: Result<{ area: number; sales: number; rents: number; price: number; deposit: number; rate: number; gap: number; band: string }>;
+  jeonse: Result<JeonseView>;
   peers: Result<{ area: number; sales: number; price: number; rows: PeerRow[] }>;
   checkpoints: ComplexCheckpoint[];
 }
@@ -91,11 +92,9 @@ export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComp
     if (!marks) out.jeonse = out.peers = no('면적별 거래 자료를 받지 못함');
     else {
       const j = mine?.[1];
-      if (j) {
-        const [area, sales, rents, price, deposit] = j, rate = one((deposit / price) * 100);
-        // 가격이 안 떨어진다는 뜻으로 읽힐 말은 쓰지 않는다
-        out.jeonse = { ok: true, value: { area, sales, rents, price, deposit, rate, gap: Math.round((price - deposit) * 100) / 100, band: rate >= 78 ? '78% 이상 · 보증금 주의' : rate >= 62 ? '62~78%' : rate >= 48 ? '48~62%' : '48% 미만' } };
-      } else out.jeonse = no(`${span}에 면적이 똑같은 매매·전세가 ${marks.min}건씩 없음`);
+      // 비율에 안전·위험 구간을 붙이지 않는다. 그렇게 나눌 근거가 없다
+      if (j) out.jeonse = { ok: true, value: jeonseView(j) };
+      else out.jeonse = no(`${span}에 면적이 똑같은 매매·전세가 ${marks.min}건씩 없음`);
 
       const main = mine?.[0][0];
       if (!main) out.peers = no(`${span}에 한 면적의 매매가 ${marks.min}건 이상 없음`);
@@ -116,7 +115,6 @@ export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComp
     if (out.trades.ok && tier === 'low') checkpoints.push({ kind: 'warn', label: `거래 적음 (${target.tradeCount}건)` });
     if (out.dong.ok && out.dong.value.diffPct >= 18) checkpoints.push({ kind: 'pro', label: `${target.dong} 비교 단지 평균보다 +${out.dong.value.diffPct.toFixed(1)}% (모든 면적)` });
     else if (out.dong.ok && out.dong.value.diffPct <= -12) checkpoints.push({ kind: 'warn', label: `${target.dong} 비교 단지 평균보다 ${out.dong.value.diffPct.toFixed(1)}% · 연식·면적·입지 차이 확인 필요` });
-    if (out.jeonse.ok && out.jeonse.value.rate >= 78) checkpoints.push({ kind: 'warn', label: `전세가율 ${out.jeonse.value.rate.toFixed(1)}% · 보증금 반환 위험 주의` });
   }
 
   // 아래는 다른 단지와 견주지 않는 사실이라 비교 집단과 상관없다. 여러 단지가 섞인 줄은 건축년도도 하나가 아니다.
@@ -125,4 +123,14 @@ export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComp
   else if (age !== null && age >= 30) checkpoints.push({ kind: 'warn', label: `준공 ${age}년차 (${target.buildYear}년) · 수리비와 재건축 여부 확인 필요` });
   out.checkpoints = checkpoints.slice(0, 5);
   return out;
+}
+
+/** 정수로 다시 센 평균을 화면에 쓰는 값에만 덧씌운다. 받은 줄 자료는 그대로다. */
+export function applyAverages(apts: RealAptComplex[], marks: Benchmarks | null | undefined): number {
+  let n = 0;
+  if (marks?.averages) for (const a of apts) {
+    const v = a.fresh ? marks.averages[a.region]?.[a.dong]?.[a.name] : undefined;
+    if (v !== undefined && Math.abs(v - a.avgPrice) < 0.011) { a.avgPrice = v; n++; }
+  }
+  return n;
 }

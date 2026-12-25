@@ -508,13 +508,25 @@ const tests = {
       [`지역 리포트: 서울은 같은 12개월, 이름이 같아도 그 동의 단지로 이동${tail}`, Object.assign(async (page) => {
         const want = REPORTS['서울특별시 강남구'], r = await open(page, '서울특별시 강남구');
         ok(r.kind.join() === 'period,period' && r.rows === want.dongs.length && r.links === 1 && r.dong.includes('2025-11 ~ 2026-10') && r.dong.includes('2026-12-24 신고분') && !r.wide, '동 표', r);
-        ok(r.top.includes('2025-11 ~ 2026-10') && r.top.includes(`${want.compared}곳만`) && r.jumps === 5 && r.cards.every((c) => c[0] === 'BUTTON' && /전용 [\d.]+㎡ · 매매 [\d.]+억\(\d+건\) · 전세/.test(c[1])), '순위', r.cards);
+        ok(r.top.includes('2025-11 ~ 2026-10') && r.top.includes(`${want.compared}곳만`) && r.jumps === 5 && r.cards.every((c) => c[0] === 'BUTTON' && /전용 [\d.]+㎡ · 매매 [\d.]+억\(\d+건\) · 전세 [\d.]+억\(\d+건\) · 차이 -?[\d.]+억/.test(c[1])), '순위', r.cards);
         await page.evaluate(() => document.querySelector('[data-dong-report]').scrollIntoView()); await shot(page, `r14-dong${mobile ? '-m' : ''}`); await page.evaluate(() => document.querySelector('[data-jeonse-top]').scrollIntoView()); await shot(page, `r14-top${mobile ? '-m' : ''}`);
         for (const dong of ['도곡동', '역삼동']) {
           const card = page.locator('.jeonse-card', { hasText: '대우디오빌' }).filter({ hasText: dong }); await card.focus(); await page.keyboard.press('Enter');
           await page.waitForFunction((d) => document.getElementById('d-title').innerText === '대우디오빌' && document.getElementById('d-eyebrow').innerText.includes(d), dong, { timeout: 20000 });
           if (dong === '도곡동') { ok(!(await state(page)).eyebrow.includes('역삼동'), '다른 동으로 이동'); await open(page, '서울특별시 강남구'); }
         }
+      }, { opt: { mobile } })],
+      [`전세가율: 순위표와 상세의 비율·차액·평균·표본·기간이 같고 위험 구간이 없음${tail}`, Object.assign(async (page) => {
+        const want = { 마일스디오빌: '96.4%', '청광플러스원(큐브1차)': '106.0%' };
+        for (const [gu, names] of [['서울특별시 강남구', null], ['서울특별시 강동구', ['청광플러스원(큐브1차)']]]) for (const q of REPORTS[gu].topJeonseApts.filter((x) => !names || names.includes(x.apt))) {
+          await open(page, gu); const top = await page.evaluate(() => document.querySelector('[data-jeonse-top]').innerText), card = page.locator('.jeonse-card').filter({ hasText: q.apt }).filter({ hasText: `${q.dong} ·` }), c = (await card.innerText()).replace(/\s+/g, ' ');
+          const [, area, price, sales, deposit, rents, gap] = c.match(/전용 ([\d.]+)㎡ · 매매 ([\d.]+)억\((\d+)건\) · 전세 ([\d.]+)억\((\d+)건\) · 차이 (-?[\d.]+)억/), rate = await card.locator('[data-rate]').innerText(); ok(!want[q.apt] || rate === want[q.apt], `${q.apt} 순위표`, c);
+          await card.click(); await page.waitForFunction(([n, d]) => document.getElementById('d-title').innerText === n && document.getElementById('d-eyebrow').innerText.includes(d) && document.querySelectorAll('.bench-box').length === 6 && !/받는 중/.test(document.getElementById('complex-benchmark-host').innerText), [q.apt, q.dong], { timeout: 20000 });
+          const r = await bench(page), t = (await state(page)).bench; ok(r.boxes[4] === `매매와 전세의 차이 ${gap}억 매매 ${price}억 · 전세 ${deposit}억` && r.boxes[5] === `전세가율 ${rate} 전용 ${area}㎡ · 매매 ${sales}건 · 전세 ${rents}건`, `${q.apt} 상세가 다름`, [c, r.boxes]);
+          ok(/2025-11 ~ 2026-10/.test(r.basis) && /2025-11 ~ 2026-10/.test(top) && /투자 판단을 뜻하지 않습니다/.test(r.basis) && /투자 판단을 뜻하지 않습니다/.test(top) && /2026-12-24 신고분/.test(r.basis) && /2026-12-24 신고분/.test(top) && !/78%|보증금 주의|반환 위험|62~|48~/.test(t + top) && !r.wide, '기간·출처·문구', [r.basis, top]);
+          if (want[q.apt]) { await page.evaluate(() => document.getElementById('complex-benchmark-host').scrollIntoView()); await shot(page, `r19-${q.apt.slice(0, 2)}${mobile ? '-m' : ''}`); }
+        }
+        await open(page, '서울특별시 강남구'); await page.evaluate(() => document.querySelector('[data-jeonse-top]').scrollIntoView()); await shot(page, `r19-top${mobile ? '-m' : ''}`);
       }, { opt: { mobile } })],
       [`지역 리포트: 멈춘 지역은 과거 집계라 적고 순위와 이동이 없음${tail}`, Object.assign(async (page) => {
         const r = await open(page, '경기도 파주시');

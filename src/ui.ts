@@ -1,6 +1,6 @@
 import { failureText } from './dataset';
 import { loadSubscriptions, maxPriceText, resultText, type OfficialSet, type SubscriptionBook } from './subscriptions';
-import { analyzeComplexBenchmark, AREA_GAP, MIN_SALES } from './complexAnalytics';
+import { analyzeComplexBenchmark, AREA_GAP, MIN_SALES, applyAverages } from './complexAnalytics';
 import {
   FACTOR_MAX,
   GRADE_STYLES,
@@ -37,6 +37,7 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
+import { jeonseView, type JeonseView } from './jeonse';
 import { atLeast, locationFacts, type Fact } from './locationFacts';
 import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
 import { reportSpan, reportTarget } from './districtReport';
@@ -153,6 +154,9 @@ function cheongyakStatus(c: CheongyakItem): string {
   if (isCheongyakClosed(c)) return '마감 · 경쟁률 확인 필요';
   return c.pblanc_start && c.pblanc_start.slice(0, 10) > todayKst() ? '접수 예정' : '접수 기간';
 }
+
+/** 순위표와 단지 상세에 똑같이 붙인다 */
+const JEONSE_NOTE = '전세가율과 차이는 반올림 전 합계로 계산해, 표시된 평균으로 다시 계산한 값과 조금 다를 수 있습니다. 신고된 평균끼리의 비율일 뿐 보증금의 안전이나 투자 판단을 뜻하지 않습니다.';
 
 export class MapUI {
   private mapApp: MapApp;
@@ -312,6 +316,7 @@ export class MapUI {
   public setApts(apts: RealAptComplex[], tradeDate: string, trades: TradeCoverage): void {
     this.aptsStatus = 'ready';
     this.state.sudogwonApts = apts;
+    applyAverages(apts, this.benchmarks);
     this.state.dataDates.trade = tradeDate;
     this.state.trades = trades;
     this.aptsByRegion.clear();
@@ -339,6 +344,7 @@ export class MapUI {
   /** null 이면 받지 못한 것 */
   public setBenchmarks(b: Benchmarks | null): void {
     this.benchmarks = b;
+    applyAverages(this.state.sudogwonApts, b);
     this.refreshOpenDrawer();
   }
 
@@ -1519,7 +1525,7 @@ export class MapUI {
       <div class="tt-grid">
         <span class="tt-k">최근 실거래</span><span class="tt-v">${apt.latestPrice > 0 ? `${apt.latestPrice.toFixed(2)}억 (${fmt(apt.latestArea, 0, '㎡')})` : '—'}</span>
         <span class="tt-k">평균(2024+)</span><span class="tt-v">${fmt(apt.avgPrice || null, 2, '억')}</span>
-        <span class="tt-k">전세가율</span><span class="tt-v">${fmt(apt.jeonseRate, 1, '%')}</span>
+        <span class="tt-k">전세/매매(모든 면적)</span><span class="tt-v">${fmt(apt.jeonseRate, 1, '%')}</span>
         <span class="tt-k">누적 거래량</span><span class="tt-v">${apt.tradeCount.toLocaleString('ko-KR')}건</span>
       </div>
       <div class="tt-sub">점 위치는 동 단위 추정입니다. 누르면 실제 위치를 확인합니다.</div>`;
@@ -2058,8 +2064,8 @@ export class MapUI {
           ${region.ok ? box('구 비교 단지 평균', `${region.value.avg.toFixed(1)}억 ${diff(region.value.diffPct)}`, `${region.value.n}곳 · 모든 면적`) : missing('구 비교 단지 평균', region.why)}
           ${dong.ok ? box('동 비교 단지 평균', `${dong.value.avg.toFixed(1)}억 ${diff(dong.value.diffPct)}`, `${dong.value.n}곳 · 모든 면적`) : missing('동 비교 단지 평균', dong.why)}
           ${trades.ok ? box('거래 수', `<span class="liq-${trades.value.tier}">${trades.value.label}</span> <small>#${trades.value.rank} · 상위 ${trades.value.topPct}%</small>`, `${apt.tradeCount}건 · ${trades.value.n}곳 중`) : missing('거래 수', trades.why)}
-          ${jeonse.ok ? box('매매와 전세의 차이', `${jeonse.value.gap.toFixed(2)}억`, `전용 ${jeonse.value.area}㎡ 평균끼리`) : missing('매매와 전세의 차이', wait(jeonse.why))}
-          ${jeonse.ok ? box('전세가율', `${jeonse.value.rate.toFixed(1)}% <small>${jeonse.value.band}</small>`, `전용 ${jeonse.value.area}㎡ · 매매 ${jeonse.value.sales}건 · 전세 ${jeonse.value.rents}건`) : missing('전세가율', wait(jeonse.why))}
+          ${jeonse.ok ? box('매매와 전세의 차이', `${jeonse.value.gap.toFixed(2)}억`, `매매 ${jeonse.value.price.toFixed(2)}억 · 전세 ${jeonse.value.deposit.toFixed(2)}억`) : missing('매매와 전세의 차이', wait(jeonse.why))}
+          ${jeonse.ok ? box('전세가율', `${jeonse.value.rate.toFixed(1)}%`, `전용 ${jeonse.value.area}㎡ · 매매 ${jeonse.value.sales}건 · 전세 ${jeonse.value.rents}건`) : missing('전세가율', wait(jeonse.why))}
         </div>
 
         ${dong.ok ? `<div class="dong-pos">
@@ -2074,7 +2080,7 @@ export class MapUI {
           </div>`}
         </div>` : ''}
 
-        <div class="data-note" data-average-basis><span>단지 하나로 확인되고 거래를 모두 새로 센 곳끼리만 견줍니다. 가격·거래 순위는 계약일 2024-01-01 ~ ${esc(through)}${nPrice ? `, 가격은 그중 매매 ${MIN_SALES}건 이상인 ${nPrice}곳` : ''}입니다. ${span ? `전세가율과 유사 단지는 계약일 ${esc(span)}입니다. ` : ''}${link}. 최근 한 달 계약은 더 늘 수 있습니다.</span></div>
+        <div class="data-note" data-average-basis><span>단지 하나로 확인되고 거래를 모두 새로 센 곳끼리만 견줍니다. 가격·거래 순위는 계약일 2024-01-01 ~ ${esc(through)}${nPrice ? `, 가격은 그중 매매 ${MIN_SALES}건 이상인 ${nPrice}곳` : ''}입니다. ${span ? `전세가율과 유사 단지는 계약일 ${esc(span)}입니다. ` : ''}${jeonse.ok ? `${JEONSE_NOTE} ` : ''}${link}. 최근 한 달 계약은 더 늘 수 있습니다.</span></div>
         ${cpHtml}
       </div>
 
@@ -2350,8 +2356,8 @@ export class MapUI {
             <div class="kb-val">${fmt(realApt.avgPrice || null, 2, '억')}</div>
           </div>
           <div class="kpi-box">
-            <div class="kb-label">${mixed ? `${mixed}곳 합산 ` : ''}전세 평균 / 전세가율</div>
-            <div class="kb-val">${fmt(realApt.jeonse, 1, '억')} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate != null ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
+            <div class="kb-label">${mixed ? `${mixed}곳 합산 ` : ''}전세 평균 / 매매 평균 대비(2024+ · 모든 면적)</div>
+            <div class="kb-val">${fmt(realApt.jeonse, 2, '억')} <small style="font-size:10px;color:var(--text-muted)">${realApt.jeonseRate != null ? `${realApt.jeonseRate.toFixed(1)}%` : ''}</small></div>
           </div>
           <div class="kpi-box">
             <div class="kb-label">${mixed ? `${mixed}곳 합산 거래량` : '준공 / 거래량'}</div>
@@ -2473,19 +2479,20 @@ export class MapUI {
         : `
       <div data-jeonse-top="period">
         <div class="section-title"><span>전세가율 높은 단지</span><span style="font-weight:500;color:var(--text-muted);white-space:nowrap">${esc(span)}</span></div>
-        <div class="data-note"><span>이 기간에 전용면적이 똑같은 매매와 전세가 각각 3건 이상이고 단지가 하나로 확인된 ${rep.compared ?? 0}곳만 견줬습니다(전체 ${rep.total ?? 0}곳). 새 계약과 갱신 계약을 나누지 않은 평균이며 지금 시세가 아닙니다. ${officialLink}, ${esc(rep.reportDate)} 신고분.</span></div>
+        <div class="data-note"><span>이 기간에 전용면적이 똑같은 매매와 전세가 각각 3건 이상이고 단지가 하나로 확인된 ${rep.compared ?? 0}곳만 견줬습니다(전체 ${rep.total ?? 0}곳). 새 계약과 갱신 계약을 나누지 않은 평균이며 지금 시세가 아닙니다. ${JEONSE_NOTE} ${officialLink}, ${esc(rep.reportDate)} 신고분.</span></div>
         <div class="card-list">
           ${rep.topJeonseApts
             .map((a) => {
               const go = reportTarget(this.state.sudogwonApts, r.region, a);
-              const tag = go ? 'button' : 'div';
+              const tag = go ? 'button' : 'div', j: JeonseView | null = a.pair ? jeonseView(a.pair) : null;
+              if (!j) return '';
               return `
               <${tag} ${go ? `type="button" data-jump-apt-id="${esc(go.id)}"` : ''} class="mini-card jeonse-card${go ? '' : ' disabled'}">
                 <div class="mc-top">
                   <div class="mc-title" style="margin:0">${esc(a.apt)}</div>
-                  <span class="mc-tag" style="color:#ff4d6d;background:rgba(255,77,109,0.12)">${esc(a.jeonseRate)}</span>
+                  <span class="mc-tag" data-rate>${j.rate.toFixed(1)}%</span>
                 </div>
-                <div class="mc-meta" style="margin-top:3px"><span>${esc(a.dong ?? '')} · 전용 ${a.area ?? '—'}㎡ · 매매 ${esc(a.price)}(${a.sales ?? 0}건) · 전세 ${esc(a.deposit)}(${a.rents ?? 0}건)</span>${go ? '<span class="rac-cta">이동 ›</span>' : ''}</div>
+                <div class="mc-meta" style="margin-top:3px"><span>${esc(a.dong ?? '')} · 전용 ${j.area}㎡ · 매매 ${j.price.toFixed(2)}억(${j.sales}건) · 전세 ${j.deposit.toFixed(2)}억(${j.rents}건) · 차이 ${j.gap.toFixed(2)}억</span>${go ? '<span class="rac-cta">이동 ›</span>' : ''}</div>
               </${tag}>`;
             })
             .join('') || '<div class="am-empty">견줄 수 있는 단지가 없습니다.</div>'}

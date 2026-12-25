@@ -14,9 +14,12 @@ export function reportPeriod(asof) {
  */
 export function meanEok(prices, digits = 2) {
   const unit = 10 ** (4 - digits), n = prices.length * unit;
-  const sum = prices.reduce((s, p) => s + Math.round(p * 1e4), 0);
+  const sum = won(prices);
   return Math.floor((2 * sum + n) / (2 * n)) / 10 ** digits;
 }
+
+/** 억 단위 금액의 합계를 만원 정수로 */
+export const won = (prices) => prices.reduce((s, p) => s + Math.round(p * 1e4), 0);
 
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 export const within = (list, p) => list.filter((x) => x.day >= p.from && x.day <= p.to);
@@ -32,6 +35,7 @@ export const MIN_EACH = 3;
 /**
  * 한 단지의 전세가율. 같은 기간에 전용면적(0.01㎡)까지 같은 매매와 전세가 각각 3건 이상 있을 때만 낸다.
  * 그런 면적이 여럿이면 거래가 가장 많은 면적 하나를 쓴다. 다른 면적끼리 견주지 않는다.
+ * 비율을 내지 않고 [면적, 매매 건수, 전세 건수, 매매 합계, 전세 합계](만원)만 돌려준다. 비율은 src/jeonse.ts 한 곳에서 낸다.
  */
 export function comparableRate(trades, period, min = MIN_EACH) {
   const by = new Map(), at = (x) => { const k = Number(x.area).toFixed(2); if (!by.has(k)) by.set(k, { area: Number(k), sales: [], rents: [] }); return by.get(k); };
@@ -39,8 +43,7 @@ export function comparableRate(trades, period, min = MIN_EACH) {
   for (const r of distinct(within(trades.rents, period))) at(r).rents.push(r.deposit);
   const best = [...by.values()].filter((g) => g.area > 0 && g.sales.length >= min && g.rents.length >= min).sort((a, b) => b.sales.length + b.rents.length - a.sales.length - a.rents.length || a.area - b.area)[0];
   if (!best) return null;
-  const price = mean(best.sales), deposit = mean(best.rents);
-  return { area: best.area, sales: best.sales.length, rents: best.rents.length, price, deposit, priceEok: meanEok(best.sales), depositEok: meanEok(best.rents), rate: (deposit / price) * 100 };
+  return [best.area, best.sales.length, best.rents.length, won(best.sales), won(best.rents)];
 }
 
 /** 전용면적 1㎡ 단위(84.97 → 84)로 묶은 매매 [면적, 건수, 평균가(억)]. 기간 안에 min 건 이상인 묶음만, 거래가 많은 순 */
@@ -48,6 +51,17 @@ export function areaSales(sales, period, min = MIN_EACH) {
   const by = new Map();
   for (const s of valid(within(sales, period))) { const k = Math.floor(s.area); by.set(k, [...(by.get(k) ?? []), s.price]); }
   return [...by].filter(([, p]) => p.length >= min).map(([a, p]) => [a, p.length, meanEok(p)]).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+}
+
+/**
+ * 단지 줄의 모든 면적 평균(2024년부터)을 같은 거래로 정확히 다시 낸다. 건수가 같고, 소수로 계산한 값이 줄의 값과 똑같을 때만
+ * 같은 원본·같은 기간으로 보고 고친 값을 준다. 고칠 것이 없거나 확인되지 않으면 null
+ */
+export function exactAverage(row, sales) {
+  const list = valid(sales);
+  if (row.fresh !== 1 || !list.length || list.length !== row.tradeCount || Math.round(mean(list.map((s) => s.price)) * 100) / 100 !== row.avgPrice) return null;
+  const exact = meanEok(list.map((s) => s.price));
+  return exact === row.avgPrice ? null : exact;
 }
 
 /**

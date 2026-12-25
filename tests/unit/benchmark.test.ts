@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { areaSales } from '../../scripts/report-rules.mjs';
-import { analyzeComplexBenchmark, cohort, cohortBlock } from '../../src/complexAnalytics';
+import { analyzeComplexBenchmark, applyAverages, cohort, cohortBlock } from '../../src/complexAnalytics';
 import { loadApts } from '../../src/data';
 import { DistrictIndex } from '../../src/districts';
-import type { Benchmarks, RealAptComplex } from '../../src/types';
+import { reportTarget } from '../../src/districtReport';
+import { jeonseView } from '../../src/jeonse';
+import type { Benchmarks, DistrictReport, RealAptComplex } from '../../src/types';
 
 const read = (n: string) => JSON.parse(readFileSync(new URL(`../../public/data/${n}`, import.meta.url), 'utf8'));
 const marks: Benchmarks = read('benchmarks.json');
@@ -20,7 +22,7 @@ describe('비교 집단', () => {
   ];
   const good = [apt('a'), apt('b', { avgPrice: 20, tradeCount: 30 }), apt('c', { avgPrice: 5, tradeCount: 3 }), apt('적음', { avgPrice: 90, tradeCount: 2 }), apt('다른동', { dong: '개포동', avgPrice: 30, tradeCount: 5 })];
   const all = [...bad, ...good, apt('다른구', { region: '서울특별시 서초구', avgPrice: 99, tradeCount: 99 })];
-  const m = mark(Object.fromEntries([...bad, ...good].map((a) => [a.name, [[[84, 5, a.avgPrice]], [84.9, 5, 5, a.avgPrice, a.avgPrice / 2]]])));
+  const m = mark(Object.fromEntries([...bad, ...good].map((a) => [a.name, [[[84, 5, a.avgPrice]], [84.9, 5, 5, a.avgPrice * 5e4, a.avgPrice * 2.5e4]]])));
 
   it('옛 집계·섞임·동명·공유는 순위, 평균, 최저·최고, 거래, 유사 단지 어디에도 들지 않는다', () => {
     const b = analyzeComplexBenchmark(good[0], all, m);
@@ -78,6 +80,34 @@ describe('배포하는 자료', () => {
     expect([b.cohort, 1 + group.filter((x) => x.avgPrice > a.avgPrice).length]).toEqual([444, 98]);
     expect(value(b.trades)).toMatchObject({ rank: 4, n: 444 }); expect(value(b.region)).toMatchObject({ rank: 67, n: 297 });
     expect(value(b.jeonse)).toMatchObject({ area: 76.79, sales: 43, rents: 225 });
+  });
+
+  it('순위표 125줄은 모두 단지 상세와 합계·비율·차액·표본·기간이 똑같다', () => {
+    const reports: Record<string, DistrictReport> = read('district-reports.json'); let n = 0;
+    for (const [region, r] of Object.entries(reports)) {
+      if (!r.period) continue;
+      const list = apts.filter((a) => a.region === region); expect([r.period, r.reportDate]).toEqual([marks.period, marks.asof]);
+      for (const row of r.topJeonseApts) {
+        const a = reportTarget(list, region, row)!; expect(row.pair).toEqual(marks.regions[region][row.dong!][row.apt][1]);
+        expect([row.apt, value(analyzeComplexBenchmark(a, list, marks).jeonse)]).toEqual([row.apt, jeonseView(row.pair!)]); n++;
+      }
+    }
+    expect(n).toBe(125);
+    expect(value(run(find('마일스디오빌', '논현동')).jeonse)).toEqual({ area: 36.29, sales: 9, rents: 5, price: 3.54, deposit: 3.42, gap: 0.13, rate: 96.4 });
+    expect(value(run(find('청광플러스원(큐브1차)', '길동')).jeonse)).toEqual({ area: 16.68, sales: 3, rents: 6, price: 0.94, deposit: 1, gap: -0.06, rate: 106 });
+  }, 30_000);
+
+  it('바로잡은 평균은 새로 센 67곳에만 0.01억씩 덧씌우고, 줄 자료는 그대로다', () => {
+    const mine = structuredClone(apts), at = (list: RealAptComplex[], n: string, d: string) => list.find((a) => a.name === n && a.dong === d)!.avgPrice;
+    const before = JSON.stringify(raw.rows); expect(applyAverages(mine, marks)).toBe(67); expect(JSON.stringify(raw.rows)).toBe(before); expect(raw.rows.length).toBe(13474);
+    const diff = mine.map((a, i) => Math.round((a.avgPrice - apts[i].avgPrice) * 100)); expect(diff.filter((d) => d !== 0).length).toBe(67); expect(diff.every((d) => d === 0 || d === 1)).toBe(true);
+    expect(mine.every((a, i) => a.avgPrice === apts[i].avgPrice || a.fresh)).toBe(true); expect(at(mine, '은마', '대치동')).toBe(at(apts, '은마', '대치동'));
+    expect(applyAverages(mine, marks)).toBe(67); expect(mine.map((a, i) => Math.round((a.avgPrice - apts[i].avgPrice) * 100))).toEqual(diff); expect(applyAverages(mine, null)).toBe(0);
+  });
+
+  it('비율에 안전·위험 구간이나 경고를 붙이지 않는다', () => {
+    const src = ['complexAnalytics.ts', 'ui.ts', 'jeonse.ts'].map((f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8')).join('\n'); expect(src).not.toMatch(/보증금 주의|반환 위험|78%|62~|48~|깡통/);
+    const b = run(find('청광플러스원(큐브1차)', '길동')); expect(JSON.stringify(b.checkpoints)).not.toMatch(/전세|보증금/); expect(value(b.jeonse)).not.toHaveProperty('band');
   });
 
   it('성원대치2단지·공덕SK리더스뷰·비서울은 비교 값이 없다', () => {

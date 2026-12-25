@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { comparableRate, dongRow, excluded, reportPeriod, meanEok } from '../../scripts/report-rules.mjs';
 import { reportSpan, reportTarget } from '../../src/districtReport';
+import { byRate } from '../../src/jeonse';
 import type { DistrictReport, RealAptComplex } from '../../src/types';
 
 const read = (n: string) => JSON.parse(readFileSync(new URL(`../../${n}`, import.meta.url), 'utf8'));
@@ -27,12 +28,12 @@ describe('기간', () => {
 describe('전세가율', () => {
   const three = (v: number, f: typeof sale | typeof rent, area = 84.9) => ['2026-01-01', '2026-02-01', '2026-03-01'].map((d) => f(d, v, area));
   it('면적이 똑같은 매매와 전세가 3건씩 있을 때만, 같은 기간으로', () => {
-    expect(comparableRate({ sales: three(10, sale), rents: three(6, rent) }, P)).toMatchObject({ area: 84.9, sales: 3, rents: 3, rate: 60 });
+    expect(comparableRate({ sales: three(10, sale), rents: three(6, rent) }, P)).toEqual([84.9, 3, 3, 300000, 180000]);
     expect(comparableRate({ sales: three(10, sale), rents: three(6, rent, 59.9) }, P)).toBeNull();
     expect(comparableRate({ sales: three(10, sale), rents: three(6, rent).slice(1) }, P)).toBeNull();
     expect(comparableRate({ sales: three(10, sale), rents: three(6, rent).map((r) => ({ ...r, day: '2025-10-31' })) }, P)).toBeNull();
     // 큰 면적의 매매와 작은 면적의 전세를 섞지 않는다
-    expect(comparableRate({ sales: [...three(10, sale), ...three(30, sale, 150)], rents: [...three(6, rent), ...three(3, rent, 30)] }, P)?.rate).toBe(60);
+    expect(comparableRate({ sales: [...three(10, sale), ...three(30, sale, 150)], rents: [...three(6, rent), ...three(3, rent, 30)] }, P)).toEqual([84.9, 3, 3, 300000, 180000]);
   });
 
   it('단지가 하나로 확인되지 않으면 넣지 않는다', () => {
@@ -56,7 +57,7 @@ describe('전세가율', () => {
 const apt = (over: Partial<RealAptComplex>) => ({ id: 'a', name: '대우디오빌', region: '서울특별시 강남구', dong: '역삼동', avgPrice: 10, tradeCount: 10, fresh: true, keptWhy: '', mixedCount: 0, standing: 'individual', sameName: 0, ...over }) as RealAptComplex;
 
 describe('이동과 비교', () => {
-  const row = { apt: '대우디오빌', dong: '도곡동', jeonseRate: '', price: '', deposit: '' };
+  const row = { apt: '대우디오빌', dong: '도곡동' };
   it('지역·동·이름이 똑같은 한 단지로만 보낸다', () => {
     const both = [apt({}), apt({ id: 'b', dong: '도곡동' })];
     expect(reportTarget(both, '서울특별시 강남구', row)?.id).toBe('b');
@@ -92,16 +93,15 @@ describe('배포하는 리포트', () => {
   it('순위의 모든 줄이 앱의 확인된 단지 하나로 이어지고, 값이 서로 맞는다', () => {
     let n = 0;
     for (const [region, r] of seoul) {
-      const rates = r.topJeonseApts.map((a) => parseFloat(a.jeonseRate));
-      expect(rates).toEqual([...rates].sort((a, b) => b - a));
+      const pairs = r.topJeonseApts.map((a) => a.pair!); expect(pairs).toEqual([...pairs].sort(byRate));
       for (const a of r.topJeonseApts) {
         const hits = data.rows.filter((x: unknown[]) => x[C.region] === region && x[C.dong] === a.dong && x[C.name] === a.apt);
         expect(hits).toHaveLength(1);
         expect(hits[0][C.fresh]).toBe(1);
         const e = book[region][a.dong!][a.apt];
         expect(Array.isArray(e) && !e[8] && typeof e[9] === 'number' && e[9] > 0).toBe(true);
-        expect(Math.min(a.sales!, a.rents!)).toBeGreaterThanOrEqual(3);
-        expect(Math.abs((parseFloat(a.deposit) / parseFloat(a.price)) * 100 - parseFloat(a.jeonseRate))).toBeLessThan(0.7);
+        expect(Math.min(a.pair![1], a.pair![2])).toBeGreaterThanOrEqual(3);
+        expect(a).not.toHaveProperty('jeonseRate');
         n++;
       }
     }
