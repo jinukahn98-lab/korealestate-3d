@@ -445,7 +445,6 @@ export class MapApp {
       el.innerHTML = `
         <span class="cp-ico">${catEmoji[c.category]}</span>
         <span class="cp-name">${c.name}</span>
-        <span class="cp-meta">${c.maxFloors}F</span>
       `;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();

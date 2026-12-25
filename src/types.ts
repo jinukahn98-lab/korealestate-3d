@@ -106,12 +106,10 @@ export interface FlagshipComplex {
   dong: string;
   lng: number;
   lat: number;
-  households: number | null;
-  maxFloors: number;
+  /** 공식 자료와 대조할 때만 쓴다. 화면에 사실로 적지 않는다 */
   builtYear: number;
   category: 'landmark' | 'reconstruct' | 'mega' | 'luxury' | 'sky';
   tag: string;
-  summary: string;
   radiusMeters: number;
   cameraBearing: number;
   cameraZoom: number;
@@ -280,10 +278,9 @@ export interface RealAptComplex {
   standing: 'individual' | 'shared' | 'unresolved';
   /** 같은 동·같은 이름의 공식 단지 수. 겹치지 않으면 0 */
   sameName: number;
-  /** 전세 거래·세대수는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
+  /** 전세 거래는 원자료에 없으면 null (원자료는 0 으로 적혀 있다) */
   jeonse: number | null;
   jeonseRate: number | null;
-  households: number | null;
   /** 동 단위 추정 좌표로라도 지도에 찍을 수 있는지. 단지의 확정 위치라는 뜻은 아니다. */
   coordUsable: boolean;
 }

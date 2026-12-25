@@ -37,7 +37,8 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
-import { complexFacts, locationFacts, type Fact } from './locationFacts';
+import { atLeast, locationFacts, type Fact } from './locationFacts';
+import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
 import { reportSpan, reportTarget } from './districtReport';
 import {
   buildKakaoMapUrl,
@@ -207,6 +208,8 @@ export class MapUI {
   private reportsFailed = false;
   /** 아직 받는 중이면 undefined, 받지 못했으면 null */
   private benchmarks: Benchmarks | null | undefined;
+  /** 공식 단지 정보. null 이면 받지 못한 것 */
+  private officialBook: OfficialBook | null | undefined;
   private scoreHistoryOpen = false;
   private cykView: 'notices' | 'generals' | 'remainders' | 'collected' = 'notices';
   private cykQuery = '';
@@ -1724,7 +1727,7 @@ export class MapUI {
         const own = '가격·거래량은 실거래 원자료에 적힌 해당 단지명의 거래를 기준으로 합니다.';
         if (!why.campus) return `${who} 어느 자리가 이 단지인지 알려 주는 공식 자료가 없어 표시하지 않습니다. ${own}`;
         const by = { list: '아파트 목록에 한 단지로', city: '공동주택 목록에 한 단지로', ledger: '건축물대장에 같은 이름으로' }[why.campus.by];
-        return `${who} ${why.campus.asOf} 자료의 ${by} 적혀 있습니다(${why.campus.name}). 이 단지만의 위치는 알 수 없어 ${why.campus.point ? '지도에는 단지 전체의 대표 지점만 점선으로 표시하고, ' : ''}점수·주변 시설·로드뷰는 표시하지 않습니다. ${own}`;
+        return `${who} ${why.campus.asOf} 자료의 ${by} 적혀 있습니다(${why.campus.name}). 이 단지만의 위치는 알 수 없어 ${why.campus.point ? '지도에는 단지 전체의 대표 지점만 점선으로 표시하고, ' : ''}주변 시설·로드뷰는 표시하지 않습니다. ${own}`;
       }
       case 'ambiguous':
         return '이름과 동이 같은 위치가 여러 곳 나와 정할 수 없어 표시하지 않습니다.';
@@ -1867,10 +1870,11 @@ export class MapUI {
       { key: 'culture', label: '문화', count: analysis.culture.length },
     ];
 
+    const holes = !analysis.coverage?.read || analysis.coverage.emptyTiles > 0;
     const filterRowHtml = `<div class="am-filter-row">${filters
       .map(
         (fl) =>
-          `<button class="am-fchip ${this.amenityFilter === fl.key ? 'active' : ''}" data-am-filter="${fl.key}">${fl.label} ${fl.count}</button>`
+          `<button class="am-fchip ${this.amenityFilter === fl.key ? 'active' : ''}" data-am-filter="${fl.key}" title="${atLeast(fl.count, holes)}">${fl.label} ${fl.count ? `${fl.count}+` : holes ? '?' : 0}</button>`
       )
       .join('')}</div>`;
 
@@ -1891,7 +1895,7 @@ export class MapUI {
     else if (this.amenityFilter === 'hospital') rows = analysis.hospitals;
     else rows = analysis.culture;
 
-    const SHOWN = 12, more = this.amenityFilter !== 'all' && rows.length > SHOWN ? `<div class="am-empty">${rows.length}곳 가운데 가까운 ${SHOWN}곳입니다.</div>` : '';
+    const SHOWN = 12, more = this.amenityFilter !== 'all' && rows.length > SHOWN ? `<div class="am-empty">지도에 적힌 ${rows.length}곳 가운데 가까운 ${SHOWN}곳입니다.</div>` : '';
     if (this.amenityFilter !== 'all') rows = rows.slice(0, SHOWN);
     const listHtml = rows.length
       ? rows
@@ -1910,7 +1914,7 @@ export class MapUI {
     return `
       <div class="section-title">
         <span>주변 시설</span>
-        <span>직선 1.2km 안</span>
+        <span>직선 1.2km 안 · ${atLeast(filters[0].count, holes)}</span>
       </div>
       ${jobsHtml}
       ${filterRowHtml}
@@ -1983,15 +1987,46 @@ export class MapUI {
     });
   }
 
+  private factRow(f: Fact): string {
+    return `<div class="fact-row" data-fact="${f.key}" data-state="${f.state}"><span class="fact-k">${esc(f.label)}</span><span class="fact-v"><strong>${esc(f.value)}</strong><small>${esc(f.detail)}</small></span></div>`;
+  }
+
+  /** 단지고유번호로 정확히 이은 공식 기록. 지도 위치를 찾지 못했거나 거래 집계가 오래돼도 보인다. */
+  private renderOfficialHtml(): string {
+    const apt = this.selectedRealApt, c = this.selectedComplex, title = '<div class="section-title"><span>단지 공식 정보</span></div>';
+    if (this.officialBook === undefined) return `${title}<div class="data-note" role="status">공식 단지 정보를 받는 중입니다.</div>`;
+    if (!this.officialBook) return `${title}<div class="data-note" data-official-failed><span>공식 단지 정보를 받지 못했습니다. <button type="button" class="mini-btn" data-retry-official>다시 시도</button></span></div>`;
+    const t = apt ? { region: apt.region, dong: apt.dong, name: apt.name, year: apt.buildYear } : { region: c!.region, dong: c!.dong, name: c!.name, year: c!.builtYear };
+    const { book, data } = this.officialBook, r = officialRecord(t, book, data), src = data.source;
+    return `${title}
+      <div class="fact-list" data-official="${r.ok ? 'found' : r.kind}">${complexFacts(apt, r).map((f) => this.factRow(f)).join('')}</div>
+      <div class="data-note" data-official-basis><span>${r.ok
+        ? `<a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.date)} 기준) · ${esc(r.name)} · 단지고유번호 ${esc(r.id)}`
+        : `이 단지의 공식 기록 하나를 정할 수 없어 비워 둡니다. 다른 단지나 전체 단지의 값으로 채우지 않습니다. 대조한 자료: <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.date)} 기준)`}</span></div>`;
+  }
+
+  /** 단지를 처음 고를 때 받는다. 도착하면 그때 보고 있는 단지로 다시 그린다. */
+  private mountOfficial(): void {
+    const host = document.getElementById('official-host');
+    host?.querySelector('[data-retry-official]')?.addEventListener('click', () => { this.officialBook = undefined; this.refreshOfficial(); });
+    if (!host || this.officialBook !== undefined) return;
+    loadOfficialFacts().then((b) => { this.officialBook = b; }, (err) => { console.warn('공식 단지 정보를 불러오지 못했습니다.', err); this.officialBook = null; }).then(() => this.refreshOfficial());
+  }
+
+  private refreshOfficial(): void {
+    const host = document.getElementById('official-host');
+    if (!host || !(this.selectedRealApt || this.selectedComplex)) return;
+    host.innerHTML = this.renderOfficialHtml();
+    this.mountOfficial();
+  }
+
   private renderValuationHtml(analysis: NearbyAnalysis): string {
-    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지·단지 확인표', analysis.status);
-    const row = (f: Fact) => `<div class="fact-row" data-fact="${f.key}" data-state="${f.state}"><span class="fact-k">${esc(f.label)}</span><span class="fact-v"><strong>${esc(f.value)}</strong><small>${esc(f.detail)}</small></span></div>`;
-    const about = this.selectedBuilding ? '' : complexFacts(this.selectedRealApt, this.selectedComplex).map(row).join('');
+    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 확인표', analysis.status);
     const c = analysis.coverage, asof = c?.asof ? `${c.asof} 판` : '판 날짜 미상';
     return `
-      <div class="section-title"><span>입지·단지 확인표</span></div>
-      <div class="fact-list">${locationFacts(analysis).map(row).join('')}${about}</div>
-      <div class="data-note" data-fact-basis><span>단지 대표 지점에서 시설의 지도 표시점까지 직선거리로 잰 값이며 걷는 길이나 정문까지의 거리가 아닙니다. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 지도 자료(OpenFreeMap ${esc(asof)})에서 직선 1.2km 안을 읽었습니다${c ? ` (조각 ${c.tiles}장${c.emptyTiles ? ` 중 ${c.emptyTiles}장은 비어 있음` : ''}, 기록 ${c.read.toLocaleString('ko-KR')}개)` : ''}. 여러 사람이 적는 지도라 빠지거나 옛 기록이 있을 수 있습니다.</span></div>
+      <div class="section-title"><span>입지 확인표</span></div>
+      <div class="fact-list">${locationFacts(analysis).map((f) => this.factRow(f)).join('')}</div>
+      <div class="data-note" data-fact-basis><span>단지 대표 지점에서 시설의 지도 표시점까지 직선거리로 잰 값이며 걷는 길이나 정문까지의 거리가 아닙니다. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 지도 자료(OpenFreeMap ${esc(asof)})에서 직선 1.2km 안을 읽었습니다${c ? ` (조각 ${c.tiles}장${c.emptyTiles ? ` 중 ${c.emptyTiles}장은 비어 있음` : ''}, 기록 ${c.read.toLocaleString('ko-KR')}개)` : ''}. 이름이 적힌 기록만 센 최소 개수입니다. 여러 사람이 적는 지도라 빠지거나 옛 기록이 있을 수 있습니다.</span></div>
     `;
   }
 
@@ -2323,18 +2358,14 @@ export class MapUI {
             <div class="kb-val">${mixed ? '' : `${realApt.buildYear > 1950 ? `${realApt.buildYear}년` : '미상'} · `}${realApt.tradeCount.toLocaleString('ko-KR')}건</div>
           </div>
         </div>
-        <div class="real-apt-note">${this.tradeBasis(realApt)} 전세·세대수·층수는 자료에 없으면 비워 둡니다.</div>
+        <div class="real-apt-note">${this.tradeBasis(realApt)} 전세는 자료에 없으면 비워 둡니다.</div>
       </div>`
       : '';
 
     const complexHeroHtml = complex && r
       ? `
       <div class="complex-hero">
-        <div class="data-note">규모·층수·준공은 앱에 손으로 넣은 값이며 출처 기록이 없습니다.</div>
         <div class="ch-grid">
-          <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '미상'}</div></div>
-          <div class="kpi-box"><div class="kb-label">최고 층수</div><div class="kb-val">${complex.maxFloors}층</div></div>
-          <div class="kpi-box"><div class="kb-label">준공</div><div class="kb-val">${complex.builtYear}년</div></div>
           <div class="kpi-box"><div class="kb-label">${realApt ? `최근 실거래 (${fmt(realApt.latestArea, 0, '㎡')})` : dongMatch && rep ? `${esc(complex.dong)} 평균 (${esc(reportSpan(rep, this.state.trades.through[r.region]))})` : `${esc(r.shortName)} 평균 (${esc(r.quality.month || '월 미상')})`}</div><div class="kb-val" style="color:var(--accent)">${realApt && realApt.latestPrice > 0 ? `${realApt.latestPrice.toFixed(2)}억` : dongMatch ? esc(dongMatch.avgPrice) : fmt(r.avgPrice || null, 1, '억')}</div></div>
         </div>
       </div>`
@@ -2348,6 +2379,7 @@ export class MapUI {
       this.activeAnalysis && isComplexFocused
         ? `<div id="valuation-host">${this.renderValuationHtml(this.activeAnalysis)}</div>`
         : '';
+    const officialHtml = complex || realApt ? `<div id="official-host">${this.renderOfficialHtml()}</div>` : '';
     const areaPricesHtml = isComplexFocused ? `<div id="area-prices-host">${this.renderAreaPricesHtml()}</div>` : '';
     const scenarioHtml = isComplexFocused ? this.renderScenarioHtml() : '';
 
@@ -2386,8 +2418,9 @@ export class MapUI {
       }
 
       this.stopRoadview();
-      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${roadviewHtml}${areaPricesHtml}${benchmarkHtml}${valuationHtml}${scenarioHtml}${nearbyHtml}`;
+      content.innerHTML = `${breadcrumbHtml}${buildingHeroHtml}${realApt ? realAptHeroHtml : ''}${officialHtml}${roadviewHtml}${areaPricesHtml}${benchmarkHtml}${valuationHtml}${scenarioHtml}${nearbyHtml}`;
       this.bindScenario(content);
+      this.mountOfficial();
       const vh = document.getElementById('valuation-host');
       if (vh) this.bindRetry(vh);
       const bh = document.getElementById('complex-benchmark-host');
@@ -2551,6 +2584,7 @@ export class MapUI {
       ${buildingHeroHtml}
       ${complexHeroHtml}
       ${!complex && realApt ? realAptHeroHtml : ''}
+      ${officialHtml}
       ${roadviewHtml}
       ${areaPricesHtml}
       ${benchmarkHtml}
@@ -2561,6 +2595,7 @@ export class MapUI {
     `;
 
     this.bindScenario(content);
+    this.mountOfficial();
     const valHost = document.getElementById('valuation-host');
     if (valHost) this.bindRetry(valHost);
 

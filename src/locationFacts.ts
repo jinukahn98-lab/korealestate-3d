@@ -6,7 +6,6 @@
  * unknown 자료가 비었거나 일부가 비어 왔거나 출처가 없어 알 수 없음
  */
 import type { NearbyAmenity, NearbyAnalysis, SchoolLevel } from './geoAnalysis';
-import type { FlagshipComplex, RealAptComplex } from './types';
 
 export interface Fact { key: string; label: string; state: 'found' | 'none' | 'unknown'; value: string; detail: string }
 
@@ -20,6 +19,9 @@ export const nearestSchool = (schools: NearbyAmenity[], level: SchoolLevel): Nea
 /** distanceM 은 올림한 값이라 300m 를 조금이라도 넘으면 301 이다 */
 export const reach = (d: number): string => (d <= 300 ? '직선 300m 안' : d <= 500 ? '직선 300m 밖, 500m 안' : '직선 500m 밖');
 
+/** 지도에 이름이 적힌 것만 셌으므로 실제 수가 아니라 최소값이다. 0도 '없음'이 아니다. */
+export const atLeast = (n: number, holes = false) => (n ? `최소 ${n.toLocaleString('ko-KR')}곳` : holes ? '알 수 없음' : '지도 기록 없음');
+
 export function locationFacts(a: NearbyAnalysis): Fact[] {
   const c = a.coverage;
   const row = (key: string, label: string, list: NearbyAmenity[], unnamed: number, extra?: (n: NearbyAmenity) => string): Fact => {
@@ -29,7 +31,7 @@ export function locationFacts(a: NearbyAnalysis): Fact[] {
     if (!list.length && holes) return { key, label, state: 'unknown', value: '알 수 없음', detail: holes };
     if (!list.length) return { key, label, state: 'none', value: '지도 기록 없음', detail: [skipped, '실제로 없다고 확인한 것은 아님'].filter(Boolean).join(' · ') };
     const near = list.reduce((x, y) => (y.distanceM < x.distanceM ? y : x));
-    return { key, label, state: 'found', value: `${near.name} ${m(near.distanceM)}`, detail: [extra?.(near), `500m 안 ${within(list, 500)}곳 · 1.2km 안 ${list.length}곳`, skipped, holes && `${holes}, 더 가까운 곳이 빠졌을 수 있음`].filter(Boolean).join(' · ') };
+    return { key, label, state: 'found', value: `${near.name} ${m(near.distanceM)}`, detail: [extra?.(near), `500m 안 ${atLeast(within(list, 500), !!holes)} · 1.2km 안 ${atLeast(list.length, !!holes)}`, skipped, holes && `${holes}, 더 가까운 곳이 빠졌을 수 있음`].filter(Boolean).join(' · ') };
   };
   const u = (k: keyof NonNullable<typeof c>['unnamed']) => c?.unnamed[k] ?? 0;
   const level = (l: SchoolLevel) => a.schools.filter((s) => s.schoolLevel === l);
@@ -52,16 +54,4 @@ export function locationFacts(a: NearbyAnalysis): Fact[] {
       ? { key: 'job', label: '업무지구', state: 'found', value: `${job.hub.short} ${job.distanceKm.toFixed(1)}km`, detail: '이 앱이 정한 기준점까지의 직선거리. 통근 시간이 아님' }
       : { key: 'job', label: '업무지구', state: 'unknown', value: '알 수 없음', detail: '위치 미확인' },
   ];
-}
-
-/** 세대수·층수는 출처가 확인된 자료가 없다. 앱이나 앞 집계에 숫자가 있어도 사실로 쓰지 않고 그렇다고 적는다. */
-export function complexFacts(apt: RealAptComplex | null, flagship: FlagshipComplex | null): Fact[] {
-  const unknown = (key: string, label: string, noted: string | null): Fact => ({ key, label, state: 'unknown', value: '확인된 자료 없음', detail: noted ? `앱에 적힌 값(${noted})은 출처 기록이 없어 쓰지 않음` : '거래 자료에 없는 항목' });
-  const n = (v: number | null | undefined, unit: string) => (v && v > 0 ? `${v.toLocaleString('ko-KR')}${unit}` : null);
-  const built: Fact = apt?.mixedCount
-    ? { key: 'built', label: '건축년도', state: 'unknown', value: '알 수 없음', detail: '여러 단지가 섞인 거래' }
-    : apt && apt.buildYear > 1950
-      ? { key: 'built', label: '건축년도', state: 'found', value: `${apt.buildYear}년`, detail: apt.fresh ? '실거래 신고에 적힌 값' : '실거래 신고에 적힌 값 · 과거 집계' }
-      : unknown('built', '건축년도', n(flagship?.builtYear, '년')?.replace(',', '') ?? null);
-  return [built, unknown('households', '세대수', n(flagship?.households ?? apt?.households, '세대')), unknown('floors', '층수', n(flagship?.maxFloors, '층'))];
 }

@@ -128,7 +128,7 @@ describe('빈 값', () => {
   it('단지의 0 세대·0 전세·빈 면적은 null 이다', async () => {
     serve({ 'sudogwon-apts': { rows: [['은마', '서울특별시 강남구', '대치동', 127.06, 37.49, 1979, 20, '', '2026-07-01', 21, 3, 0, 0, 0]] } });
     const { apts } = await loadApts(geojson, new DistrictIndex(geojson));
-    expect(apts[0]).toMatchObject({ jeonse: null, jeonseRate: null, households: null, latestArea: null });
+    expect(apts[0]).toMatchObject({ jeonse: null, jeonseRate: null, latestArea: null });
   });
   it('지역의 빠진 값은 0이 아니라 — 로 보인다', async () => {
     const r0 = snapshot.regions[0];

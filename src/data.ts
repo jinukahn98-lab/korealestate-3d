@@ -201,7 +201,6 @@ export async function loadApts(
       sameName: Math.max(0, identity[`${row[1]}|${row[2]}|${row[0]}`] ?? 0),
       jeonse: positive(row[11]),
       jeonseRate: positive(row[12]),
-      households: positive(row[13]),
       coordUsable: false,
     })
   );

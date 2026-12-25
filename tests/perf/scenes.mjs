@@ -66,7 +66,7 @@ for (let run = 0; run < runs; run++) for (let i = 0; i < builds.length; i++) {
     await page.waitForSelector('.complex-card[data-apt-id]', { state: 'attached', timeout: 30000 });
     await page.locator('#apt-search').fill(apt);
     await page.locator('.complex-card[data-apt-id]').filter({ hasText: dong }).first().evaluate((el) => el.click(), null, { timeout: 8000 });
-    await page.waitForSelector('.fact-list', { state: 'attached', timeout: 20000 });
+    await page.waitForSelector('#valuation-host .fact-list', { state: 'attached', timeout: 20000 });
     await page.waitForTimeout(3500);
     const cam = await page.evaluate(() => { const m = window.__map, c = m.getCenter(); return { center: [c.lng, c.lat], zoom: 16, pitch: 60, bearing: m.getBearing() }; });
     await page.evaluate(settle, cam);
