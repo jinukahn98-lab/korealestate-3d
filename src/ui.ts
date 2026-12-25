@@ -25,11 +25,10 @@ import {
   type DataDates,
 } from './data';
 import {
+  AMENITY_META,
   reverseGeocodeBuilding,
   straightWalkLabel,
-  type AmenityCategory,
   type AnalysisStatus,
-  type NearbyAmenity,
   type NearbyAnalysis,
   type ReverseGeocodeResult,
 } from './geoAnalysis';
@@ -38,6 +37,7 @@ import { contextFor, describePlace, groupDevelopments, locateDevelopment, type D
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
 import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
+import { AMENITY_KEYS, amenityView, filterAmenities, type AmenityFilter } from './amenities';
 import { areaDeals } from './areaDeals';
 import { INTEREST, INTEREST_ASOF, OFFICIAL_LINKS, scheduleState, type InterestAction, type InterestSource } from './interest';
 import { jeonseView, type JeonseView } from './jeonse';
@@ -184,7 +184,10 @@ export class MapUI {
   private buildingBasis: BuildingBasis | null = null;
   private selectedBuildingMeta: ReverseGeocodeResult | null = null;
   private activeAnalysis: NearbyAnalysis | null = null;
-  private amenityFilter: AmenityCategory | 'all' = 'all';
+  /** 단지를 바꿔도 유지한다 */
+  private amenityFilter: AmenityFilter = 'all';
+  /** 고른 종류의 목록을 끝까지 펼쳤는가 */
+  private amenityAll = false;
   /** 가정 계산기에 직접 넣은 숫자. 단지를 바꾸면 비운다 */
   private scn: Record<'price' | 'deposit' | 'loan' | 'rate', number | null> = { price: null, deposit: null, loan: null, rate: null };
   private mood: TimeOfDay = 'day';
@@ -862,6 +865,7 @@ export class MapUI {
     const bar = document.getElementById('picked-bar')!;
     bar.classList.toggle('hidden', !place);
     document.body.classList.toggle('has-picked', Boolean(place));
+    this.showPoiFocus();
     if (!place) return;
     const { name, label, note, go, canReturn } = describePicked(place);
     document.getElementById('picked-go')!.textContent = go;
@@ -901,8 +905,8 @@ export class MapUI {
   private renderInterest(): void {
     const host = document.getElementById('pane-interest')!, today = todayKst();
     const src = (s: InterestSource) => `<a class="int-src" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span>${s.kind} · ${esc(s.publisher)} · ${esc(s.date)}${s.note && s.kind !== '공식' ? ` (${esc(s.note)})` : ''}</span><strong>${esc(s.title)} ↗</strong>${s.seen ? `<small>조회 ${s.seen.views.toLocaleString('ko-KR')} · 좋아요 ${s.seen.likes.toLocaleString('ko-KR')} (${esc(s.seen.at)}에 본 값)</small>` : ''}</a>`;
-    host.innerHTML = `<div class="data-note" data-interest-basis>${INTEREST_ASOF}에 사람이 고른 주제입니다. 실시간 순위나 인기 순위가 아니며, 차례에 뜻이 없습니다.</div>
-      ${INTEREST.map((c) => `<article class="mini-card int-card" data-interest="${c.id}"><h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p>${c.sources.map(src).join('')}<p class="int-unknown"><b>앱에 없는 것</b> ${esc(c.unknown)}</p>${c.action ? `<button type="button" class="int-go" data-interest-go="${c.id}">${esc(c.action.label)}</button>` : ''}</article>`).join('')}
+    host.innerHTML = `<div class="data-note" data-interest-basis>${INTEREST_ASOF}에 고른 관심 주제 표본입니다. 실시간 순위나 인기 순위가 아니며, 차례에 뜻이 없습니다.</div>
+      ${INTEREST.map((c) => `<article class="mini-card int-card" data-interest="${c.id}"><h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p>${c.sources.map(src).join('') || '<p class="int-guess" data-interest-guess><b>가설</b> 직접 확인한 공개 반응이 없습니다. 궁금해할 만하다고 보고 넣은 주제입니다.</p>'}<p class="int-unknown"><b>앱에 없는 것</b> ${esc(c.unknown)}</p>${c.action ? `<button type="button" class="int-go" data-interest-go="${c.id}">${esc(c.action.label)}</button>` : ''}</article>`).join('')}
       <div class="section-title" style="margin-top:8px"><span>공식 자료</span></div>
       ${OFFICIAL_LINKS.map((s) => `<article class="mini-card int-card" data-official-link>${src(s)}<p>${s.schedule ? `<b>${scheduleState(s.schedule, today)}</b> (공고 날짜 기준) ` : ''}${esc(s.note ?? '')}</p></article>`).join('')}`;
     host.querySelectorAll<HTMLButtonElement>('[data-interest-go]').forEach((b) => b.addEventListener('click', () => this.runInterest(INTEREST.find((c) => c.id === b.dataset.interestGo)!.action!)));
@@ -1671,6 +1675,7 @@ export class MapUI {
   public updateNearbyAnalysis(analysis: NearbyAnalysis): void {
     const before = this.roadviewPosition();
     this.activeAnalysis = analysis;
+    this.showPoiFocus();
     const after = this.roadviewPosition();
     const rvHost = document.getElementById('roadview-host');
     if (rvHost && (!after || before?.lat !== after.lat || before?.lng !== after.lng)) {
@@ -1704,6 +1709,7 @@ export class MapUI {
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
     this.dealArea = null;
+    this.amenityAll = false;
     if (!c) {
       this.openDetailDrawer(null);
       return;
@@ -1728,6 +1734,7 @@ export class MapUI {
     this.activeAnalysis = analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
     this.dealArea = null;
+    this.amenityAll = false;
     if (!apt) {
       this.openDetailDrawer(null);
       return;
@@ -1754,6 +1761,7 @@ export class MapUI {
     this.activeAnalysis = ctx.analysis;
     this.scn = { price: null, deposit: null, loan: null, rate: null };
     this.dealArea = null;
+    this.amenityAll = false;
     this.renderComplexList();
     this.renderRegionList();
     document.body.classList.add('drawer-open');
@@ -1980,75 +1988,42 @@ export class MapUI {
           .join('')}</div>`
       : '';
 
-    const filters: { key: AmenityCategory | 'all'; label: string; count: number }[] = [
-      {
-        key: 'all',
-        label: '전체',
-        count:
-          analysis.stations.length +
-          analysis.schools.length +
-          analysis.parks.length +
-          analysis.retail.length +
-          analysis.hospitals.length +
-          analysis.culture.length,
-      },
-      { key: 'rail', label: '지하철', count: analysis.stations.length },
-      { key: 'school', label: '학교', count: analysis.schools.length },
-      { key: 'park', label: '공원', count: analysis.parks.length },
-      { key: 'retail', label: '상권', count: analysis.retail.length },
-      { key: 'hospital', label: '병원', count: analysis.hospitals.length },
-      { key: 'culture', label: '문화', count: analysis.culture.length },
-    ];
+    const src = analysis.amenities, holes = !src?.read || src.emptyTiles > 0, v = amenityView(src, this.amenityFilter);
+    const label = (k: AmenityFilter) => (k === 'all' ? '전체' : AMENITY_META[k].label);
+    const chips = (['all', ...AMENITY_KEYS] as AmenityFilter[]).map((k) => {
+      const n = filterAmenities(src, k).length, on = k === this.amenityFilter;
+      return `<button type="button" class="am-fchip" data-am-filter="${k}" data-key="am-${k}" aria-pressed="${on}" aria-label="${label(k)}, ${atLeast(n, holes)}"><b>${label(k)}</b><span>${n ? `${n}+` : holes ? '?' : 0}</span></button>`;
+    }).join('');
 
-    const holes = !analysis.coverage?.read || analysis.coverage.emptyTiles > 0;
-    const filterRowHtml = `<div class="am-filter-row">${filters
+    const rows = this.amenityAll ? v.items : v.near, what = label(this.amenityFilter);
+    const listHtml = rows
       .map(
-        (fl) =>
-          `<button class="am-fchip ${this.amenityFilter === fl.key ? 'active' : ''}" data-am-filter="${fl.key}" title="${atLeast(fl.count, holes)}">${fl.label} ${fl.count ? `${fl.count}+` : holes ? '?' : 0}</button>`
-      )
-      .join('')}</div>`;
-
-    let rows: NearbyAmenity[] = [];
-    if (this.amenityFilter === 'all') {
-      rows = [
-        ...analysis.stations.slice(0, 3),
-        ...analysis.schools.slice(0, 5),
-        ...analysis.hospitals.slice(0, 3),
-        ...analysis.parks.slice(0, 3),
-        ...analysis.retail.slice(0, 3),
-        ...analysis.culture.slice(0, 2),
-      ].sort((a, b) => a.distanceM - b.distanceM);
-    } else if (this.amenityFilter === 'rail') rows = analysis.stations;
-    else if (this.amenityFilter === 'school') rows = analysis.schools;
-    else if (this.amenityFilter === 'park') rows = analysis.parks;
-    else if (this.amenityFilter === 'retail') rows = analysis.retail;
-    else if (this.amenityFilter === 'hospital') rows = analysis.hospitals;
-    else rows = analysis.culture;
-
-    const SHOWN = 12, more = this.amenityFilter !== 'all' && rows.length > SHOWN ? `<div class="am-empty">지도에 적힌 ${rows.length}곳 가운데 가까운 ${SHOWN}곳입니다.</div>` : '';
-    if (this.amenityFilter !== 'all') rows = rows.slice(0, SHOWN);
-    const listHtml = rows.length
-      ? rows
-          .map(
-            (item) => `
-            <button class="amenity-row" data-lng="${item.lng}" data-lat="${item.lat}">
+        (item) => `
+            <button type="button" class="amenity-row" data-amenity="${esc(item.id)}" data-category="${item.category}" data-lng="${item.lng}" data-lat="${item.lat}">
               <span class="am-dot" style="background:${item.color}"></span>
               <span class="am-name">${esc(item.name)}</span>
-              <span class="am-lvl" style="color:${item.color}">${esc(item.levelLabel)}</span>
+              <span class="am-lvl">${esc(item.levelLabel)}</span>
               <span class="am-dist">${straightWalkLabel(item)}</span>
             </button>`
-          )
-          .join('')
-      : `<div class="am-empty">반경 1.2km 안에 이름이 적힌 지도 기록이 없습니다. 실제로 없다는 뜻은 아닙니다.</div>`;
+      )
+      .join('');
+    const unnamed = v.unnamed ? ` 이름 없는 기록 ${v.unnamed}곳은 뺐습니다.` : '';
+    const note = v.state === 'found'
+      ? `${v.filter === 'all' ? `종류마다 가까운 곳을 섞어 ${v.items.length}곳 가운데 ${rows.length}곳을 보입니다.` : `지도에 ${what} ${v.items.length}곳을 모두 점으로 찍었고, 이름은 겹치면 일부만 보입니다. 목록은 ${rows.length < v.items.length ? `가까운 ${rows.length}곳` : `${rows.length}곳 모두`}입니다.`}${holes ? ' 지도 조각 일부가 비어 있어 더 있을 수 있습니다.' : ''}${unnamed}`
+      : v.state === 'unknown'
+        ? `둘레의 지도 자료가 비었거나 일부만 와서 ${what} 기록이 있는지 알 수 없습니다.${unnamed}`
+        : `반경 1.2km 안에 이름이 적힌 ${what} 기록이 없습니다. 실제로 없다는 뜻은 아닙니다.${unnamed}`;
+    const more = v.filter !== 'all' && v.items.length > v.near.length ? `<button type="button" class="am-more" data-am-more data-key="am-more" aria-expanded="${this.amenityAll}">${this.amenityAll ? '가까운 곳만' : `${v.items.length}곳 모두 보기`}</button>` : '';
 
     return `
       <div class="section-title">
         <span>주변 시설</span>
-        <span>직선 1.2km 안 · ${atLeast(filters[0].count, holes)}</span>
+        <span>직선 1.2km 안 · ${atLeast(v.items.length, holes)}</span>
       </div>
+      <div class="am-filter-row" role="group" aria-label="지도와 목록에 보일 시설 종류">${chips}</div>
+      <div class="amenity-list" data-am-state="${v.state}">${listHtml}</div>
+      <div class="am-empty" data-am-note>${note} 종류는 지도에 적힌 분류 그대로입니다.</div>${more}
       ${jobsHtml}
-      ${filterRowHtml}
-      <div class="amenity-list">${listHtml}</div>${more}
     `;
   }
 
@@ -2063,16 +2038,32 @@ export class MapUI {
         }
       });
     });
-    container.querySelectorAll<HTMLButtonElement>('.am-fchip').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.amenityFilter = btn.dataset.amFilter as AmenityCategory | 'all';
-        this.mapApp.setAnalysisFilter(this.amenityFilter);
-        if (this.activeAnalysis) {
-          container.innerHTML = this.renderNearbyHtml(this.activeAnalysis);
-          this.bindAmenityClicks(container);
-        }
-      });
-    });
+    container.querySelectorAll<HTMLButtonElement>('.am-fchip').forEach((btn) => btn.addEventListener('click', () => this.setAmenityFilter(btn.dataset.amFilter as AmenityFilter)));
+    container.querySelector('[data-am-more]')?.addEventListener('click', () => { this.amenityAll = !this.amenityAll; this.refreshNearby(); });
+  }
+
+  /** 단추 한 번으로 지도의 점·이름·선과 목록을 그 종류만으로 바꾼다. '전체'는 원래 지도로 되돌린다. */
+  private setAmenityFilter(filter: AmenityFilter): void {
+    this.amenityFilter = filter;
+    this.amenityAll = false;
+    this.mapApp.setAnalysisFilter(filter);
+    this.refreshNearby();
+    this.showPoiFocus();
+  }
+
+  private refreshNearby(): void {
+    const host = document.getElementById('nearby-analysis-host');
+    if (!host || !this.activeAnalysis) return;
+    this.setHost(host, this.renderNearbyHtml(this.activeAnalysis));
+    this.bindAmenityClicks(host);
+  }
+
+  /** 지도에 한 종류만 보이는 동안 그 사실과 되돌리는 단추를 지도 위에 둔다 */
+  private showPoiFocus(): void {
+    const k = this.mapApp.poiFocus, v = amenityView(this.activeAnalysis?.amenities ?? null, k ?? 'all'), waiting = this.activeAnalysis?.status !== 'ready';
+    document.body.classList.toggle('poi-only', !!k);
+    const text = !k ? '' : `${AMENITY_META[k].label}만 표시 · ${waiting ? '찾는 중' : atLeast(v.items.length, v.state === 'unknown' || !!this.activeAnalysis?.amenities?.emptyTiles)}`;
+    for (const id of ['poi-focus-text', 'poi-focus-status']) { const e = document.getElementById(id)!; if (e.textContent !== text) e.textContent = text; }
   }
 
   /** 신고된 매매의 면적별 평균. 추정값이 아니다. */
@@ -2152,7 +2143,7 @@ export class MapUI {
 
   private renderValuationHtml(analysis: NearbyAnalysis): string {
     if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 확인표', analysis.status);
-    const c = analysis.coverage, asof = c?.asof ? `${c.asof} 판` : '판 날짜 미상';
+    const c = analysis.amenities, asof = c?.asof ? `${c.asof} 판` : '판 날짜 미상';
     return `
       <div class="section-title"><span>입지 확인표</span></div>
       <div class="fact-list">${locationFacts(analysis).map((f) => this.factRow(f)).join('')}</div>
@@ -2457,7 +2448,7 @@ export class MapUI {
     const body: Record<(typeof SECTIONS)[number][0], string> = {
       deal: `<div id="deal-host">${this.renderDealHtml()}</div>${p.breadcrumb}${this.fold('area', '1㎡ 단위로 묶은 매매 평균', p.area)}${p.hero ? this.fold('history', '2024년 이후 전체 집계 (모든 면적)', p.hero) : ''}${p.scenario}`,
       compare: p.bench || '<div class="section-title"><span>단지 비교</span></div><div class="data-note">실거래 자료의 단지 하나로 이어지지 않아 견줄 수 없습니다.</div>',
-      place: `${p.building}${p.roadview}${p.valuation}${p.nearby}`,
+      place: `${p.nearby}${p.building}${p.roadview}${p.valuation}`,
       facts: p.official || '<div class="section-title"><span>단지 공식 정보</span></div><div class="data-note">고른 건물이 어느 단지인지 확인되지 않아 비워 둡니다.</div>',
       plans: `${plans ? `<div class="data-note">${esc(where)}에 이어진 자료입니다. 이 단지에 미치는 영향은 확인하지 않았습니다.</div>${plans}` : `<div class="section-title"><span>호재·청약</span></div><div class="data-note" data-no-plans>${esc(where)}에 이어진 개발 사업이나 청약 자료가 앱에 없습니다. 사업이 없다는 뜻은 아닙니다. <button type="button" class="drawer-link-btn" data-open-tab="cyk">청약 자료 보기</button></div>`}${p.macro}`,
     };
@@ -2501,6 +2492,7 @@ export class MapUI {
       if (sel) content.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
     }
     this.markSection();
+    this.showPoiFocus();
     this.renderSourcePill();
   }
 
@@ -3065,6 +3057,12 @@ export class MapUI {
     drawer.addEventListener('scroll', () => this.markSection(), { passive: true });
     for (const ev of ['wheel', 'touchmove', 'keydown']) drawer.addEventListener(ev, () => (this.goal = ''), { passive: true });
     for (const [btn, pop] of [['btn-map-settings', 'map-settings'], ['source-pill', 'source-detail']]) document.getElementById(btn)!.addEventListener('click', () => this.togglePop(btn, pop));
+    document.getElementById('btn-poi-all')!.addEventListener('click', () => {
+      this.setAmenityFilter('all');
+      // 누른 단추가 사라지므로 초점을 같은 뜻의 단추로 옮긴다
+      const chip = document.querySelector<HTMLElement>('[data-am-filter="all"]');
+      (chip?.offsetParent ? chip : document.getElementById('btn-return-picked'))?.focus({ preventScroll: true });
+    });
     document.querySelectorAll('[data-pop-close]').forEach((b) => b.addEventListener('click', () => this.closePop(true)));
     document.addEventListener('pointerdown', (e) => { const t = e.target as Element; if (this.pop && !t.closest?.(`#${this.pop[1]}, #${this.pop[0]}`)) this.closePop(false); });
 

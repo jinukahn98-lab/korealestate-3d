@@ -8,6 +8,8 @@ import { distanceMeters } from './geoAnalysis';
  * 좌표 반경을 덮는 z14 타일을 모두 받은 뒤에만 결과를 돌려준다.
  */
 export interface PoiFeature {
+  /** 지도 타일 기록의 고유 번호 */
+  id?: number | string;
   lng: number;
   lat: number;
   distanceM: number;
@@ -70,9 +72,9 @@ async function readTile(x: number, y: number): Promise<Tile> {
   const layer = new VectorTile(new Pbf(buf)).layers.poi;
   const out: TilePoi[] = [];
   for (let i = 0; layer && i < layer.length; i++) {
-    const { geometry, properties } = layer.feature(i).toGeoJSON(x, y, POI_ZOOM);
+    const { id, geometry, properties } = layer.feature(i).toGeoJSON(x, y, POI_ZOOM);
     if (geometry.type !== 'Point') continue;
-    out.push({ lng: geometry.coordinates[0], lat: geometry.coordinates[1], props: properties ?? {} });
+    out.push({ id, lng: geometry.coordinates[0], lat: geometry.coordinates[1], props: properties ?? {} });
   }
   return { pois: out, empty: false };
 }

@@ -1163,30 +1163,32 @@ html, body {
 .job-chip strong { display: block; font-size: 11px; }
 .job-chip span { color: var(--text-sub); font-variant-numeric: tabular-nums; }
 
-.am-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 7px;
+.am-filter-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.am-fchip { display: grid; align-content: center; justify-items: center; min-height: 44px; padding: 3px 1px; border: 1px solid var(--glass-border); border-radius: 10px; background: transparent; color: var(--text); font: inherit; line-height: 1.25; cursor: pointer; }
+.am-fchip b { font-size: 12px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.am-fchip span { font-size: 11px; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.am-fchip:hover { background: var(--surface-hover); }
+.am-fchip[aria-pressed='true'] { border-color: #0369a1; background: #0369a1; color: #ffffff; }
+.am-fchip[aria-pressed='true'] span { color: #e0f2fe; }
+:is(.am-fchip, .am-more, .amenity-row, .poi-focus button):focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.am-more { width: 100%; min-height: 44px; border: 1px solid var(--glass-border); border-radius: 10px; background: none; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+#nearby-analysis-host { display: flex; flex-direction: column; gap: 8px; }
+.am-empty { line-height: 1.5; word-break: keep-all; color: var(--text-sub); }
+.am-lvl { color: var(--text-sub); }
+.amenity-list:empty { display: none; }
+
+/* 한 종류만 볼 때 지도 위에 두는 안내. 휴대폰은 상세 창을 내렸을 때만 */
+.poi-focus { display: none; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; pointer-events: auto; }
+.poi-focus button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 9px; background: #0369a1; color: #ffffff; font: inherit; font-weight: 700; cursor: pointer; }
+body.poi-only .poi-focus { display: flex; }
+body.poi-only .map-legend { display: none; }
+@media (max-width: 820px) {
+  body.poi-only .poi-focus { display: none; }
+  body.poi-only.drawer-peek:not(.panel-open) .poi-focus { display: flex; }
 }
-.am-fchip {
-  border: 1px solid var(--glass-border);
-  background: transparent;
-  color: var(--text-sub);
-  border-radius: 999px;
-  padding: 3.5px 8px;
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.am-fchip:hover { color: var(--text); background: var(--surface-hover); }
-.am-fchip.active {
-  background: var(--surface-active);
-  color: var(--accent);
-  border-color: rgba(56, 189, 248, 0.45);
-}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.int-guess b { color: #b45309; }
+:root[data-theme='dark'] .int-guess b { color: #fbbf24; }
 
 /* ============== Complex Valuation & 8-Factor Scoring Card ============== */
 

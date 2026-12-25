@@ -14,6 +14,9 @@ describe('관심 주제', () => {
     for (const c of INTEREST) { expect(c.unknown.length).toBeGreaterThan(5); expect(JSON.stringify([c.title, c.summary])).not.toMatch(/순위|인기|1위|추천|화제/); expect(c.sources.length > 0 || c.action).toBeTruthy(); }
     expect(INTEREST.flatMap((c) => c.sources).some((s) => s.kind === '공식')).toBe(false);
   });
+  it('출처가 없는 네 주제만 가설로 남고, 출처 있는 셋과 공식 둘은 따로다', () => {
+    expect(INTEREST.filter((c) => !c.sources.length).map((c) => c.id)).toEqual(['commute', 'asking', 'redevelopment', 'subscription']); expect(OFFICIAL_LINKS.length).toBe(2);
+  });
   it('청약 상태는 공고 날짜로만 정한다', () => {
     const s = OFFICIAL_LINKS.find((x) => x.schedule)!.schedule!;
     expect(['2026-12-25', '2027-01-03', '2027-01-04', '2027-01-06', '2027-01-07', '2027-01-12'].map((d) => scheduleState(s, d))).toEqual(['접수 전', '접수 전', '접수 기간', '접수 기간', '발표 전', '발표일 지남']);

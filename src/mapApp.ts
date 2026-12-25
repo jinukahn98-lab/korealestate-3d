@@ -7,16 +7,14 @@ import {
   LIGHTING_MOODS,
 } from './constants';
 import { loadPoisAround, poiAsof } from './amenityTiles';
+import { amenityLines, amenityPoints, amenityView, readAmenities, type AmenityCategory, type AmenityFilter } from './amenities';
 import { KOREAN_NAME, POI_DENSITY, POI_RANK, tidyBaseLabels } from './mapLabels';
 import { colorForMetric, computeMetricBounds, formatMetricValue, getMetricNormalized } from './data';
 import {
-  collectNearby,
   findNearestJobHubs,
   NEARBY_RADIUS_M,
   makeCircleFeature,
-  type AmenityCategory,
   type AnalysisStatus,
-  type NearbyAmenity,
   type NearbyAnalysis,
 } from './geoAnalysis';
 import type { DevelopmentPlace } from './developments';
@@ -104,7 +102,15 @@ const GRADE_COLORS = {
 
 /** 선택 단지 표식 색. style.css 의 --picked 와 같다 */
 const PICKED_COLOR = '#c2005f';
-const OVERLAY_LAYERS = ['analysis-rings-fill', 'analysis-rings-line', 'analysis-lines-layer'];
+const RING_LAYERS = ['analysis-rings-fill', 'analysis-rings-line'];
+const LINE_LAYERS = ['analysis-lines-layer'];
+/** 한 종류만 볼 때의 점과 이름 */
+const FOCUS_LAYERS = ['amenity-focus-circle', 'amenity-focus-label'];
+/** 한 종류만 볼 때 함께 감추는, 시설 층이 아닌 것 */
+const HIDE_ON_FOCUS = [
+  'school-grounds-fill', 'school-grounds-outline', 'hospital-grounds-fill', 'rail-lines-highlight', 'job-hubs-dot', 'job-hubs-layer',
+  'sudogwon-clusters', 'sudogwon-cluster-count', 'sudogwon-unclustered-dot', 'sudogwon-unclustered-label',
+];
 const DEVELOPMENT_LAYERS = ['area', 'other', 'outline', 'line', 'minor', 'stop', 'stop-name'].map((k) => `development-${k}`);
 
 // 가리킴·선택은 자료를 다시 보내지 않고 도형의 상태만 바꿔 표시한다.
@@ -134,7 +140,11 @@ export class MapApp {
   private highlightDong: string | null = null;
   private analysisTarget: (LocationTarget & { flagshipId?: string; fly: boolean; zoom: number; bearing?: number }) | null = null;
   private analysisAbort: AbortController | null = null;
-  private activeAnalysisFilter: AmenityCategory | 'all' = 'all';
+  private activeAnalysisFilter: AmenityFilter = 'all';
+  /** 한 종류만 보느라 감춘 층의 원래 상태 */
+  private focusHidden = new Map<string, 'visible' | 'none'>();
+  private linesAt = '';
+  private focusAt = '';
   private lastAnalysis: NearbyAnalysis | null = null;
   /** 선택이 바뀔 때마다 올려, 늦게 도착한 이전 단지의 결과를 버린다. */
   private analysisSeq = 0;
@@ -226,6 +236,9 @@ export class MapApp {
     this.keepBasemap();
     this.watchTiles();
     this.map.on('style.load', () => {
+      this.focusHidden.clear();
+      // 층을 새로 만들므로, 같은 자리라도 다시 보이게 한다
+      this.overlayAt = this.linesAt = this.focusAt = '';
       tidyBaseLabels(this.map);
       this.applyLighting();
       this.installSatelliteLayer();
@@ -408,6 +421,7 @@ export class MapApp {
     // 아직 양식을 읽는 중이면 style.load 에서 함께 설치된다.
     if (!this.map.getSource('korea-sigungu')) return;
     this.installSudogwonAptsLayer();
+    this.syncPoiFocus();
     this.syncSelectedAptStyle();
     this.refreshGeoJson();
   }
@@ -461,7 +475,7 @@ export class MapApp {
   }
 
   private syncMarkerVisibility(): void {
-    const show = this.toggles.complexPins && this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD;
+    const show = this.toggles.complexPins && !this.poiFocus && this.map.getZoom() >= COMPLEX_ZOOM_THRESHOLD;
     const next = `${show}|${this.coveredPinId}`;
     if (next === this.markerState) return;
     this.markerState = next;
@@ -1248,6 +1262,10 @@ export class MapApp {
       this.map.addSource('analysis-lines', { type: 'geojson', data: empty });
     }
 
+    if (!this.map.getSource('amenity-focus')) {
+      this.map.addSource('amenity-focus', { type: 'geojson', data: empty });
+    }
+
     const beforeLayer = this.map.getLayer('real-buildings-3d') ? 'real-buildings-3d' : this.findFirstLabelLayer();
 
     if (!this.map.getLayer('analysis-rings-fill')) {
@@ -1291,6 +1309,37 @@ export class MapApp {
           'line-dasharray': [2, 2],
           'line-opacity': 0.9,
         },
+      });
+    }
+    // 점은 언제나 모두 찍고, 이름은 겹치면 가까운 곳부터 남긴다
+    const isDark = this.mood === 'night';
+    if (!this.map.getLayer('amenity-focus-circle')) {
+      this.map.addLayer({
+        id: 'amenity-focus-circle',
+        type: 'circle',
+        source: 'amenity-focus',
+        layout: { visibility: 'none' },
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4.5, 16, 8], 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': isDark ? '#0f172a' : '#ffffff' },
+      });
+    }
+    if (!this.map.getLayer('amenity-focus-label')) {
+      this.map.addLayer({
+        id: 'amenity-focus-label',
+        type: 'symbol',
+        source: 'amenity-focus',
+        layout: {
+          visibility: 'none',
+          'text-field': ['get', 'name'],
+          'text-font': ['Noto Sans Regular'],
+          'text-size': 12.5,
+          'text-variable-anchor': ['top', 'bottom', 'right', 'left'],
+          'text-radial-offset': 0.9,
+          'text-justify': 'auto',
+          'text-max-width': 9,
+          'text-padding': 3,
+          'symbol-sort-key': ['get', 'rank'],
+        },
+        paint: { 'text-color': isDark ? '#f1f5f9' : '#0f172a', 'text-halo-color': isDark ? 'rgba(9, 13, 22, 0.94)' : 'rgba(255, 255, 255, 0.97)', 'text-halo-width': 1.8 },
       });
     }
   }
@@ -1566,44 +1615,88 @@ export class MapApp {
   }
 
   private buildAnalysis(location: ConfirmedLocation | null, around: Around | null, status: AnalysisStatus): NearbyAnalysis {
-    const { lists, unnamed } = collectNearby(around?.pois ?? []);
     return {
       status,
       location,
-      schools: lists.school,
-      stations: lists.rail,
-      parks: lists.park,
-      retail: lists.retail,
-      hospitals: lists.hospital,
-      culture: lists.culture,
+      amenities: status === 'ready' && around ? readAmenities(around, poiAsof()) : null,
       nearestJobs: location ? findNearestJobHubs(location.lat, location.lng, 2) : [],
-      coverage: status === 'ready' && around ? { read: around.pois.length, tiles: around.tiles, emptyTiles: around.emptyTiles, unnamed, asof: poiAsof() } : null,
     };
   }
 
-  public setAnalysisFilter(filter: AmenityCategory | 'all'): void {
+  /** 고른 종류는 단지를 바꾸거나 지도를 옮겨도 그대로 둔다. 새 자료를 받지 않는다. */
+  public setAnalysisFilter(filter: AmenityFilter): void {
+    if (filter === this.activeAnalysisFilter) return;
     this.activeAnalysisFilter = filter;
     this.renderAnalysisOverlay(this.lastAnalysis);
+    if (this.poiFocus && this.lastAnalysis?.status === 'ready') this.frameNearest();
+  }
+
+  /** 지금 지도에 한 종류만 보이는가. 단지를 고르지 않았거나 시설을 못 받았으면 원래 지도를 보인다. */
+  public get poiFocus(): AmenityCategory | null {
+    const f = this.activeAnalysisFilter, s = this.lastAnalysis?.status;
+    return f !== 'all' && this.analysisTarget && (s === 'ready' || s === 'pending') ? f : null;
+  }
+
+  /** 고른 종류가 화면에 하나도 없을 때만, 단지와 가까운 세 곳이 함께 보이게 물러난다. */
+  private frameNearest(): void {
+    const loc = this.lastAnalysis?.location, near = amenityView(this.lastAnalysis?.amenities ?? null, this.activeAnalysisFilter).near.slice(0, 3);
+    if (!loc || !near.length) return;
+    const box = this.map.getContainer(), wide = window.innerWidth >= 1024, bottom = box.clientHeight - (this.sheetHeight() || 40);
+    const seen = near.some((x) => { const p = this.map.project([x.lng, x.lat]); return p.x > (wide ? 320 : 12) && p.x < box.clientWidth - (wide ? 370 : 12) && p.y > 150 && p.y < bottom - 60; });
+    if (seen) return;
+    const b = new maplibregl.LngLatBounds([loc.lng, loc.lat], [loc.lng, loc.lat]);
+    near.forEach((x) => b.extend([x.lng, x.lat]));
+    this.map.fitBounds(b, { padding: 50, bearing: this.map.getBearing(), pitch: Math.min(this.map.getPitch(), 45), maxZoom: this.map.getZoom(), duration: 700 });
+  }
+
+  /** 한 종류만 볼 때 바탕 시설과 다른 단지 표시를 감추고, 풀면 감추기 전 그대로 되돌린다. 길과 건물은 건드리지 않는다. */
+  private syncPoiFocus(): void {
+    if (this.poiFocus) {
+      const poi = this.map.getStyle().layers.filter((l) => 'source-layer' in l && l['source-layer'] === 'poi').map((l) => l.id);
+      for (const id of [...poi, ...HIDE_ON_FOCUS]) {
+        if (this.focusHidden.has(id) || !this.map.getLayer(id)) continue;
+        this.focusHidden.set(id, this.map.getLayoutProperty(id, 'visibility') === 'none' ? 'none' : 'visible');
+        this.map.setLayoutProperty(id, 'visibility', 'none');
+      }
+    } else this.restorePoi();
+    this.syncMarkerVisibility();
+  }
+
+  private restorePoi(): void {
+    for (const [id, was] of this.focusHidden) if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', was);
+    this.focusHidden.clear();
   }
 
   private renderAnalysisOverlay(analysis: NearbyAnalysis | null): void {
     const ringSrc = this.map.getSource('analysis-rings') as maplibregl.GeoJSONSource | undefined;
     const lineSrc = this.map.getSource('analysis-lines') as maplibregl.GeoJSONSource | undefined;
-    if (!ringSrc || !lineSrc) return;
+    const focusSrc = this.map.getSource('amenity-focus') as maplibregl.GeoJSONSource | undefined;
+    if (!ringSrc || !lineSrc || !focusSrc) return;
+    this.syncPoiFocus();
 
     // 자료를 비워도 화면은 작업 스레드가 타일을 다시 만들 때까지 그대로다. 그래서 바로 숨기고,
-    // 새 원은 타일이 준비된 뒤에 보인다. 같은 자리(시설 종류만 바꿀 때)는 숨기지 않는다.
+    // 새 원은 타일이 준비된 뒤에 보인다. 시설 종류만 바꾸면 원은 두고 선과 점만 숨긴다.
     const gen = ++this.overlayGen;
     const at = analysis?.location ? `${analysis.location.lng},${analysis.location.lat}` : '';
     if (at !== this.overlayAt || !at) {
       this.overlayAt = at;
-      showWhenTilesReady(this.map, ['analysis-rings', 'analysis-lines'], OVERLAY_LAYERS, () => at !== '' && this.overlayAt === at);
+      showWhenTilesReady(this.map, ['analysis-rings'], RING_LAYERS, () => at !== '' && this.overlayAt === at);
     }
-    for (const id of OVERLAY_LAYERS) if (this.map.getLayer(id)) this.map.setFilter(id, ['==', ['get', 'gen'], gen]);
+    const kind = at && `${at}|${this.activeAnalysisFilter}`, focusKey = at && this.poiFocus ? kind : '';
+    if (kind !== this.linesAt || !kind) {
+      this.linesAt = kind;
+      showWhenTilesReady(this.map, ['analysis-lines'], LINE_LAYERS, () => kind !== '' && this.linesAt === kind);
+    }
+    if (focusKey !== this.focusAt || !focusKey) {
+      this.focusAt = focusKey;
+      showWhenTilesReady(this.map, ['amenity-focus'], FOCUS_LAYERS, () => focusKey !== '' && this.focusAt === focusKey);
+    }
+    for (const id of [...RING_LAYERS, ...LINE_LAYERS, ...FOCUS_LAYERS]) if (this.map.getLayer(id)) this.map.setFilter(id, ['==', ['get', 'gen'], gen]);
 
     if (!analysis?.location) {
       ringSrc.setData({ type: 'FeatureCollection', features: [] });
       lineSrc.setData({ type: 'FeatureCollection', features: [] });
+      focusSrc.setData({ type: 'FeatureCollection', features: [] });
       return;
     }
 
@@ -1617,36 +1710,9 @@ export class MapApp {
       ],
     });
 
-    const f = this.activeAnalysisFilter;
-    let targets: NearbyAmenity[] = [];
-    if (f === 'all') {
-      targets = [
-        ...analysis.stations.slice(0, 2),
-        ...analysis.schools.slice(0, 3),
-        ...analysis.hospitals.slice(0, 2),
-        ...analysis.parks.slice(0, 2),
-        ...analysis.retail.slice(0, 2),
-        ...analysis.culture.slice(0, 2),
-      ];
-    } else if (f === 'rail') targets = analysis.stations.slice(0, 6);
-    else if (f === 'school') targets = analysis.schools.slice(0, 6);
-    else if (f === 'park') targets = analysis.parks.slice(0, 6);
-    else if (f === 'retail') targets = analysis.retail.slice(0, 6);
-    else if (f === 'hospital') targets = analysis.hospitals.slice(0, 6);
-    else targets = analysis.culture.slice(0, 6);
-
-    const lineFeatures: GeoJSON.Feature[] = targets.map((s) => ({
-      type: 'Feature',
-      properties: { color: s.color, gen },
-      geometry: {
-        type: 'LineString',
-        coordinates: [
-          [lng, lat],
-          [s.lng, s.lat],
-        ],
-      },
-    }));
-    lineSrc.setData({ type: 'FeatureCollection', features: lineFeatures });
+    const view = amenityView(analysis.amenities, this.activeAnalysisFilter);
+    lineSrc.setData(amenityLines(analysis.location, view.near, gen));
+    focusSrc.setData(amenityPoints(this.poiFocus ? view.items : [], gen));
   }
 
   /** 확정된 위치에만 놓는 하나뿐인 선택 표식. 확대·회전해도 크기와 글자가 그대로다. */
@@ -1951,6 +2017,8 @@ export class MapApp {
 
   public setToggles(partial: Partial<LayerToggles>): void {
     this.toggles = { ...this.toggles, ...partial };
+    // 감춰 둔 층을 되돌린 뒤 새 설정을 넣고, 한 종류만 보는 중이면 다시 감춘다
+    this.restorePoi();
     this.native3d.setToggles({
       towers: this.toggles.towers,
       gtxArcs: this.toggles.gtxArcs,
@@ -2022,7 +2090,7 @@ export class MapApp {
         this.map.setLayoutProperty(id, 'visibility', this.toggles.allApts ? 'visible' : 'none');
       }
     }
-    this.syncMarkerVisibility();
+    this.syncPoiFocus();
     if (partial.orbit !== undefined) {
       this.setOrbit(partial.orbit);
     }
