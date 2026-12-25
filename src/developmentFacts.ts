@@ -2,7 +2,7 @@
  * 원자료(D1 development 표)에는 출처·갱신일이 없어, 공개 자료 원문과 대조한 내용만 따로 적는다.
  * 확인하지 못한 항목은 추정하지 않고 비워 둔다. 고칠 때는 CHECKED_AT 과 sources 를 함께 고친다.
  */
-export const CHECKED_AT = '2026-12-24';
+export const CHECKED_AT = '2026-12-25';
 
 export interface DevelopmentFact {
   id: string;
@@ -17,6 +17,8 @@ export interface DevelopmentFact {
   /** 상태·일정이 어느 날짜 기준인지 */
   asOf?: string;
   sources: { label: string; url: string; date: string }[];
+  /** underway: 공사가 시작된 것을 출처로 확인함. 없으면 '그 밖·미확인' */
+  stage?: 'underway';
   /** 노선 개략도 (constants 의 GTX_CORRIDORS id) */
   corridorId?: 'gtx-a' | 'gtx-b' | 'gtx-c';
   /** 원자료 지역 이름보다 좁게 확인된 시군구 */
@@ -31,6 +33,7 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: 'GTX-A 개통',
     name: 'GTX-A',
     level: 'confirmed',
+    stage: 'underway',
     status: '삼성역 구간 보강 공사 중 · 전 구간 미연결',
     schedule: '2027년 5~6월쯤 삼성역 무정차 통과로 전 구간 연결 예정. 완전 개통은 2028년 말로 늦어질 가능성이 큼',
     summary: '파주 운정과 화성 동탄을 잇는 수도권 광역급행철도입니다.',
@@ -43,11 +46,15 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: 'GTX-C 개통',
     name: 'GTX-C',
     level: 'confirmed',
-    status: '2026년 9월 15일 착공 예정으로 발표',
-    schedule: '공사 기간 60개월, 2031년 개통 전망',
+    status: '공사 착수 (2026년 9월 15일) · 토지 보상 절차 진행 중',
+    stage: 'underway',
+    schedule: '공사 기간은 착수일부터 60개월, 개통 목표 2031년. 보상은 2027년 5월쯤 마칠 계획',
     summary: '양주 덕정에서 청량리·삼성·양재를 거쳐 수원·상록수로 이어지는 수도권 광역급행철도입니다.',
-    asOf: '2026-09-14',
-    sources: [{ label: '비즈워치', url: 'https://news.bizwatch.co.kr/article/real_estate/2026/09/14/0015', date: '2026-09-14' }],
+    asOf: '2026-10-26',
+    sources: [
+      { label: 'MTN 머니투데이방송', url: 'https://news.mtn.co.kr/article/2026102616115615731', date: '2026-10-26' },
+      { label: '시사저널e', url: 'https://www.sisajournal-e.com/news/articleView.html?idxno=423713', date: '2026-09-15' },
+    ],
     corridorId: 'gtx-c',
   },
   {
@@ -55,6 +62,7 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: '용산국제업무지구',
     name: '용산국제업무지구',
     level: 'confirmed',
+    stage: 'underway',
     status: '부지 조성 단계 (2025년 11월 기공 발표)',
     schedule: '2028년 말 부지 조성 완료 예정, 이르면 2030년 입주 시작',
     summary: '용산 철도정비창 일대에 업무·주거·상업 시설을 짓는 복합개발입니다.',
@@ -67,6 +75,7 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: '신안산선 복선전철',
     name: '신안산선 복선전철',
     level: 'confirmed',
+    stage: 'underway',
     status: '공사 중 (2026년 9월 말 공정률 75.61%)',
     schedule: '확정된 개통일 없음. 보도는 2028년 개통도 불확실하다고 전함',
     summary: '안산에서 광명을 지나 서울 여의도 방면으로 이어지는 광역철도 사업입니다.',
@@ -140,6 +149,7 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: '대전 도시철도 2호선',
     name: '대전 도시철도 2호선 (트램)',
     level: 'confirmed',
+    stage: 'underway',
     status: '공사 중 (2026년 9월 말 공정률 10.53%)',
     schedule: '개통 목표가 2028년 말에서 2030년 하반기로 늦춰짐',
     summary: '대전 도심 38.8km를 순환하는 노면전차 사업입니다.',
@@ -162,11 +172,12 @@ export const DEVELOPMENT_FACTS: DevelopmentFact[] = [
     rawName: '대구 도시철도 1호선 연장',
     name: '대구 도시철도 1호선 연장',
     level: 'partial',
-    status: '안심~하양 구간은 2024년 12월 개통. 영천 도심 연장은 광역교통계획 반영 단계',
+    status: '안심~하양 구간은 2024년 12월 개통. 영천(도심) 연장(금호~동부)은 제5차 광역교통시행계획의 신규사업',
     schedule: '영천 도심 연장의 개통 시점은 확인되지 않음',
     summary: '원자료가 어느 연장 구간인지는 적혀 있지 않습니다.',
     asOf: '2026-12-22',
     sources: [
+      { label: '제5차 광역교통시행계획 7쪽 (KDI 경제정책자료)', url: 'https://eiec.kdi.re.kr/policy/materialView.do?num=291871&pg=&pp=40&topic=P', date: '2026-12-22' },
       { label: '매일신문', url: 'https://www.imaeil.com/page/view/2026122209481992059', date: '2026-12-22' },
       { label: '쿠키뉴스', url: 'https://www.kukinews.com/article/view/kuk202412200041', date: '2024-12-20' },
     ],

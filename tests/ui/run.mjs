@@ -1150,7 +1150,7 @@ for (const n of ['단지 자료 실패 → 다시 시도', '첫 자료가 두 �
 const dev = (page) => page.evaluate(async () => {
   const m = window.__map, src = m.getSource('development-focus'), fs = src ? (await src.getData()).features : [];
   const of = (p) => fs.filter((f) => f.properties.part === p);
-  const pressed = [...document.querySelectorAll('#dev-list [aria-pressed="true"]')].map((e) => [e.dataset.dev, e.dataset.devRegion ?? null].join('|'));
+  const pressed = [...document.querySelectorAll('#dev-list [data-dev][aria-pressed="true"]')].map((e) => [e.dataset.dev, e.dataset.devRegion ?? null].join('|'));
   return { areas: of('area').length, others: of('other').length, line: of('line').length, stops: of('stop').map((f) => f.properties.name).join(), minor: of('minor').length, shown: !!m.getLayer('development-outline') && m.getLayoutProperty('development-outline', 'visibility') !== 'none', title: document.getElementById('d-title').textContent, eyebrow: document.getElementById('d-eyebrow').textContent, text: document.getElementById('drawer-content').innerText, links: [...document.querySelectorAll('.dev-facts a')].map((a) => a.href), open: document.getElementById('detail-drawer').classList.contains('open'), pressed, card: [...document.querySelectorAll('#dev-list .dev-card.active')].map((e) => e.dataset.devCard).join(), focus: document.activeElement?.id || document.activeElement?.dataset?.dev || document.activeElement?.tagName };
 });
 const devReady = (page) => page.waitForFunction(() => { const m = window.__map; return m.getLayer('development-outline') && m.getLayoutProperty('development-outline', 'visibility') !== 'none' && !m.isMoving() && m.queryRenderedFeatures({ layers: ['development-outline'] }).length; }, null, { timeout: 60000 });
@@ -1162,7 +1162,7 @@ const pickDev = async (page, id, region) => {
 Object.assign(tests, {
   '호재: 12개 사업, GTX-A 네 지역과 GTX-C 구분': async (page) => {
     await devTab(page);
-    const list = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#dev-list .dev-card')].map((e) => e.dataset.devCard), a: [...document.querySelectorAll('[data-dev-card="gtx-a"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort(), c: [...document.querySelectorAll('[data-dev-card="gtx-c"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort() }));
+    const list = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#dev-list .dev-card')].map((e) => e.dataset.devCard).filter((k) => !k.startsWith('plan5:')), a: [...document.querySelectorAll('[data-dev-card="gtx-a"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort(), c: [...document.querySelectorAll('[data-dev-card="gtx-c"] [data-dev-region]')].map((e) => e.dataset.devRegion).sort() }));
     ok(list.cards.length === 12 && new Set(list.cards).size === 12, '사업 수', list.cards); ok(list.a.join() === '경기도 성남시,경기도 화성시,서울특별시 강남구,서울특별시 서초구', 'GTX-A 지역', list.a); ok(list.c.join() === '경기도 수원시,서울특별시 강동구,서울특별시 송파구', 'GTX-C 지역', list.c);
     await pickDev(page, 'gtx-a'); let s = await dev(page); ok(s.areas === 6 && s.line === 1 && s.card === 'gtx-a' && s.eyebrow.includes('4곳'), 'GTX-A 전체', s);
     await shot(page, 'dev-gtx-a');
@@ -1199,6 +1199,39 @@ Object.assign(tests, {
     await page.keyboard.press('Escape'); s = await dev(page); ok(!s.open && !s.shown && s.card === '', 'Esc 해제', s);
   },
 });
+const planView = (page) => page.evaluate(() => ({ ids: [...document.querySelectorAll('#dev-list .dev-card')].map((e) => e.dataset.devCard), chips: [...document.querySelectorAll('[data-dev-stage]')].map((b) => b.innerText).join(), on: document.querySelector('[data-dev-stage][aria-pressed=true]').dataset.devStage, note: document.querySelector('[data-dev-meaning]').innerText, titles: [...document.querySelectorAll('#dev-list .mc-title')].map((e) => e.innerText), focus: document.activeElement?.dataset?.key, wide: document.documentElement.scrollWidth - innerWidth, small: [...document.querySelectorAll('[data-dev-stage],[data-dev-sort],#dev-list .dev-main')].map((b) => Math.round(b.getBoundingClientRect().height)).filter((h) => h < (matchMedia('(max-width: 820px)').matches ? 44 : 32)) }));
+const planTests = (mobile) => {
+  const t = mobile ? ' (모바일)' : '', m = mobile ? '-m' : '', opt = { mobile };
+  const panel = (page) => page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); document.querySelector('#panel-tabs [data-tab="dev"]').click(); });
+  const eye = (page) => page.evaluate(() => { const c = window.__map.getCenter(); return [c.lng.toFixed(5), c.lat.toFixed(5), window.__map.getZoom().toFixed(3)].join(); });
+  const still = async (page) => { await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 20000 }); };
+  const open = async (page, id) => { await panel(page); await page.locator(`#dev-list [data-dev="${id}"]`).click(); await page.waitForTimeout(300); return dev(page); };
+  return {
+    [`교통계획: 단계로 거르고 줄 세우며, 전국 수와 실은 수를 나눔${t}`]: Object.assign(async (page) => {
+      await panel(page); let v = await planView(page); ok(v.chips === '전체 56,공사 중 5,계획 확정 30,추가검토 14,그 밖·미확인 7' && v.ids.length === 56 && new Set(v.ids).size === 56 && v.wide <= 0 && !v.small.length && !/개통됨|호재 점수/.test(v.note), '전체', { ...v, ids: v.ids.length, titles: 0 }); await shot(page, `r25-list${m}`);
+      const cover = await page.evaluate(() => __full(document.querySelector('[data-plan-cover]'))); ok(/모두 178개\(광역철도 65, 광역도로 28, 광역BRT 12, 환승센터 50, 환승주차장 11, 공영차고지 12\)/.test(cover) && /신규사업 30개만/.test(cover) && /고시됐는지는 확인하지 않았습니다/.test(cover), '범위', cover);
+      for (const [k, n, re] of [['underway', 5, /개통이나 준공이 아닙니다/], ['adopted', 30, /착공이나 개통이 정해진 것이 아닙니다/], ['review', 14, /확정된 사업이 아닙니다/], ['other', 7, /확인하지 못한/]]) { await page.locator(`[data-dev-stage="${k}"]`).click(); v = await planView(page); ok(v.on === k && v.ids.length === n && re.test(v.note), k, v); if (k === 'underway') ok(v.ids.includes('gtx-c') && !v.ids.some((i) => i.startsWith('plan5:')), '공사 중', v.ids); if (k === 'review') ok(v.ids.includes('plan5:r-sinansan-daebudo') && v.ids.every((i) => i.startsWith('plan5:r-')), '추가검토', v.ids); }
+      await page.locator('[data-dev-stage="adopted"]').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150); v = await planView(page); ok(v.on === 'adopted' && v.focus === 'stage-adopted', '키보드와 초점', v.focus);
+      await page.locator('[data-dev-sort="name"]').click(); v = await planView(page); ok(v.titles[0] === [...v.titles].sort((a, b) => a.localeCompare(b, 'ko'))[0], '이름순', v.titles.slice(0, 3));
+    }, { opt }),
+    [`교통계획: 고르면 설명과 출처만 열고 지도에 선·점을 만들지 않음${t}`]: Object.assign(async (page) => {
+      await still(page); const at = await eye(page); let s = await open(page, 'plan5:gwangmyeong-siheung'); await still(page);
+      ok(s.open && s.title === '광명시흥선' && s.areas === 0 && s.line === 0 && s.minor === 0 && s.stops === '' && !s.shown && s.card === 'plan5:gwangmyeong-siheung' && (await eye(page)) === at, '지도에 아무것도 없음', { ...s, text: 0, at, now: await eye(page) });
+      ok(/국비 투입 없이/.test(s.text) && /구체적인 사업계획을 확정 후 추진/.test(s.text) && /광명~서울/.test(s.text) && /2026-12-22 의결/.test(s.text) && /5쪽/.test(s.text) && /지도에 선이나 점을 그리지 않았습니다/.test(s.text) && /날짜 모두 원문에 없음/.test(s.text) && s.links.join().includes('num=291871'), '설명', s.text); await shot(page, `r25-plan${m}`);
+      s = await open(page, 'plan5:gtx-t2-deokso'); ok(/인천국제공항T2~덕소/.test(s.text) && /수도권 사업으로만/.test(s.text) && !/GTX-[DEF]/.test(s.text), '지역을 짐작하지 않음', s.text);
+      s = await open(page, 'plan5:r-sinansan-daebudo'); ok(/확정된 사업이 아닙니다/.test(s.text) && /신안산선 복선전철'와는 다른 사업/.test(s.text), '추가검토', s.text);
+      await page.evaluate(() => document.querySelector('[data-plan-unlike] [data-dev]').click()); await page.waitForTimeout(400); s = await dev(page); ok(s.title === '신안산선 복선전철' && s.card === 'sinansan-line', '공사 중인 사업으로', s.title);
+      // 예전 사업의 표시가 계획 사업에 남지 않는다
+      s = await open(page, 'plan5:line2-sinjeong-gimpo'); ok(!s.shown && s.areas === 0 && /노선안 및 차량기지 이전 위치/.test(s.text), '앞 사업의 경계가 남음', s); await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await dev(page); ok(!s.open && s.card === '', '닫기', s);
+    }, { opt }),
+    [`교통계획: 지역 상세에는 원문에 이름이 적힌 곳만, 검색에서도 열림${t}`]: Object.assign(async (page) => {
+      const s = await open(page, 'plan5:line2-sinjeong-gimpo'); ok(/양천구/.test(s.text) && /김포시/.test(s.text), '지역', s.text); await page.evaluate(() => [...document.querySelectorAll('#drawer-content [data-open-district]')].find((b) => /양천/.test(b.innerText)).click()); await page.waitForTimeout(600);
+      let r = await page.evaluate(() => [...document.querySelectorAll('#drawer-content [data-region-plans] [data-dev-card]')].map((e) => e.dataset.devCard)); ok(r.join() === 'plan5:line2-sinjeong-gimpo', '양천구', r); await page.evaluate(() => document.querySelector('[data-region-plans] [data-dev]').click()); await page.waitForTimeout(300); ok((await dev(page)).title === '서울2호선 신정지선 김포 연장', '지역에서 열기');
+      await page.evaluate(() => document.getElementById('global-search-trigger').click()); await page.waitForFunction(() => document.activeElement?.id === 'gs-input'); await page.locator('#gs-input').fill('위례신사선'); await page.waitForFunction(() => document.querySelector('.gs-row')); r = await page.evaluate(() => { const x = [...document.querySelectorAll('.gs-row')].find((e) => /하남 연장/.test(e.innerText)); const text = x?.innerText; x?.click(); return text; }); ok(/계획 확정/.test(r ?? ''), '검색 결과', r); await page.waitForTimeout(300); ok((await dev(page)).title === '위례신사선 하남 연장', '검색에서 열기');
+    }, { opt }),
+  };
+};
+Object.assign(tests, planTests(false), planTests(true));
 const mobileTests = {
   '모바일 아래쪽 안내 배치: 세로·가로, 목록과 상세 창 모두 겹침 없음': async (page) => {
     await noMotion(page); const sizes = SIZES.filter(([w]) => w <= 844);

@@ -1,3 +1,4 @@
+import { planTitle, type PlanProject } from './planProjects';
 import { fmt, positive } from './data';
 import type { Development } from './developments';
 import type {
@@ -62,7 +63,9 @@ export type UnifiedSearchItem =
       subtitle: string;
       badge: string;
       meta: string;
-      project: Development;
+      /** 둘 중 하나만 있다 */
+      project?: Development;
+      plan?: PlanProject;
       score: number;
     }
   | {
@@ -126,9 +129,10 @@ export class UnifiedSearchEngine {
     complexes: FlagshipComplex[];
     sudogwonApts: RealAptComplex[];
     projects: Development[];
+    plans?: readonly PlanProject[];
     cheongyak: CheongyakItem[];
   }) {
-    const { regions, complexes, sudogwonApts, projects, cheongyak } = params;
+    const { regions, complexes, sudogwonApts, projects, plans = [], cheongyak } = params;
     const regionMap = new Map<string, EnrichedRegion>();
     regions.forEach((r) => regionMap.set(r.region, r));
 
@@ -298,6 +302,16 @@ export class UnifiedSearchEngine {
         d.name,
         `${d.regions.join(' ')} ${d.rows[0].project_name} ${d.type}`,
         65 + d.impact * 6
+      );
+    }
+
+    for (const p of plans) {
+      const title = planTitle(p), stage = p.stage === 'adopted' ? '계획 확정' : '추가검토';
+      pushEntry(
+        { kind: 'dev', key: `dev:${p.id}`, title, subtitle: `${p.kind} · ${p.areas.length ? p.areas.map(shortRegion).join(', ') : '수도권'}`, badge: '호재', meta: stage, plan: p, score: 0 },
+        title,
+        `${p.areas.join(' ')} ${p.kind} ${stage}`,
+        65
       );
     }
 
