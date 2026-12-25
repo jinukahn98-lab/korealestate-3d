@@ -1,4 +1,4 @@
-import { planTitle, type PlanProject } from './planProjects';
+import { areaLabel, planTitle, type PlanProject } from './planProjects';
 import { fmt, positive } from './data';
 import type { Development } from './developments';
 import type {
@@ -308,9 +308,9 @@ export class UnifiedSearchEngine {
     for (const p of plans) {
       const title = planTitle(p), stage = p.stage === 'adopted' ? '계획 확정' : '추가검토';
       pushEntry(
-        { kind: 'dev', key: `dev:${p.id}`, title, subtitle: `${p.kind} · ${p.areas.length ? p.areas.map(shortRegion).join(', ') : '수도권'}`, badge: '호재', meta: stage, plan: p, score: 0 },
+        { kind: 'dev', key: `dev:${p.id}`, title, subtitle: `${p.kind} · ${p.areas.length ? p.areas.map(areaLabel).join(', ') : p.zone}`, badge: '호재', meta: stage, plan: p, score: 0 },
         title,
-        `${p.areas.join(' ')} ${p.kind} ${stage}`,
+        `${p.zone} ${p.areas.join(' ')} ${p.kind} ${stage}`,
         65
       );
     }

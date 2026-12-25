@@ -2,7 +2,7 @@
  * 자료 출처와 이용 조건. 공식 페이지에 적힌 말을 옮긴 것이며 법률 검토가 아니다.
  * listed 는 페이지에 적힌 조건, rights 는 이 프로젝트가 확인한 정도다. 어느 것도 판매 가능하다는 뜻이 아니다.
  */
-export const REGISTRY_VERSION = '1.2.0';
+export const REGISTRY_VERSION = '1.3.0';
 /** 아래 페이지를 직접 읽은 날 */
 export const CHECKED_ON = '2026-12-25';
 export const SOURCE = Object.freeze({ sale: 'seoul:OA-21275', rent: 'seoul:OA-21276', official: 'data.go.kr:15106861' } as const);
@@ -36,7 +36,7 @@ export const SOURCES: readonly Readonly<SourceEntry>[] = Object.freeze([
   go('15126469', '국토교통부 아파트 매매 실거래가 자료', '국토교통부', 'openapi', null, 'candidate', '전국 매매. 경기·인천을 새로 받을 때의 후보', `지금 값에 쓰지 않음. ${THIRD}`),
   go('15126474', '국토교통부 아파트 전월세 실거래가 자료', '국토교통부', 'openapi', null, 'candidate', '전국 전월세. 경기·인천을 새로 받을 때의 후보', `지금 값에 쓰지 않음. ${THIRD}`),
   go('3050988', '국토교통부 실거래가 정보(내려받는 파일)', '국토교통부', 'fileData', null, 'candidate', '전국 매매·전월세 묶음 파일', `지금 값에 쓰지 않음. ${THIRD}`),
-  { id: 'molit:plan5', name: "제5차 대도시권 광역교통시행계획('26~'30) 보도자료", publisher: '국토교통부 대도시권광역교통위원회', url: 'https://eiec.kdi.re.kr/policy/materialView.do?num=291871&pg=&pp=40&topic=P', asof: '2026-12-22', use: 'app', scope: '수도권 신규·추가검토 사업의 이름과 구간. 분석 모듈에 넣지 않음', listed: '확인하지 않음', licenseUrl: null, rights: 'unverified', note: '이름·구간·주석만 옮기고 계획도 그림은 싣지 않음' },
+  { id: 'molit:plan5', name: "제5차 대도시권 광역교통시행계획('26~'30) 보도자료", publisher: '국토교통부 대도시권광역교통위원회', url: 'https://eiec.kdi.re.kr/policy/materialView.do?num=291871&pg=&pp=40&topic=P', asof: '2026-12-22', use: 'app', scope: '여섯 권역 신규·추가검토 사업의 이름과 구간(5~8쪽). 계속사업 없음. 분석 모듈에 넣지 않음', listed: '확인하지 않음', licenseUrl: null, rights: 'unverified', note: '이름·구간·주석만 옮기고 계획도 그림은 싣지 않음' },
   { id: 'osm', name: 'OpenStreetMap', publisher: 'OpenStreetMap 기여자', url: 'https://www.openstreetmap.org/copyright', asof: null, use: 'app', scope: '지도와 주변 시설. 분석 모듈과 섞지 않는 별도 층', listed: 'ODbL 1.0', licenseUrl: 'https://opendatacommons.org/licenses/odbl/', rights: 'conditional', note: '출처 표시 필요. 고치거나 덧붙인 데이터베이스를 공개하면 같은 조건으로 나눠야 함' },
   { id: 'openfreemap', name: 'OpenFreeMap 타일', publisher: 'OpenFreeMap', url: 'https://openfreemap.org/', asof: null, use: 'app', scope: '지도 타일 전송', listed: '확인하지 않음', licenseUrl: null, rights: 'unverified', note: '자료(ODbL)와 별개로 타일 서비스 약관이 있음' },
   { id: 'local-gov', name: '부평·서해·고양·성남·수원·의왕 공동주택 현황', publisher: '각 시·구', url: 'https://www.data.go.kr/', asof: null, use: 'app', scope: '경기·인천 일부 주소. 파일마다 기준일이 다름', listed: '확인하지 않음', licenseUrl: null, rights: 'unverified', note: '파일마다 따로 확인해야 함' },
