@@ -8,6 +8,16 @@ export function reportPeriod(asof) {
   return { from: day(y - 1, m - 1, 1), to: day(y, m - 1, 0) };
 }
 
+/**
+ * 억 단위 금액의 평균을 만원 정수로 되돌려 정확히 반올림한다(반은 올림). digits 는 억의 소수 자리.
+ * 소수로 나누고 곱하면 0.005억에 딱 걸린 평균이 0.01억 낮게 나온다.
+ */
+export function meanEok(prices, digits = 2) {
+  const unit = 10 ** (4 - digits), n = prices.length * unit;
+  const sum = prices.reduce((s, p) => s + Math.round(p * 1e4), 0);
+  return Math.floor((2 * sum + n) / (2 * n)) / 10 ** digits;
+}
+
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 export const within = (list, p) => list.filter((x) => x.day >= p.from && x.day <= p.to);
 const valid = (sales) => distinct(sales.filter((s) => !s.cancelled));
@@ -15,7 +25,7 @@ const valid = (sales) => distinct(sales.filter((s) => !s.cancelled));
 /** 한 동의 모든 아파트 거래. names 는 단지 이름마다 { sales }. 기간 안에 매매가 없으면 null */
 export function dongRow(dong, names, period) {
   const sales = names.flatMap((e) => valid(within(e.sales, period)));
-  return sales.length ? { dong, avgPrice: `${mean(sales.map((s) => s.price)).toFixed(1)}억`, trades: `${sales.length}건`, avgArea: `${Math.round(mean(sales.map((s) => s.area)))}㎡`, count: sales.length } : null;
+  return sales.length ? { dong, avgPrice: `${meanEok(sales.map((s) => s.price), 1).toFixed(1)}억`, trades: `${sales.length}건`, avgArea: `${Math.round(mean(sales.map((s) => s.area)))}㎡`, count: sales.length } : null;
 }
 
 export const MIN_EACH = 3;
@@ -30,14 +40,14 @@ export function comparableRate(trades, period, min = MIN_EACH) {
   const best = [...by.values()].filter((g) => g.area > 0 && g.sales.length >= min && g.rents.length >= min).sort((a, b) => b.sales.length + b.rents.length - a.sales.length - a.rents.length || a.area - b.area)[0];
   if (!best) return null;
   const price = mean(best.sales), deposit = mean(best.rents);
-  return { area: best.area, sales: best.sales.length, rents: best.rents.length, price, deposit, rate: (deposit / price) * 100 };
+  return { area: best.area, sales: best.sales.length, rents: best.rents.length, price, deposit, priceEok: meanEok(best.sales), depositEok: meanEok(best.rents), rate: (deposit / price) * 100 };
 }
 
 /** 전용면적 1㎡ 단위(84.97 → 84)로 묶은 매매 [면적, 건수, 평균가(억)]. 기간 안에 min 건 이상인 묶음만, 거래가 많은 순 */
 export function areaSales(sales, period, min = MIN_EACH) {
   const by = new Map();
   for (const s of valid(within(sales, period))) { const k = Math.floor(s.area); by.set(k, [...(by.get(k) ?? []), s.price]); }
-  return [...by].filter(([, p]) => p.length >= min).map(([a, p]) => [a, p.length, Math.round(mean(p) * 100) / 100]).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+  return [...by].filter(([, p]) => p.length >= min).map(([a, p]) => [a, p.length, meanEok(p)]).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
 }
 
 /**

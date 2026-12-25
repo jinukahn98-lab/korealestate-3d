@@ -23,7 +23,7 @@ describe('비교 집단', () => {
   const m = mark(Object.fromEntries([...bad, ...good].map((a) => [a.name, [[[84, 5, a.avgPrice]], [84.9, 5, 5, a.avgPrice, a.avgPrice / 2]]])));
 
   it('옛 집계·섞임·동명·공유는 순위, 평균, 최저·최고, 거래, 유사 단지 어디에도 들지 않는다', () => {
-    const b = analyzeComplexBenchmark(good[0], all, m, null);
+    const b = analyzeComplexBenchmark(good[0], all, m);
     expect(cohort(good[0], all).map((a) => a.id)).toEqual(good.map((a) => a.id));
     expect(b.cohort).toBe(5);
     expect(value(b.region)).toEqual({ rank: 3, n: 4, avg: 18, diffPct: -44.5, topPct: 75 });
@@ -35,24 +35,24 @@ describe('비교 집단', () => {
 
   it('조건에 맞지 않는 단지는 이유만 있고 숫자가 하나도 없다', () => {
     const why = ['집계 기간이 다릅니다', '집계 기간이 다릅니다', '합친 값', '2곳이라', '확인되지 않았습니다', '주소를 함께'];
-    bad.forEach((a, i) => { const b = analyzeComplexBenchmark(a, all, m, null); expect(b.blocked).toContain(why[i]); expect([b.region, b.dong, b.trades, b.jeonse, b.peers].some((r) => r.ok)).toBe(false); expect(b.cohort).toBe(0); expect(b.checkpoints.some((c) => /평균|거래|전세/.test(c.label))).toBe(false); });
+    bad.forEach((a, i) => { const b = analyzeComplexBenchmark(a, all, m); expect(b.blocked).toContain(why[i]); expect([b.region, b.dong, b.trades, b.jeonse, b.peers].some((r) => r.ok)).toBe(false); expect(b.cohort).toBe(0); expect(b.checkpoints.some((c) => /평균|거래|전세/.test(c.label))).toBe(false); });
     expect(cohortBlock(apt('경기', { region: '경기도 파주시', fresh: false }), '2026-07-23')).toContain('2026-07-23에 멈춘 과거 집계');
   });
 
   it('거래가 모자라거나 견줄 곳이 없으면 그 항목만 비우고 이유를 적는다', () => {
-    const few = analyzeComplexBenchmark(good[3], all, m, null); expect(few.region).toEqual({ ok: false, why: expect.stringContaining('2건뿐') }); expect(few.dong.ok).toBe(false); expect(value(few.trades).rank).toBe(5);
-    const alone = analyzeComplexBenchmark(good[4], all, m, null); expect(alone.dong).toEqual({ ok: false, why: '개포동에 견줄 단지 없음' }); expect(alone.peers.ok).toBe(false);
-    const wide = analyzeComplexBenchmark(good[0], all, mark({ a: [[[84, 5, 10]]], b: [[[59, 9, 8]]], c: [[[88, 9, 8]]] }), null); expect(wide.peers).toEqual({ ok: false, why: expect.stringContaining('비슷한 면적') }); expect(wide.jeonse.ok).toBe(false);
-    const area = analyzeComplexBenchmark(good[0], all, mark({ a: [[[84, 5, 10]]], b: [[[59, 9, 1], [82, 4, 12]]] }), null); expect(value(area.peers).rows).toMatchObject([{ area: 82, sales: 4, price: 12, diffPct: 20 }]);
-    const none = analyzeComplexBenchmark(good[0], all, null, null); expect(none.peers.ok || none.jeonse.ok).toBe(false); expect(none.region.ok).toBe(true);
+    const few = analyzeComplexBenchmark(good[3], all, m); expect(few.region).toEqual({ ok: false, why: expect.stringContaining('2건뿐') }); expect(few.dong.ok).toBe(false); expect(value(few.trades).rank).toBe(5);
+    const alone = analyzeComplexBenchmark(good[4], all, m); expect(alone.dong).toEqual({ ok: false, why: '개포동에 견줄 단지 없음' }); expect(alone.peers.ok).toBe(false);
+    const wide = analyzeComplexBenchmark(good[0], all, mark({ a: [[[84, 5, 10]]], b: [[[59, 9, 8]]], c: [[[88, 9, 8]]] })); expect(wide.peers).toEqual({ ok: false, why: expect.stringContaining('비슷한 면적') }); expect(wide.jeonse.ok).toBe(false);
+    const area = analyzeComplexBenchmark(good[0], all, mark({ a: [[[84, 5, 10]]], b: [[[59, 9, 1], [82, 4, 12]]] })); expect(value(area.peers).rows).toMatchObject([{ area: 82, sales: 4, price: 12, diffPct: 20 }]);
+    const none = analyzeComplexBenchmark(good[0], all, null); expect(none.peers.ok || none.jeonse.ok).toBe(false); expect(none.region.ok).toBe(true);
   });
 
   it('목록에 없는 단지에 1위를, 견줄 곳이 없는 동에 가짜 범위를 만들지 않는다', () => {
-    const b = analyzeComplexBenchmark(apt('목록밖', { avgPrice: 1 }), good, m, null);
+    const b = analyzeComplexBenchmark(apt('목록밖', { avgPrice: 1 }), good, m);
     expect([b.region, b.dong, b.trades, b.jeonse, b.peers]).toEqual(Array(5).fill({ ok: false, why: '비교 목록에서 이 단지를 찾지 못함' }));
-    const alone = analyzeComplexBenchmark(good[4], all, m, null); expect(JSON.stringify(alone.dong)).not.toMatch(/min|max|rank|\d/);
-    expect(analyzeComplexBenchmark(good[0], [good[0]], m, null)).toMatchObject({ region: { ok: false }, dong: { ok: false }, trades: { ok: false }, peers: { ok: false } });
-    expect(value(analyzeComplexBenchmark(good[0], [good[0], apt('같은값')], m, null).dong)).toMatchObject({ min: 10, max: 10, positionPct: null });
+    const alone = analyzeComplexBenchmark(good[4], all, m); expect(JSON.stringify(alone.dong)).not.toMatch(/min|max|rank|\d/);
+    expect(analyzeComplexBenchmark(good[0], [good[0]], m)).toMatchObject({ region: { ok: false }, dong: { ok: false }, trades: { ok: false }, peers: { ok: false } });
+    expect(value(analyzeComplexBenchmark(good[0], [good[0], apt('같은값')], m).dong)).toMatchObject({ min: 10, max: 10, positionPct: null });
   });
 
   it('면적별 매매는 1㎡ 단위로 묶고 3건 이상, 기간 안만', () => {
@@ -70,7 +70,7 @@ describe('배포하는 자료', () => {
   }, 30_000);
   afterAll(() => vi.unstubAllGlobals());
   const find = (name: string, dong: string) => apts.find((a) => a.name === name && a.dong === dong && a.region.startsWith('서울'))!;
-  const run = (a: RealAptComplex) => analyzeComplexBenchmark(a, apts, marks, null);
+  const run = (a: RealAptComplex) => analyzeComplexBenchmark(a, apts, marks);
 
   it('은마: 506곳이 아니라 확인된 444곳에서, 가격은 3건 이상 297곳에서', () => {
     const a = find('은마', '대치동'), b = run(a), group = cohort(a, apts), old = apts.filter((x) => x.region === a.region && !x.mixedCount);
@@ -94,7 +94,7 @@ describe('배포하는 자료', () => {
     for (const list of byGu.values()) {
       const n = list.filter(strict).length;
       for (const a of list) {
-        const b = analyzeComplexBenchmark(a, list, marks, null);
+        const b = analyzeComplexBenchmark(a, list, marks);
         if (!strict(a)) { if (b.blocked === null) throw new Error(a.name); continue; }
         targets++; if (b.cohort !== n) throw new Error(`${a.name} ${b.cohort} ${n}`);
         if (b.peers.ok) { withPeers++; for (const p of b.peers.value.rows) { peers++; if (!strict(p.apt) || p.apt.id === a.id || p.sales < 3 || Math.abs(p.area - b.peers.value.area) > 3) throw new Error(`${a.name} → ${p.apt.name}`); } }

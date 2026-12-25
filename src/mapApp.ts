@@ -6,17 +6,14 @@ import {
   GRADE_STYLES,
   LIGHTING_MOODS,
 } from './constants';
-import { loadPoisAround, type PoiFeature } from './amenityTiles';
+import { loadPoisAround, poiAsof } from './amenityTiles';
 import { KOREAN_NAME, POI_DENSITY, POI_RANK, tidyBaseLabels } from './mapLabels';
 import { colorForMetric, computeMetricBounds, formatMetricValue, getMetricNormalized } from './data';
 import {
-  AMENITY_META,
-  classifySchool,
-  computeLocationScores,
+  collectNearby,
   findNearestJobHubs,
-  estimateWalkMin,
+  NEARBY_RADIUS_M,
   makeCircleFeature,
-  schoolLevelColor,
   type AmenityCategory,
   type AnalysisStatus,
   type NearbyAmenity,
@@ -38,6 +35,8 @@ import type {
   RealAptComplex,
   TimeOfDay,
 } from './types';
+
+type Around = Awaited<ReturnType<typeof loadPoisAround>>;
 
 export interface BuildingHoverInfo {
   heightMeters: number;
@@ -1450,7 +1449,7 @@ export class MapApp {
     this.cancelAnalysis();
     this.analysisTarget = target;
     this.clearPin();
-    this.lastAnalysis = this.buildAnalysis(null, [], 'pending');
+    this.lastAnalysis = this.buildAnalysis(null, null, 'pending');
     this.renderAnalysisOverlay(null);
     this.notifyPicked();
     return this.lastAnalysis;
@@ -1518,7 +1517,7 @@ export class MapApp {
 
     let analysis: NearbyAnalysis;
     if (found.status !== 'resolved') {
-      analysis = this.buildAnalysis(null, [], found.status === 'error' ? 'location-error' : 'unresolved');
+      analysis = this.buildAnalysis(null, null, found.status === 'error' ? 'location-error' : 'unresolved');
       if (found.status === 'unresolved') analysis.unresolved = found;
       // 단지 전체의 대표 지점은 다른 모양으로만 표시하고, 지도를 옮기거나 시설·로드뷰를 붙이지 않는다.
       const rep = campusPoint(analysis);
@@ -1527,10 +1526,10 @@ export class MapApp {
       // 지도는 위치가 확정된 뒤에만 움직인다. 추정 좌표나 동네 가운데로는 가지 않는다.
       if (target.fly) this.focusOn(found, target.zoom, target.bearing);
       try {
-        analysis = this.buildAnalysis(found, await loadPoisAround(found.lng, found.lat, 1250), 'ready');
+        analysis = this.buildAnalysis(found, await loadPoisAround(found.lng, found.lat, NEARBY_RADIUS_M), 'ready');
       } catch (err) {
         console.warn('주변 시설을 불러오지 못했습니다.', err);
-        analysis = this.buildAnalysis(found, [], 'poi-failed');
+        analysis = this.buildAnalysis(found, null, 'poi-failed');
       }
       if (seq !== this.analysisSeq) return;
       this.showResolvedPosition(found, target);
@@ -1567,121 +1566,19 @@ export class MapApp {
     this.syncMarkerVisibility();
   }
 
-  private buildAnalysis(location: ConfirmedLocation | null, pois: PoiFeature[], status: AnalysisStatus): NearbyAnalysis {
-    const schools: NearbyAmenity[] = [];
-    const stations: NearbyAmenity[] = [];
-    const parks: NearbyAmenity[] = [];
-    const retail: NearbyAmenity[] = [];
-    const hospitals: NearbyAmenity[] = [];
-    const culture: NearbyAmenity[] = [];
-    const seen = new Set<string>();
-
-    // pois 는 가까운 순이라, 같은 이름이 여럿이면 가장 가까운 것만 남는다.
-    for (const { lng: fLng, lat: fLat, distanceM: d, props } of pois) {
-      const cls = String(props.class || '');
-      const sub = String(props.subclass || '');
-      const name = String(props['name:ko'] || props.name || '').trim();
-      if (!name) continue;
-
-      const distM = Math.round(d);
-      const walkMin = estimateWalkMin(distM);
-
-      const isRail =
-        cls === 'rail' ||
-        cls === 'railway' ||
-        cls === 'subway' ||
-        cls === 'tram' ||
-        sub === 'subway' ||
-        sub === 'station' ||
-        sub === 'light_rail' ||
-        sub === 'halt' ||
-        (props.agg_stop != null && name.endsWith('역'));
-
-      const isNonSchool =
-        name.includes('학원') ||
-        name.includes('혁신파크') ||
-        name.includes('교습소') ||
-        name.includes('공부방') ||
-        name.includes('어학원');
-      const isSchool =
-        !isNonSchool &&
-        (cls === 'school' || cls === 'college' || cls === 'kindergarten' || cls === 'university');
-
-      const isPark = cls === 'park' || cls === 'garden' || sub === 'park' || sub === 'garden';
-      const isRetail =
-        cls === 'grocery' ||
-        cls === 'shopping' ||
-        cls === 'marketplace' ||
-        sub === 'supermarket' ||
-        sub === 'department_store' ||
-        sub === 'mall' ||
-        sub === 'marketplace';
-      const isHospital = cls === 'hospital' || cls === 'doctors' || sub === 'hospital' || sub === 'clinic';
-      const isCulture =
-        cls === 'library' ||
-        cls === 'museum' ||
-        cls === 'theatre' ||
-        cls === 'cinema' ||
-        cls === 'stadium' ||
-        cls === 'attraction';
-
-      let cat: AmenityCategory | null = null;
-      if (isRail) cat = 'rail';
-      else if (isSchool) cat = 'school';
-      else if (isHospital) cat = 'hospital';
-      else if (isPark) cat = 'park';
-      else if (isRetail) cat = 'retail';
-      else if (isCulture) cat = 'culture';
-
-      if (!cat) continue;
-      const key = `${cat}:${name}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      if (cat === 'school') {
-        const { level, label } = classifySchool(name, cls, sub);
-        schools.push({
-          name,
-          category: 'school',
-          schoolLevel: level,
-          levelLabel: label,
-          color: schoolLevelColor(level),
-          lng: fLng,
-          lat: fLat,
-          distanceM: distM,
-          walkMin,
-        });
-      } else if (cat === 'rail') {
-        stations.push({ name, category: 'rail', levelLabel: '역', color: AMENITY_META.rail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-      } else if (cat === 'park') {
-        parks.push({ name, category: 'park', levelLabel: '공원', color: AMENITY_META.park.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-      } else if (cat === 'retail') {
-        retail.push({ name, category: 'retail', levelLabel: '상권', color: AMENITY_META.retail.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-      } else if (cat === 'hospital') {
-        hospitals.push({ name, category: 'hospital', levelLabel: '의료', color: AMENITY_META.hospital.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-      } else {
-        culture.push({ name, category: 'culture', levelLabel: '문화', color: AMENITY_META.culture.color, lng: fLng, lat: fLat, distanceM: distM, walkMin });
-      }
-    }
-
-    const nearestJobs = location ? findNearestJobHubs(location.lat, location.lng, 2) : [];
-    const { scores, badges } = computeLocationScores(schools, stations, parks, retail, hospitals, nearestJobs);
-
+  private buildAnalysis(location: ConfirmedLocation | null, around: Around | null, status: AnalysisStatus): NearbyAnalysis {
+    const { lists, unnamed } = collectNearby(around?.pois ?? []);
     return {
       status,
       location,
-      schools: schools.slice(0, 12),
-      stations: stations.slice(0, 8),
-      parks: parks.slice(0, 8),
-      retail: retail.slice(0, 10),
-      hospitals: hospitals.slice(0, 8),
-      culture: culture.slice(0, 8),
-      nearestJobs,
-      scores,
-      badges,
-      hasElementary300m: schools.some((s) => s.schoolLevel === 'elementary' && s.distanceM <= 330),
-      hasSchool500m: schools.some((s) => s.distanceM <= 550),
-      hasStation500m: stations.some((s) => s.distanceM <= 550),
+      schools: lists.school,
+      stations: lists.rail,
+      parks: lists.park,
+      retail: lists.retail,
+      hospitals: lists.hospital,
+      culture: lists.culture,
+      nearestJobs: location ? findNearestJobHubs(location.lat, location.lng, 2) : [],
+      coverage: status === 'ready' && around ? { read: around.pois.length, tiles: around.tiles, emptyTiles: around.emptyTiles, unnamed, asof: poiAsof() } : null,
     };
   }
 

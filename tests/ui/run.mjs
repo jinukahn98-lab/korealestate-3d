@@ -210,7 +210,7 @@ const state = (page) => page.evaluate(() => {
     panos: window.__qa.panos,
   };
 });
-const settle = (page, what = '항목만 더한 값') =>
+const settle = (page, what = '직선거리로 잰 값') =>
   page.waitForFunction((w) => document.getElementById('valuation-host')?.innerText.includes(w), what, { timeout: 60000 });
 const ringCenter = (page) => page.evaluate(() => {
   const d = window.__map.getSource('analysis-rings').serialize().data;
@@ -234,7 +234,7 @@ async function expectResolved(page, at) {
 }
 async function expectHidden(page) {
   const s = await state(page);
-  ok(!/\/ (90|100)/.test(s.val + s.near), '점수가 보임', s.val); ok(!/\d(\.\d+)?\s*억/.test(s.val), '참고 가격이 보임', s.val);
+  ok(!/\/ (90|100)|\d+m|지도 기록 없음/.test(s.val + s.near), '점수가 보임', s.val); ok(!/\d(\.\d+)?\s*억/.test(s.val), '참고 가격이 보임', s.val);
   ok(s.basis === '' && s.detail === 0, '3D 건물 근거가 남음', [s.basis, s.detail]);
   ok(s.amenities === 0, '시설이 보임'); ok(!s.pano, '로드뷰가 보임'); ok(!s.pin, '핀이 보임'); ok(s.rings === 0, '원이 보임');
   ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)), '좌표 링크가 보임', s.links);
@@ -249,7 +249,7 @@ async function expectCampus(page, at, cam, trades) {
   ok(k.pins === 1 && n.campus === 1 && k.label === '공동 단지 대표 지점' && n.aria.includes('위치가 아님') && !k.outline, '대표 지점 표식', [k, n.campus, n.aria]);
   ok(JSON.stringify(k.cam) === JSON.stringify(cam), '지도가 저절로 움직임', [cam, k.cam]);
   ok(k.can && n.go === '대표 지점 보기' && k.aria.includes('대표 지점') && k.note.includes('모릅니다'), '단추 문구', [k, n.go]); ok(n.retry === 0, '다시 시도가 보임');
-  ok(!/\/ (90|100)/.test(s.val + s.near) && !/\d(\.\d+)?\s*억/.test(s.val) && s.amenities === 0 && s.rings === 0 && !s.pano && s.basis === '' && s.detail === 0, '이 단지 것처럼 보이는 값', s);
+  ok(!/\/ (90|100)|\d+m|지도 기록 없음/.test(s.val + s.near) && !/\d(\.\d+)?\s*억/.test(s.val) && s.amenities === 0 && s.rings === 0 && !s.pano && s.basis === '' && s.detail === 0, '이 단지 것처럼 보이는 값', s);
   ok(!s.links.some((l) => /link\/(roadview|map)\//.test(l)) && !/역세권|초품아/.test(s.bench), '좌표 링크·입지 판단', s.links);
   ok(n.body.includes(`${trades}건`) && !n.body.includes('합산') && s.val.includes('해당 단지명의 거래를 기준') && !/이 단지 것만/.test(n.body) && /단지 식별: 한국부동산원 단지고유번호 \d{14} · /.test(s.rv), '거래 건수', n.body.slice(0, 400));
   await page.evaluate(() => document.getElementById('btn-return-picked').click()); await page.waitForTimeout(300); await still(page);
@@ -333,8 +333,8 @@ const tests = {
     await pick(page, '은마', '대치동', '강남구'); await settle(page);
     await page.waitForFunction(() => document.getElementById('building-basis')?.innerText.includes('OpenStreetMap'), null, { timeout: 20000 });
     const s = await state(page);
-    ok(!/강력추천|\(매수 유리\)|고평가|신뢰구간|등급 ·/.test(s.val) && /가격과 맞춰 본 적이 없습니다/.test(s.val) && !/억/.test(s.val), '의견·신뢰도가 보임', s.val.slice(0, 300));
-    ok(/세대수 미상 · 층수 미상/.test(s.val) && /\/ 90/.test(s.val), '빈 값 처리', s.val.slice(0, 400));
+    ok(!/강력추천|\(매수 유리\)|고평가|신뢰구간|등급 ·/.test(s.val) && !/억/.test(s.val), '의견·신뢰도가 보임', s.val.slice(0, 300));
+    ok(/세대수\s*확인된 자료 없음/.test(s.val) && /층수\s*확인된 자료 없음/.test(s.val) && !/\/ \d+|\d점/.test(s.val + s.near), '빈 값 처리', s.val.slice(0, 400));
     ok(/5m로 낮게|높이는 기록된 높이나 층수를 환산/.test(s.basis) && s.detail > 50, '건물 근거', [s.basis, s.detail]);
     const layers = await page.evaluate(() => { const m = window.__map; return { pattern: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-pattern'), op: m.getPaintProperty('real-buildings-3d', 'fill-extrusion-opacity'), base: !!m.getLayer('building-detail') }; });
     ok(!layers.pattern && layers.op === 1 && layers.base, '외벽 무늬', layers);
@@ -542,7 +542,7 @@ const tests = {
         await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); await page.waitForSelector('.ap-row', { timeout: 20000 });
         const r = await area(page);
         ok(JSON.stringify(r.rows) === JSON.stringify([['76', '전용 76㎡대 매매 43건 32.84억'], ['84', '전용 84㎡대 매매 23건 37.00억']]), '면적별 평균', r); ok(/2025-11 ~ 2026-10/.test(r.text) && /2026-12-24 신고분/.test(r.text) && r.links === 1 && /적정가나 앞으로의 가격이 아닙니다/.test(r.text) && !r.wide, '기간·출처', r);
-        ok(!/(59|93|114)㎡/.test(r.text) && !r.old && !/모델|적정 가격|저평가|매수/.test(r.all), '없는 면적·추정 가격이 보임', r); const s = await state(page); ok(!/억/.test(s.val) && /투자 의견이 아닙니다/.test(s.val), '점수에 가격이 섞임', s.val);
+        ok(!/(59|93|114)㎡/.test(r.text) && !r.old && !/모델|적정 가격|저평가|매수/.test(r.all), '없는 면적·추정 가격이 보임', r); const s = await state(page); ok(!/억/.test(s.val) && !/\d점|\/ \d+/.test(s.val + s.near), '점수나 가격이 섞임', s.val);
         await page.evaluate(() => document.getElementById('area-prices-host').scrollIntoView()); await shot(page, `r16-eunma${mobile ? '-m' : ''}`);
         ok(!(await page.evaluate(() => document.querySelector('.scn-card').open)), '계산기가 열려 있음'); await page.locator('.scn-card summary').focus(); await page.keyboard.press('Enter');
         let c = await calc(page); ok(c.in.length === 4 && c.in.every((v) => v === '') && c.out.every((v) => v === '—') && /실거래 아님/.test(c.text) && !c.wide, '빈 계산기', c);
@@ -563,6 +563,27 @@ const tests = {
           await page.evaluate((v) => document.querySelector(`[data-complex-id="${v}"]`).click(), id); await page.waitForFunction((t) => document.getElementById('d-title').innerText.includes(t), title, { timeout: 20000 }); await page.waitForTimeout(500);
           const r = await area(page); ok(r.rows.length === n && (n || (/이어지지 않았습니다/.test(r.text) && !/타워팰리스1/.test(r.all))), `대표 단지 ${title}`, r);
         }
+      }, { opt: { mobile } })],
+      [`입지 확인표: 거리·개수·출처만 있고 점수·별칭 없음, 자료가 비면 알 수 없음${tail}`, Object.assign(async (page) => {
+        const facts = () => page.evaluate(() => { const h = document.getElementById('valuation-host'), n = document.getElementById('nearby-analysis-host'); return { rows: Object.fromEntries([...h.querySelectorAll('.fact-row')].map((x) => [x.dataset.fact, [x.dataset.state, x.querySelector('strong').innerText, x.querySelector('small').innerText]])), basis: h.querySelector('[data-fact-basis]')?.innerText ?? '', link: h.querySelectorAll('[data-fact-basis] a[href*="openstreetmap.org"]').length, text: h.innerText + n.innerText + document.getElementById('complex-benchmark-host').innerText, bars: document.querySelectorAll('.cscore-hero, .cf-track, .lsc-bar, .nb-badge').length, wide: h.scrollWidth > h.clientWidth || n.scrollWidth > n.clientWidth }; });
+        const pbf = /tiles\.openfreemap\.org\/planet\/.*\/14\/\d+\/\d+\.pbf/;
+        await pick(page, '은마', '대치동', '강남구'); await expectResolved(page, EUNMA); let r = await facts();
+        ok(Object.keys(r.rows).join() === 'rail,elementary,middle,high,park,retail,hospital,culture,job,built,households,floors', '줄', r.rows);
+        ok(/^대치역? \d+m$/.test(r.rows.rail[1]) && /초등학교 \d+m$/.test(r.rows.elementary[1]) && /^직선 (300m 안|300m 밖, 500m 안|500m 밖) · 500m 안 \d+곳 · 1\.2km 안 \d+곳/.test(r.rows.elementary[2]), '역·초등학교', r.rows);
+        ok(r.rows.built[1] === '1979년' && r.rows.households[0] === 'unknown' && r.rows.floors[0] === 'unknown', '단지 사실', r.rows); ok(/OpenFreeMap 20\d\d-\d\d-\d\d 판/.test(r.basis) && /기록 [\d,]+개/.test(r.basis) && r.link === 1, '출처·날짜·범위', r.basis);
+        ok(!r.bars && !r.wide && !/\d점|\/ ?100|\/ ?90|초품아|역세권|학세권|공세권|슬세권|의세권|직주근접|상품성/.test(r.text), '점수·별칭이 남음', r.text.slice(0, 900));
+        await page.evaluate(() => document.getElementById('valuation-host').scrollIntoView()); await shot(page, `r17-facts${mobile ? '-m' : ''}`); await page.evaluate(() => document.getElementById('nearby-analysis-host').scrollIntoView()); await shot(page, `r17-near${mobile ? '-m' : ''}`);
+        await page.locator('.am-fchip[data-am-filter=school]').click(); ok(await page.evaluate(() => { const n = Number(document.querySelector('.am-fchip.active').innerText.match(/\d+/)[0]), shown = document.querySelectorAll('.amenity-row').length; return shown === Math.min(12, n); }), '목록 수');
+        await page.route(pbf, (q) => q.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' })); await pick(page, '신동아', '수서동', '강남구'); await page.waitForFunction(() => document.getElementById('d-title').innerText === '신동아' && document.querySelector('.fact-row'), null, { timeout: 60000 }); r = await facts();
+        ok(!Object.values(r.rows).some((x) => x[0] === 'none') && r.rows.rail[0] === 'unknown' && /장 중 \d장이 비어 있음/.test(r.rows.rail[2]) && /빠졌을 수 있음/.test(r.rows.retail[2]) && /\d장은 비어 있음/.test(r.basis), '일부만 빈 자료를 없음으로 봄', r.rows);
+        await pick(page, '아크로리버파크', '반포동', '서초구'); await page.waitForFunction(() => document.getElementById('d-title').innerText === '아크로리버파크' && document.querySelector('.fact-row'), null, { timeout: 60000 }); r = await facts();
+        ok(['rail', 'elementary', 'middle', 'high', 'park', 'retail', 'hospital', 'culture'].every((k) => r.rows[k].join() === 'unknown,알 수 없음,이 둘레의 지도 자료가 비어 있음') && /기록 0개/.test(r.basis) && !(await state(page)).amenities, '빈 자료를 없음으로 봄', r.rows); await page.evaluate(() => document.getElementById('valuation-host').scrollIntoView()); await shot(page, `r17-empty${mobile ? '-m' : ''}`);
+      }, { opt: { mobile } })],
+      [`입지 확인표: 지도 조각이 하나라도 빠지면 일부만 세지 않음${tail}`, Object.assign(async (page) => {
+        const pbf = /tiles\.openfreemap\.org\/planet\/.*\/14\/\d+\/\d+\.pbf/; let bad = null;
+        await page.route(pbf, (q) => { const u = q.request().url(); bad ??= q.request().resourceType() === 'fetch' ? u : null; return u === bad ? q.abort() : q.continue(); });
+        await pick(page, '은마', '대치동', '강남구'); await settle(page, '주변 시설을 불러오지 못해'); const s = await state(page); ok(s.pin && !s.amenities && !(await page.evaluate(() => document.querySelectorAll('.fact-row').length)), '일부만 셈', s.val);
+        await page.unroute(pbf); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click()); await expectResolved(page, EUNMA);
       }, { opt: { mobile } })],
       [`단지 비교: 거래가 모자라면 그 항목만 비움, 자료를 못 받아도 순위는 남음${tail}`, Object.assign(async (page) => {
         const few = ROWS.find((x) => x[1] === '서울특별시 강남구' && x[2] === '역삼동' && x[14] === 1 && x[10] < 3 && !(`${x[1]}|${x[2]}|${x[0]}` in APTS.identity) && !APTS.sharedAddress.includes(`${x[1]}|${x[2]}|${x[0]}`));
@@ -619,7 +640,7 @@ const tests = {
     await page.route(url, (r) => r.abort());
     await pick(page, '은마', '대치동', '강남구'); await settle(page, '주변 시설을 불러오지 못해');
     await page.waitForFunction(() => document.querySelector('.rv-view')?.dataset.pano);
-    const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/\/ (90|100)/.test(s.val), '점수가 보임'); ok(s.amenities === 0, '시설이 보임');
+    const s = await state(page); ok(s.pin && near(s.pano, EUNMA), '핀·로드뷰', s.pano); ok(!/fact|\d+m|기록 없음/.test(s.val), '확인표가 보임'); ok(s.amenities === 0, '시설이 보임');
     await page.unroute(url); await page.evaluate(() => document.querySelector('[data-retry-analysis]').click());
     await expectResolved(page, EUNMA);
   },
@@ -640,7 +661,7 @@ const tests = {
       await pick(page, '은마', '대치동', '강남구'); await rvState(page, 'image-failed', 25000); const r = await rv(page);
       ok(r.tag === '사용 불가' && !r.live && r.covered && r.views === 0 && /사진을 받지 못/.test(r.text) && r.links >= 2, mode, r);
       ok(await page.evaluate(() => window.__qa.viewers) - n === 2, '시도 횟수'); await shot(page, `rv-${mode}`);
-      const s = await state(page); ok(s.pin && s.amenities > 0 && /\/ (90|100)/.test(s.val), '핀·시설·점수는 그대로', s.val.slice(0, 80));
+      const s = await state(page); ok(s.pin && s.amenities > 0 && /지하철·철도역/.test(s.val), '핀·시설·확인표는 그대로', s.val.slice(0, 80));
       page.rv.mode = 'ok'; await page.evaluate(() => document.getElementById('btn-retry-roadview').click()); await rvState(page, 'ready'); ok((await rv(page)).tag === '360°', '다시 시도');
       await pick(page, '신동아', '수서동', '강남구'); await rvState(page, 'ready');
     }
@@ -823,7 +844,7 @@ const tests = {
   },
   '아래쪽 안내 배치: 창 크기 18가지 × 목록 × 상세 창에서 겹침 없음': async (page) => {
     await noMotion(page);
-    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '항목만 더한 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
+    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '직선거리로 잰 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
       await page.setViewportSize({ width: 1360, height: 860 }); await pick(page, name, dong, gu); await settle(page, word); await still(page);
       await auditAll(page, SIZES, `${name} 단지 지도`);
       await page.evaluate(() => window.__map.jumpTo({ center: [127.0, 37.55], zoom: 9.2 })); await page.waitForTimeout(500); await auditAll(page, SIZES, `${name} 지역 지도`);
@@ -921,7 +942,7 @@ Object.assign(tests, {
 const mobileTests = {
   '모바일 아래쪽 안내 배치: 세로·가로, 목록과 상세 창 모두 겹침 없음': async (page) => {
     await noMotion(page); const sizes = SIZES.filter(([w]) => w <= 844);
-    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '항목만 더한 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
+    for (const [name, dong, gu, word] of [['은마', '대치동', '강남구', '직선거리로 잰 값'], ['신동아', '본동', '동작구', '찾지 못해']]) {
       await page.setViewportSize({ width: 375, height: 812 }); await pick(page, name, dong, gu); await settle(page, word); await auditAll(page, sizes, name);
     }
     await page.setViewportSize({ width: 375, height: 812 }); await page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); }); await page.waitForTimeout(100); await shot(page, 'r10-m-panel');

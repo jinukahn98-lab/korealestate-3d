@@ -8,7 +8,6 @@
  * 조건에 맞지 않으면 숫자 대신 이유를 돌려준다.
  */
 
-import type { NearbyAnalysis } from './geoAnalysis';
 import type { Benchmarks, RealAptComplex } from './types';
 
 export const MIN_SALES = 3;
@@ -61,7 +60,7 @@ function priced(target: RealAptComplex, group: RealAptComplex[]): GroupPrice {
   return { rank: 1 + group.filter((a) => a.avgPrice > target.avgPrice).length, n: group.length, avg: one(avg), diffPct: pct(target.avgPrice, avg) };
 }
 
-export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComplex[], marks: Benchmarks | null, analysis: NearbyAnalysis | null, through?: string): ComplexBenchmark {
+export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComplex[], marks: Benchmarks | null, through?: string): ComplexBenchmark {
   const blocked = cohortBlock(target, through);
   const checkpoints: ComplexCheckpoint[] = [];
   const out: ComplexBenchmark = { blocked, cohort: 0, region: no(blocked ?? ''), dong: no(blocked ?? ''), trades: no(blocked ?? ''), jeonse: no(blocked ?? ''), peers: no(blocked ?? ''), checkpoints };
@@ -124,9 +123,6 @@ export function analyzeComplexBenchmark(target: RealAptComplex, all: RealAptComp
   const age = target.buildYear > 1950 && !target.mixedCount ? 2026 - target.buildYear : null;
   if (age !== null && age <= 8) checkpoints.push({ kind: 'pro', label: `신축·준신축 (${target.buildYear}년, ${age}년차)` });
   else if (age !== null && age >= 30) checkpoints.push({ kind: 'warn', label: `준공 ${age}년차 (${target.buildYear}년) · 수리비와 재건축 여부 확인 필요` });
-  if (analysis?.hasElementary300m) checkpoints.push({ kind: 'pro', label: '초품아 (초등학교 직선 약 300m 안)' });
-  if (analysis?.stations.length && analysis.stations[0].distanceM <= 450) checkpoints.push({ kind: 'pro', label: `역세권 (${analysis.stations[0].name} 직선 ${analysis.stations[0].distanceM}m)` });
-  else if (analysis && analysis.stations.length === 0) checkpoints.push({ kind: 'warn', label: '직선 1.2km 안에 지하철역 없음 (자차·버스 의존)' });
   out.checkpoints = checkpoints.slice(0, 5);
   return out;
 }

@@ -37,7 +37,7 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
-import { evaluateComplex } from './valuation';
+import { complexFacts, locationFacts, type Fact } from './locationFacts';
 import { reportSpan, reportTarget } from './districtReport';
 import {
   buildKakaoMapUrl,
@@ -1495,8 +1495,7 @@ export class MapUI {
       <div class="tt-name">실제 3D 건축물 (클릭해 분석)</div>
       <div class="tt-sub" style="color:var(--accent)">${r ? esc(r.region) : '대한민국 건축물'}</div>
       <div class="tt-grid">
-        <span class="tt-k">건물 높이</span><span class="tt-v">${info.heightMeters}m</span>
-        <span class="tt-k">추정 층수</span><span class="tt-v">약 ${info.estFloors}층</span>
+        <span class="tt-k">지도 높이(추정 포함)</span><span class="tt-v">${info.heightMeters}m</span>
         ${r ? `<span class="tt-k">구 평균 매매</span><span class="tt-v">${fmt(r.avgPrice || null, 1, '억')}</span>` : ''}
         ${r ? `<span class="tt-k">주변 학교</span><span class="tt-v">클릭해 확인</span>` : ''}
       </div>`;
@@ -1561,7 +1560,7 @@ export class MapUI {
     }
     const benchHost = document.getElementById('complex-benchmark-host');
     if (benchHost && this.selectedRealApt) {
-      benchHost.innerHTML = this.renderComplexBenchmarkHtml(this.selectedRealApt, analysis);
+      benchHost.innerHTML = this.renderComplexBenchmarkHtml(this.selectedRealApt);
       this.bindPeerClicks(benchHost);
     }
   }
@@ -1694,7 +1693,7 @@ export class MapUI {
     this.renderCurrentDrawer(true);
   }
 
-  /** 위치와 주변 시설이 확정되기 전에는 점수 대신 이 안내를 보여 준다. */
+  /** 위치와 주변 시설이 확정되기 전에는 거리와 개수 대신 이 안내를 보여 준다. */
   private renderAnalysisWaitHtml(title: string, status: Exclude<AnalysisStatus, 'ready'>): string {
     const retry = '<button type="button" class="drawer-link-btn" data-retry-analysis>다시 시도</button>';
     const body = {
@@ -1835,21 +1834,7 @@ export class MapUI {
   }
 
   private renderNearbyHtml(analysis: NearbyAnalysis): string {
-    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('주변 입지 분석', analysis.status);
-    const s = analysis.scores;
-    const scoreItems = [
-      { label: '교통·역세권', val: s.transit, col: '#6366f1' },
-      { label: '학군·학교', val: s.school, col: '#10b981' },
-      { label: '직주근접', val: s.job, col: '#eab308' },
-      { label: '상권·생활', val: s.retail, col: '#f97316' },
-      { label: '공원·녹지', val: s.park, col: '#22c55e' },
-      { label: '병원·의료', val: s.hospital, col: '#f43f5e' },
-    ];
-
-    const badgesHtml = analysis.badges.length
-      ? analysis.badges.map((b) => `<span class="nb-badge ${b.cls}">${b.icon} ${esc(b.label)}</span>`).join('')
-      : `<span class="nb-badge neutral">반경 1.2km 입지 분석</span>`;
-
+    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('주변 시설', analysis.status);
     const jobsHtml = analysis.nearestJobs.length
       ? `<div class="job-row-list">${analysis.nearestJobs
           .map(
@@ -1906,6 +1891,8 @@ export class MapUI {
     else if (this.amenityFilter === 'hospital') rows = analysis.hospitals;
     else rows = analysis.culture;
 
+    const SHOWN = 12, more = this.amenityFilter !== 'all' && rows.length > SHOWN ? `<div class="am-empty">${rows.length}곳 가운데 가까운 ${SHOWN}곳입니다.</div>` : '';
+    if (this.amenityFilter !== 'all') rows = rows.slice(0, SHOWN);
     const listHtml = rows.length
       ? rows
           .map(
@@ -1918,34 +1905,16 @@ export class MapUI {
             </button>`
           )
           .join('')
-      : `<div class="am-empty">반경 1.2km 안에 해당 시설이 지도 자료에 없습니다.</div>`;
+      : `<div class="am-empty">반경 1.2km 안에 이름이 적힌 지도 기록이 없습니다. 실제로 없다는 뜻은 아닙니다.</div>`;
 
     return `
       <div class="section-title">
-        <span>입지 종합 인텔리전스 (반경 1km)</span>
-        <span>${s.total}점 / 100</span>
+        <span>주변 시설</span>
+        <span>직선 1.2km 안</span>
       </div>
-      <div class="loc-score-card">
-        <div class="lsc-head">
-          <span class="lsc-title">6대 입지 밸런스</span>
-          <span class="lsc-total">${s.total}<small>점</small></span>
-        </div>
-        <div class="lsc-grid">
-          ${scoreItems
-            .map(
-              (it) => `
-              <div class="lsc-item">
-                <div class="lsc-top"><span>${it.label}</span><strong>${it.val}</strong></div>
-                <div class="lsc-bar"><i style="width:${it.val}%;background:${it.col}"></i></div>
-              </div>`
-            )
-            .join('')}
-        </div>
-      </div>
-      <div class="nb-badges">${badgesHtml}</div>
       ${jobsHtml}
       ${filterRowHtml}
-      <div class="amenity-list">${listHtml}</div>
+      <div class="amenity-list">${listHtml}</div>${more}
     `;
   }
 
@@ -2015,40 +1984,19 @@ export class MapUI {
   }
 
   private renderValuationHtml(analysis: NearbyAnalysis): string {
-    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지 어림 점수', analysis.status);
-    const val = evaluateComplex({ region: this.selectedRegion, complex: this.selectedComplex, realApt: this.selectedRealApt, analysis, estFloors: this.selectedBuilding?.estFloors });
-
-    const factorRowsHtml = val.factors
-      .map((f) => {
-        const pct = f.score == null ? 0 : Math.max(4, Math.min(100, (f.score / f.max) * 100));
-        return `
-          <div class="cf-row">
-            <div class="cf-top">
-              <span class="cf-name">${esc(f.label)}</span>
-              <span class="cf-val">${f.score == null ? '제외' : `<strong>${f.score.toFixed(1)}</strong> / ${f.max}`}</span>
-            </div>
-            <div class="cf-track"><i style="width:${pct.toFixed(1)}%;background:${f.color}"></i></div>
-            <div class="cf-detail">${esc(f.detail)}</div>
-          </div>`;
-      })
-      .join('');
-
+    if (analysis.status !== 'ready') return this.renderAnalysisWaitHtml('입지·단지 확인표', analysis.status);
+    const row = (f: Fact) => `<div class="fact-row" data-fact="${f.key}" data-state="${f.state}"><span class="fact-k">${esc(f.label)}</span><span class="fact-v"><strong>${esc(f.value)}</strong><small>${esc(f.detail)}</small></span></div>`;
+    const about = this.selectedBuilding ? '' : complexFacts(this.selectedRealApt, this.selectedComplex).map(row).join('');
+    const c = analysis.coverage, asof = c?.asof ? `${c.asof} 판` : '판 날짜 미상';
     return `
-      <div class="section-title">
-        <span>입지 어림 점수</span>
-      </div>
-      <div class="cscore-hero">
-        <div>
-          <div class="cs-num">${val.totalScore}<small>/ ${val.totalMax}</small></div>
-          <div class="cs-sub">자료가 있는 ${val.factors.filter((f) => f.score != null).length}개 항목만 더한 값입니다. 배점은 이 앱이 정했고 가격과 맞춰 본 적이 없습니다. 시세·적정가·투자 의견이 아닙니다.</div>
-        </div>
-      </div>
-      <div class="cf-list">${factorRowsHtml}</div>
+      <div class="section-title"><span>입지·단지 확인표</span></div>
+      <div class="fact-list">${locationFacts(analysis).map(row).join('')}${about}</div>
+      <div class="data-note" data-fact-basis><span>단지 대표 지점에서 시설의 지도 표시점까지 직선거리로 잰 값이며 걷는 길이나 정문까지의 거리가 아닙니다. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 지도 자료(OpenFreeMap ${esc(asof)})에서 직선 1.2km 안을 읽었습니다${c ? ` (조각 ${c.tiles}장${c.emptyTiles ? ` 중 ${c.emptyTiles}장은 비어 있음` : ''}, 기록 ${c.read.toLocaleString('ko-KR')}개)` : ''}. 여러 사람이 적는 지도라 빠지거나 옛 기록이 있을 수 있습니다.</span></div>
     `;
   }
 
-  private renderComplexBenchmarkHtml(apt: RealAptComplex, analysis: NearbyAnalysis | null): string {
-    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, this.benchmarks ?? null, analysis?.status === 'ready' ? analysis : null, this.state.trades.through[apt.region]);
+  private renderComplexBenchmarkHtml(apt: RealAptComplex): string {
+    const b = analyzeComplexBenchmark(apt, this.state.sudogwonApts, this.benchmarks ?? null, this.state.trades.through[apt.region]);
     const cpHtml = b.checkpoints.length
       ? `<div class="cp-list">${b.checkpoints.map((c) => `<div class="cp-item ${c.kind}">${c.kind === 'pro' ? '✓' : '!'} ${esc(c.label)}</div>`).join('')}</div>`
       : '';
@@ -2311,7 +2259,7 @@ export class MapUI {
         [r?.region || '', this.selectedBuildingMeta?.dong || '', this.selectedBuildingMeta?.road || ''].filter(Boolean).join(' · ') || '선택한 실제 3D 건축물';
       document.getElementById('d-title')!.textContent = this.selectedBuildingMeta?.name || '건물명 조회 중…';
     } else if (complex && r) {
-      document.getElementById('d-eyebrow')!.textContent = `${r.region} ${complex.dong} · ${complex.tag}`;
+      document.getElementById('d-eyebrow')!.textContent = `${r.region} ${complex.dong}`;
       document.getElementById('d-title')!.textContent = complex.name;
     } else if (realApt) {
       document.getElementById('d-eyebrow')!.textContent = `${realApt.region} ${realApt.dong} · 2024+ 실거래 ${realApt.tradeCount.toLocaleString('ko-KR')}건${mixed ? ` (같은 이름 ${mixed}곳 합산)` : ''}`;
@@ -2345,8 +2293,8 @@ export class MapUI {
       ? `
       <div class="complex-hero">
         <div class="ch-grid">
-          <div class="kpi-box"><div class="kb-label">실제 건물 높이</div><div class="kb-val">${building.heightMeters}m</div></div>
-          <div class="kpi-box"><div class="kb-label">추정 층수</div><div class="kb-val">약 ${building.estFloors}층</div></div>
+          <div class="kpi-box"><div class="kb-label">지도 높이 (추정 포함)</div><div class="kb-val">${building.heightMeters}m</div></div>
+          <div class="kpi-box"><div class="kb-label">층수</div><div class="kb-val">미상</div></div>
           <div class="kpi-box"><div class="kb-label">도로명 / 동</div><div class="kb-val" id="picked-addr-val" style="font-size:12px">${esc(this.selectedBuildingMeta?.road || this.selectedBuildingMeta?.dong || '조회 중…')}</div></div>
           <div class="kpi-box"><div class="kb-label">소속 구 평균가</div><div class="kb-val" style="color:var(--accent)">${r && fmt(r.avgPrice || null, 1, '억')}</div></div>
         </div>
@@ -2382,7 +2330,7 @@ export class MapUI {
     const complexHeroHtml = complex && r
       ? `
       <div class="complex-hero">
-        <div class="ch-summary">${esc(complex.summary)}</div>
+        <div class="data-note">규모·층수·준공은 앱에 손으로 넣은 값이며 출처 기록이 없습니다.</div>
         <div class="ch-grid">
           <div class="kpi-box"><div class="kb-label">규모</div><div class="kb-val">${complex.households ? `${complex.households.toLocaleString('ko-KR')}세대` : '미상'}</div></div>
           <div class="kpi-box"><div class="kb-label">최고 층수</div><div class="kb-val">${complex.maxFloors}층</div></div>
@@ -2408,7 +2356,7 @@ export class MapUI {
       : '';
 
     const benchmarkHtml = realApt
-      ? `<div id="complex-benchmark-host">${this.renderComplexBenchmarkHtml(realApt, this.activeAnalysis)}</div>`
+      ? `<div id="complex-benchmark-host">${this.renderComplexBenchmarkHtml(realApt)}</div>`
       : '';
 
     if (!r) {

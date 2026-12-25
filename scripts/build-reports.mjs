@@ -41,7 +41,7 @@ for (const [region, old] of Object.entries(reports)) {
     const got = no ? null : comparableRate(trades, period);
     if (!no) {
       checked++;
-      const a = areaSales(trades.sales, period), j = got && [got.area, got.sales, got.rents, Math.round(got.price * 100) / 100, Math.round(got.deposit * 100) / 100];
+      const a = areaSales(trades.sales, period), j = got && [got.area, got.sales, got.rents, got.priceEok, got.depositEok];
       if (a.length) { withAreas++; ((areas[region] ??= {})[r[C.dong]] ??= {})[r[C.name]] = j ? [a, j] : [a]; }
     }
     if (!got) { const k = no ?? `같은 면적의 매매·전세가 ${MIN_EACH}건씩 없음`; why[k] = (why[k] ?? 0) + 1; continue; }
@@ -50,7 +50,7 @@ for (const [region, old] of Object.entries(reports)) {
   rated.sort((a, b) => b.rate - a.rate || a.apt.localeCompare(b.apt, 'ko'));
   out[region] = {
     dongs: rows,
-    topJeonseApts: rated.slice(0, TOP).map((x) => ({ apt: x.apt, dong: x.dong, jeonseRate: `${x.rate.toFixed(1)}%`, price: `${x.price.toFixed(2)}억`, deposit: `${x.deposit.toFixed(2)}억`, area: x.area, sales: x.sales, rents: x.rents })),
+    topJeonseApts: rated.slice(0, TOP).map((x) => ({ apt: x.apt, dong: x.dong, jeonseRate: `${x.rate.toFixed(1)}%`, price: `${x.priceEok.toFixed(2)}억`, deposit: `${x.depositEok.toFixed(2)}억`, area: x.area, sales: x.sales, rents: x.rents })),
     reportDate: args.asof, period, compared: rated.length, total,
   };
 }

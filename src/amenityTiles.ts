@@ -4,7 +4,7 @@ import { distanceMeters } from './geoAnalysis';
 
 /**
  * 단지 주변 시설(POI)을 지도 화면과 무관하게 직접 읽는다.
- * 화면에 떠 있는 타일만 세면 카메라 위치·로딩 정도에 따라 점수가 달라지므로,
+ * 화면에 떠 있는 타일만 세면 카메라 위치·로딩 정도에 따라 개수가 달라지므로,
  * 좌표 반경을 덮는 z14 타일을 모두 받은 뒤에만 결과를 돌려준다.
  */
 export interface PoiFeature {
@@ -22,7 +22,13 @@ const TIMEOUT_MS = 12000;
 const MAX_CACHED_TILES = 120;
 
 let templatePromise: Promise<string> | null = null;
-const tileCache = new Map<string, Promise<TilePoi[]>>();
+let asof: string | null = null;
+/** 지도 자료를 만든 날. 조각 주소의 '20261220_…' 에서 읽고, 없으면 null */
+export const tileDate = (template: string): string | null => template.match(/\/(\d{4})(\d{2})(\d{2})_\d+[^/]*\//)?.slice(1).join('-') ?? null;
+export const poiAsof = (): string | null => asof;
+/** empty: 서버가 내용 없는 조각을 줬다. 그 자리에 시설이 없다는 뜻으로 보지 않는다 */
+interface Tile { pois: TilePoi[]; empty: boolean }
+const tileCache = new Map<string, Promise<Tile>>();
 
 /** 통신이 끊기거나 늦으면 한 번만 더 받는다. 서버가 거절한 요청(4xx)은 다시 보내지 않는다. */
 export async function fetchBytes(url: string, retry = true): Promise<ArrayBuffer> {
@@ -44,6 +50,7 @@ function tileTemplate(): Promise<string> {
     .then((buf) => {
       const tpl = (JSON.parse(new TextDecoder().decode(buf)) as { tiles?: string[] }).tiles?.[0];
       if (!tpl) throw new Error('타일 주소를 찾지 못했습니다.');
+      asof = tileDate(tpl);
       return tpl;
     })
     .catch((err) => {
@@ -53,13 +60,13 @@ function tileTemplate(): Promise<string> {
   return templatePromise;
 }
 
-async function readTile(x: number, y: number): Promise<TilePoi[]> {
+async function readTile(x: number, y: number): Promise<Tile> {
   const url = (await tileTemplate())
     .replace('{z}', String(POI_ZOOM))
     .replace('{x}', String(x))
     .replace('{y}', String(y));
   const buf = await fetchBytes(url);
-  if (!buf.byteLength) return [];
+  if (!buf.byteLength) return { pois: [], empty: true };
   const layer = new VectorTile(new Pbf(buf)).layers.poi;
   const out: TilePoi[] = [];
   for (let i = 0; layer && i < layer.length; i++) {
@@ -67,10 +74,10 @@ async function readTile(x: number, y: number): Promise<TilePoi[]> {
     if (geometry.type !== 'Point') continue;
     out.push({ lng: geometry.coordinates[0], lat: geometry.coordinates[1], props: properties ?? {} });
   }
-  return out;
+  return { pois: out, empty: false };
 }
 
-function loadTile(x: number, y: number): Promise<TilePoi[]> {
+function loadTile(x: number, y: number): Promise<Tile> {
   const key = `${x}/${y}`;
   const cached = tileCache.get(key);
   if (cached) return cached;
@@ -93,16 +100,18 @@ function tileY(lat: number): number {
 }
 
 /** 반경 안의 모든 POI를 가까운 순으로. 타일이 하나라도 실패하면 예외를 던진다. */
-export async function loadPoisAround(lng: number, lat: number, radiusM: number): Promise<PoiFeature[]> {
+export async function loadPoisAround(lng: number, lat: number, radiusM: number): Promise<{ pois: PoiFeature[]; tiles: number; emptyTiles: number }> {
   const dLat = radiusM / 111320;
   const dLng = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
-  const jobs: Promise<TilePoi[]>[] = [];
+  const jobs: Promise<Tile>[] = [];
   for (let x = tileX(lng - dLng); x <= tileX(lng + dLng); x++) {
     for (let y = tileY(lat + dLat); y <= tileY(lat - dLat); y++) jobs.push(loadTile(x, y));
   }
-  return (await Promise.all(jobs))
-    .flat()
+  const tiles = await Promise.all(jobs);
+  const pois = tiles
+    .flatMap((t) => t.pois)
     .map((p) => ({ ...p, distanceM: distanceMeters(lat, lng, p.lat, p.lng) }))
     .filter((p) => p.distanceM <= radiusM)
     .sort((a, b) => a.distanceM - b.distanceM);
+  return { pois, tiles: tiles.length, emptyTiles: tiles.filter((t) => t.empty).length };
 }

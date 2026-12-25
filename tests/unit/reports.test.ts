@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { comparableRate, dongRow, excluded, reportPeriod } from '../../scripts/report-rules.mjs';
+import { comparableRate, dongRow, excluded, reportPeriod, meanEok } from '../../scripts/report-rules.mjs';
 import { reportSpan, reportTarget } from '../../src/districtReport';
 import type { DistrictReport, RealAptComplex } from '../../src/types';
 
@@ -117,5 +117,26 @@ describe('배포하는 리포트', () => {
       n++;
     }
     expect(n).toBe(338);
+  });
+});
+
+describe('정확한 반올림', () => {
+  it('0.005억에 딱 걸린 평균은 올리고, 소수 계산처럼 0.01억 낮추지 않는다', () => {
+    // 만원 합계를 건수로 나눈 값이 정확히 x.xx5억
+    for (const [won, want] of [[[10050, 10050], 1.01], [[10349, 10351, 10350], 1.04], [[353500, 353600], 35.36], [[386700, 386800, 386700, 386800], 38.68], [[19, 81], 0.01], [[49, 50], 0], [[10049, 10050], 1]] as [number[], number][])
+      expect([won, meanEok(won.map((w) => w / 1e4))]).toEqual([won, want]);
+    expect(meanEok([11.05, 11.05], 1)).toBe(11.1);
+  });
+  it('큰 정수로 다시 센 값과 언제나 같다', () => {
+    let seed = 7; const next = () => (seed = (seed * 48271) % 2147483647);
+    for (let i = 0; i < 20000; i++) {
+      const won = Array.from({ length: 3 + (next() % 9) }, () => 1000 + 50 * (next() % 12000)), sum = won.reduce((a, b) => a + BigInt(b), 0n), n = BigInt(won.length);
+      expect(meanEok(won.map((w) => w / 1e4))).toBe(Number((2n * sum + 100n * n) / (200n * n)) / 100);
+    }
+  });
+  it('고친 면적별 값이 실제 자료에 들어 있다', () => {
+    const b = JSON.parse(readFileSync(new URL('../../public/data/benchmarks.json', import.meta.url), 'utf8')).regions['서울특별시 강남구'];
+    expect(b.도곡동.도곡렉슬[0]).toContainEqual([84, 20, 35.36]); expect(b.개포동.개포래미안포레스트[0]).toContainEqual([102, 4, 38.68]);
+    expect(b.대치동.은마[0]).toEqual([[76, 43, 32.84], [84, 23, 37]]);
   });
 });

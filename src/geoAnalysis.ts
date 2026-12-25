@@ -22,22 +22,24 @@ export interface NearestJobHub {
   distanceKm: number;
 }
 
-export interface LocationScores {
-  total: number;
-  transit: number;
-  school: number;
-  park: number;
-  retail: number;
-  hospital: number;
-  job: number;
-}
-
 /**
  * pending: 위치·시설 확인 중 / ready: 모두 확정 / poi-failed: 위치는 확정, 시설 실패
  * unresolved: 위치를 확정할 수 없음 / location-error: 위치 검색 통신 실패
- * ready 일 때만 점수·적정가를 보여 줄 수 있다.
+ * ready 일 때만 주변 거리와 개수를 보여 줄 수 있다.
  */
 export type AnalysisStatus = 'pending' | 'ready' | 'poi-failed' | 'unresolved' | 'location-error';
+
+export interface Coverage {
+  /** 둘레에서 읽은 지도 기록 수. 0 이면 자료가 빈 것이라 '없음'으로 보지 않는다 */
+  read: number;
+  /** 둘레를 덮는 지도 조각 수와, 그중 내용이 비어 온 수 */
+  tiles: number;
+  emptyTiles: number;
+  /** 종류는 맞지만 이름이 없어 셈에서 뺀 기록 */
+  unnamed: Record<AmenityCategory, number>;
+  /** 지도 자료를 만든 날. 모르면 null */
+  asof: string | null;
+}
 
 export interface NearbyAnalysis {
   status: AnalysisStatus;
@@ -54,11 +56,8 @@ export interface NearbyAnalysis {
   hospitals: NearbyAmenity[];
   culture: NearbyAmenity[];
   nearestJobs: NearestJobHub[];
-  scores: LocationScores;
-  badges: { label: string; cls: string; icon: string }[];
-  hasElementary300m: boolean;
-  hasSchool500m: boolean;
-  hasStation500m: boolean;
+  /** 읽은 지도 자료의 범위. 시설을 받지 않았으면 null */
+  coverage: Coverage | null;
 }
 
 export interface ReverseGeocodeResult {
@@ -103,6 +102,10 @@ export function straightWalkLabel(a: Pick<NearbyAmenity, 'distanceM' | 'walkMin'
 export function classifySchool(name: string, cls: string, subclass: string): { level: SchoolLevel; label: string } {
   const n = name.trim();
   const sub = (subclass || '').toLowerCase();
+  // '○○초등학교병설유치원'은 유치원이다
+  if (n.includes('유치원') || n.includes('어린이집') || cls === 'kindergarten' || sub.includes('kindergarten')) {
+    return { level: 'kindergarten', label: '유치' };
+  }
   if (n.includes('초등학교') || n.endsWith('초교') || n.endsWith('초') || sub.includes('elementary') || sub.includes('primary')) {
     return { level: 'elementary', label: '초등' };
   }
@@ -111,9 +114,6 @@ export function classifySchool(name: string, cls: string, subclass: string): { l
   }
   if (n.includes('고등학교') || n.includes('외국어고') || n.includes('과학고') || n.endsWith('고교') || n.endsWith('고') || sub.includes('high')) {
     return { level: 'high', label: '고등' };
-  }
-  if (n.includes('유치원') || n.includes('어린이집') || cls === 'kindergarten' || sub.includes('kindergarten')) {
-    return { level: 'kindergarten', label: '유치' };
   }
   if (n.includes('대학교') || n.includes('대학') || cls === 'college' || cls === 'university') {
     return { level: 'university', label: '대학' };
@@ -147,95 +147,46 @@ export function findNearestJobHubs(lat: number, lng: number, count = 2): Nearest
     .slice(0, count);
 }
 
-export function computeLocationScores(
-  schools: NearbyAmenity[],
-  stations: NearbyAmenity[],
-  parks: NearbyAmenity[],
-  retail: NearbyAmenity[],
-  hospitals: NearbyAmenity[],
-  nearestJobs: NearestJobHub[]
-): { scores: LocationScores; badges: { label: string; cls: string; icon: string }[] } {
-  const stations500 = stations.filter((s) => s.distanceM <= 550);
-  const stations900 = stations.filter((s) => s.distanceM <= 950);
-  const hasElem300 = schools.some((s) => s.schoolLevel === 'elementary' && s.distanceM <= 330);
-  const schools500 = schools.filter((s) => s.distanceM <= 550);
-  const parks500 = parks.filter((p) => p.distanceM <= 550);
-  const retail500 = retail.filter((r) => r.distanceM <= 550);
-  const hosp700 = hospitals.filter((h) => h.distanceM <= 750);
+/** 시설을 찾는 직선 거리 */
+export const NEARBY_RADIUS_M = 1200;
 
-  // Transit score (0-100)
-  let transit = 30;
-  if (stations.length) {
-    const minD = stations[0].distanceM;
-    transit = Math.min(100, (minD <= 350 ? 85 : minD <= 550 ? 74 : minD <= 900 ? 58 : 42) + Math.min(15, stations900.length * 6));
-  } else if (nearestJobs[0]?.distanceKm <= 6) {
-    transit = 52;
+function categoryOf(cls: string, sub: string, name: string, props: Record<string, unknown>): AmenityCategory | null {
+  // 이름이 '…역'인 버스 정류장과 역 출입구는 역이 아니다
+  const bus = cls === 'bus' || sub.startsWith('bus_') || cls === 'entrance' || sub.endsWith('_entrance');
+  if (!bus && (['rail', 'railway', 'subway', 'tram'].includes(cls) || ['subway', 'station', 'light_rail', 'halt'].includes(sub) || (props.agg_stop != null && name.endsWith('역')))) return 'rail';
+  if (['school', 'college', 'kindergarten', 'university'].includes(cls) && !/학원|혁신파크|교습소|공부방/.test(name)) return 'school';
+  if (['hospital', 'doctors'].includes(cls) || ['hospital', 'clinic'].includes(sub)) return 'hospital';
+  if (['park', 'garden'].includes(cls) || ['park', 'garden'].includes(sub)) return 'park';
+  if (['grocery', 'shopping', 'marketplace'].includes(cls) || ['supermarket', 'department_store', 'mall', 'marketplace'].includes(sub)) return 'retail';
+  return ['library', 'museum', 'theatre', 'cinema', 'stadium', 'attraction'].includes(cls) ? 'culture' : null;
+}
+
+/** 노선마다 따로 적힌 같은 역을 하나로 본다: '대치', '대치역', '대치역(3호선)' */
+export const stationKey = (name: string): string => name.replace(/\(.*?\)|\[.*?\]/g, '').replace(/(수도권|서울)?\s*(지하철\s*)?\d+호선/g, '').replace(/\s+/g, '').replace(/역$/, '');
+
+const LEVEL_LABEL: Record<Exclude<AmenityCategory, 'school'>, string> = { rail: '역', park: '공원', retail: '상권', hospital: '의료', culture: '문화' };
+/** 이름이 같고 이만큼 가까운 기록은 한 곳을 두 번 적은 것으로 본다 */
+const SAME_PLACE_M = 200;
+
+/** 지도 기록을 종류별로 나눈다. 거리는 올림한 m 라서 '300m 안'이 300.4m 를 포함하지 않는다. */
+export function collectNearby(pois: { lng: number; lat: number; distanceM: number; props: Record<string, unknown> }[]): { lists: Record<AmenityCategory, NearbyAmenity[]>; unnamed: Coverage['unnamed'] } {
+  const lists: Record<AmenityCategory, NearbyAmenity[]> = { rail: [], school: [], park: [], retail: [], hospital: [], culture: [] };
+  const unnamed: Coverage['unnamed'] = { rail: 0, school: 0, park: 0, retail: 0, hospital: 0, culture: 0 };
+  for (const { lng, lat, distanceM: d, props } of [...pois].sort((a, b) => a.distanceM - b.distanceM)) {
+    if (d > NEARBY_RADIUS_M) continue;
+    const cls = String(props.class || ''), sub = String(props.subclass || ''), name = String(props['name:ko'] || props.name || '').trim();
+    const cat = categoryOf(cls, sub, name, props);
+    if (!cat) continue;
+    if (!name) { unnamed[cat]++; continue; }
+    const key = cat === 'rail' ? stationKey(name) : name;
+    if (lists[cat].some((x) => (cat === 'rail' ? stationKey(x.name) === key : x.name === key && distanceMeters(x.lat, x.lng, lat, lng) <= SAME_PLACE_M))) continue;
+    const distanceM = Math.ceil(d), base = { name, category: cat, lng, lat, distanceM, walkMin: estimateWalkMin(distanceM) };
+    if (cat === 'school') {
+      const { level, label } = classifySchool(name, cls, sub);
+      lists.school.push({ ...base, schoolLevel: level, levelLabel: label, color: schoolLevelColor(level) });
+    } else lists[cat].push({ ...base, levelLabel: LEVEL_LABEL[cat], color: AMENITY_META[cat].color });
   }
-
-  // School score (0-100)
-  const school = Math.min(
-    100,
-    (hasElem300 ? 82 : schools500.length >= 2 ? 72 : schools.length >= 3 ? 62 : schools.length > 0 ? 48 : 30) +
-      Math.min(18, schools.length * 2.2)
-  );
-
-  // Park / Green score (0-100)
-  const park = Math.min(
-    100,
-    (parks500.length >= 2 ? 84 : parks500.length === 1 ? 72 : parks.length > 0 ? 56 : 32) +
-      Math.min(16, parks.length * 3)
-  );
-
-  // Retail / Living convenience score (0-100)
-  const retailScore = Math.min(
-    100,
-    (retail500.length >= 4 ? 86 : retail500.length >= 2 ? 72 : retail.length >= 2 ? 58 : retail.length > 0 ? 45 : 28) +
-      Math.min(14, retail.length * 1.8)
-  );
-
-  // Hospital / Medical score (0-100)
-  const hospital = Math.min(
-    100,
-    (hosp700.length >= 3 ? 84 : hosp700.length >= 1 ? 70 : hospitals.length > 0 ? 54 : 30) +
-      Math.min(16, hospitals.length * 3)
-  );
-
-  // Job proximity score (0-100)
-  const j0 = nearestJobs[0];
-  let job = 35;
-  if (j0) {
-    const tierBonus = j0.hub.tier === 1 ? 10 : 0;
-    const distScore =
-      j0.distanceKm <= 2.5 ? 90 : j0.distanceKm <= 5 ? 80 : j0.distanceKm <= 9 ? 68 : j0.distanceKm <= 15 ? 54 : 38;
-    job = Math.min(100, distScore + tierBonus);
-  }
-
-  const total = Math.round(transit * 0.25 + school * 0.2 + job * 0.2 + park * 0.12 + retailScore * 0.13 + hospital * 0.1);
-
-  const badges: { label: string; cls: string; icon: string }[] = [];
-  if (hasElem300) badges.push({ label: '초품아', cls: 'elem', icon: '🏫' });
-  else if (schools500.length >= 2) badges.push({ label: '학세권', cls: 'sch', icon: '📚' });
-
-  if (stations500.length >= 2) badges.push({ label: '더블역세권', cls: 'rail', icon: '🚇' });
-  else if (stations500.length === 1) badges.push({ label: '역세권', cls: 'rail', icon: '🚇' });
-
-  if (parks500.length >= 1) badges.push({ label: '공세권', cls: 'park', icon: '🌳' });
-  if (retail500.length >= 3) badges.push({ label: '슬세권', cls: 'retail', icon: '🛒' });
-  if (hosp700.length >= 2) badges.push({ label: '의세권', cls: 'hosp', icon: '🏥' });
-  if (j0 && j0.distanceKm <= 4.5) badges.push({ label: '직주근접', cls: 'job', icon: '💼' });
-
-  return {
-    scores: {
-      total,
-      transit: Math.round(transit),
-      school: Math.round(school),
-      park: Math.round(park),
-      retail: Math.round(retailScore),
-      hospital: Math.round(hospital),
-      job: Math.round(job),
-    },
-    badges,
-  };
+  return { lists, unnamed };
 }
 
 export function makeCircleFeature(

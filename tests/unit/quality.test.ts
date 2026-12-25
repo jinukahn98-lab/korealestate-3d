@@ -6,7 +6,6 @@ import { groupDevelopments } from '../../src/developments';
 import type { NearbyAnalysis } from '../../src/geoAnalysis';
 import { assessRegion, uniqueProjects } from '../../src/scoreQuality';
 import type { DevelopmentProject, EnrichedRegion, RealAptComplex, SnapshotPayload } from '../../src/types';
-import { evaluateComplex } from '../../src/valuation';
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../../public/data/${f}`, import.meta.url), 'utf8'));
 const geojson = read('korea-sigungu.geojson') as GeoJSON.FeatureCollection;
@@ -139,33 +138,5 @@ describe('빈 값', () => {
       monthly: { [r0.region]: { latest: { year_month: '2026-06', avg_price: null, trade_count: null, avg_jeonse_deposit: null, jeonse_rate: null }, history: [] } },
     });
     expect((['score', 'price', 'jeonse', 'momentum', 'volume'] as const).map((m) => formatMetricValue(regions[0], m))).toEqual(['—', '—', '—', '—', '—']);
-  });
-});
-
-describe('입지 어림 점수', () => {
-  const analysis = {
-    status: 'ready', stations: [], schools: [], parks: [], retail: [], hospitals: [], culture: [], nearestJobs: [], hasElementary300m: false,
-    scores: { transit: 60, school: 60, park: 60, retail: 60, hospital: 60, job: 60, total: 60 },
-  } as unknown as NearbyAnalysis;
-  const apt = (over: Partial<RealAptComplex> = {}): RealAptComplex => ({
-    id: '0:x', name: 'x', region: '서울특별시 강남구', dong: '대치동', lng: 127, lat: 37, buildYear: 2010, latestPrice: 20, latestArea: 84, latestDate: '2026-07-01',
-    avgPrice: 21, tradeCount: 50, jeonse: 10, jeonseRate: 48, households: null, coordUsable: true, ...over,
-  });
-  const run = (region: EnrichedRegion | null, a: RealAptComplex) => evaluateComplex({ region, complex: null, realApt: a, analysis });
-
-  it('세대수·층수가 없으면 채우지 않고 미상으로 둔다', async () => {
-    const v = run((await load()).regions[0], apt({ jeonse: null, jeonseRate: null }));
-    expect(v.factors.find((f) => f.key === 'product')!.detail).toBe('세대수 미상 · 층수 미상 · 16년차');
-  });
-  it('믿을 수 없는 지역 점수는 단지 점수에서 빼고 만점도 줄인다', async () => {
-    const v = run((await load()).regions[0], apt());
-    expect(v.factors.find((f) => f.key === 'momentum')!.score).toBeNull();
-    expect(v.totalMax).toBe(90);
-  });
-  it('거래 가격과 무관하고 가격·신뢰도·판정·등급을 내지 않는다', () => {
-    const v = run(null, apt());
-    expect(run(null, apt({ avgPrice: 99, latestPrice: 1, jeonse: 1, tradeCount: 1 }))).toEqual(v);
-    expect(Object.keys(v).sort()).toEqual(['factors', 'totalMax', 'totalScore']);
-    expect(JSON.stringify(v)).not.toMatch(/억|매수|저평가|추천|투자|신뢰/);
   });
 });
