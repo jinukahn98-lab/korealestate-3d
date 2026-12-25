@@ -1,26 +1,31 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AddressBook } from '../../src/addressBook';
 import { loadApts } from '../../src/data';
 import { DistrictIndex } from '../../src/districts';
-import type { AreaRow, ComplexRecord, Gap, Query, QueryResult } from '../../src/engine/contract';
-import { byMean, compare, judge, meanWithin, parseScaled, runQuery } from '../../src/engine/engine';
+import { CONTRACT, type AreaRow, type ComplexRecord, type Gap, type Query, type Verdict } from '../../src/engine/contract';
+import { byMean, compare as compareRaw, parseScaled, runQuery as runRaw } from '../../src/engine/engine';
 import { toRecord } from '../../src/engine/fromApp';
-import { SOURCE, SOURCES, sourceOf } from '../../src/engine/sources';
+import { EDITION, SOURCE, SOURCES, sourceOf } from '../../src/engine/sources';
 import { meanEok } from '../../src/jeonse';
 import type { OfficialBook } from '../../src/officialFacts';
 import type { Benchmarks, RealAptComplex } from '../../src/types';
 
 const row = (area100: number, n: number, sumMan: number, rents = 0, rentSum = 0): AreaRow => ({ area100, sale: { enough: true, n, sumMan }, rent: rents >= 3 ? { enough: true, n: rents, sumMan: rentSum } : { enough: false, n: rents } });
-const W = { from: '2025-11-01', to: '2026-10-31' };
+const W = EDITION.window, OFF = { sourceId: SOURCE.official, asof: EDITION.officialAsof };
+const runQuery = (records: readonly ComplexRecord[], query: unknown) => runRaw({ contract: CONTRACT, op: 'query', records, query }), compare = (records: readonly ComplexRecord[], area100: number) => compareRaw({ contract: CONTRACT, op: 'compare', records, area100 });
+const num14 = (id: string) => [...id].map((c) => c.charCodeAt(0)).join('').padStart(14, '1').slice(0, 14);
 const rec = (id: string, rows: AreaRow[], over: Partial<ComplexRecord> = {}): ComplexRecord => ({
-  key: `구|동|${id}`, name: id, region: '구', dong: '동', identity: { state: 'exact', id, officialName: id, sourceId: 's', asof: '2026-08-31' },
-  deals: { state: 'known', rows, window: W, minSample: 3, saleSourceId: 'a', rentSourceId: 'b', asof: '2026-12-24' },
-  households: { state: 'known', value: 500, sourceId: 's', asof: '2026-08-31' }, approved: { state: 'known', value: '1999-12-31', sourceId: 's', asof: '2026-08-31' }, ...over,
+  key: `구|동|${id}`, name: id, region: '구', dong: '동', identity: { state: 'exact', id: num14(id), officialName: id, ...OFF },
+  deals: { state: 'known', rows, window: W, minSample: 3, saleSourceId: SOURCE.sale, rentSourceId: SOURCE.rent, asof: EDITION.dealsAsof },
+  households: { state: 'known', value: 500, ...OFF }, approved: { state: 'known', value: '1999-12-31', ...OFF }, ...over,
 });
 const gap = (state: Gap['state'], code: Gap['code']): Gap => ({ state, code, why: code });
-const good = (r: QueryResult) => { if (!r.ok) throw new Error(r.errors.join()); return r; };
+const good = (r: ReturnType<typeof runRaw>) => { if (!r.ok) throw new Error(JSON.stringify(r.errors.slice(0, 3))); return r; };
+const judge = (c: ComplexRecord, q: Query): Verdict => good(runQuery([c], q)).verdicts[0];
+const meanWithin = (sum: number, n: number, r: Query['saleMan']) => judge(rec('M', [row(8499, n, sum)]), { saleMan: r }).verdict === 'match';
 
 describe('같은 거래 줄에서 가격과 면적을 함께', () => {
   const c = rec('A', [row(5999, 4, 400000), row(8499, 4, 800000)]);
@@ -43,33 +48,33 @@ describe('예산 경계는 반올림하지 않은 합계로', () => {
     expect(['35', '35.5', '0', ' 1,200 ', '10.0001', '10.10000', ''].map((t) => parseScaled(t, 4))).toEqual([350000, 355000, 0, 12000000, 100001, 101000, undefined]);
     expect(['-1', '1e3', '10.00001', 'abc', '.', '٣'].map((t) => parseScaled(t, 4))).toEqual(Array(6).fill(null)); expect(parseScaled('84.43', 2)).toBe(8443); expect(parseScaled('84.435', 2)).toBeNull();
   });
-  it('평균 순서도 정수로', () => expect([row(1, 3, 300001), row(1, 6, 600001), row(1, 3, 300000)].sort(byMean).map((r) => r.sale.sumMan)).toEqual([300000, 600001, 300001]));
+  it('평균 순서도 정수로', () => expect([row(1, 3, 300001), row(1, 6, 600001), row(1, 3, 300000)].sort((a, b) => byMean(a, b)!).map((r) => r.sale.sumMan)).toEqual([300000, 600001, 300001]));
 });
 
 describe('모르는 값은 통과시키지 않고 까닭별로 센다', () => {
-  const rows = [row(8499, 3, 300000)], no = (g: Gap) => ({ identity: g, households: g, approved: g });
-  const list = [rec('ok', rows), rec('small', rows, { households: { state: 'known', value: 0, sourceId: 's', asof: 'x' } }), rec('shared', rows, { deals: gap('unknown', 'shared'), ...no(gap('unknown', 'shared')) }), rec('old', rows, { deals: gap('stale', 'old-window') }), rec('none', rows, { deals: gap('missing', 'no-sample') }), rec('wait', rows, no(gap('pending', 'loading')))];
+  const rows = [row(8499, 3, 300000)], no = (g: Gap) => ({ identity: g, households: g, approved: g, deals: g });
+  const list = [rec('ok', rows), rec('small', rows, { households: { state: 'known', value: 1, ...OFF } }), rec('shared', rows, { ...no(gap('unknown', 'shared')) }), rec('old', rows, { deals: gap('stale', 'old-window') }), rec('none', rows, { deals: gap('missing', 'no-sample') }), rec('wait', rows, no(gap('pending', 'loading')))];
   const kinds = (q: Query) => Object.fromEntries(good(runQuery(list, q)).verdicts.map((v) => [v.key.split('|')[2], v.verdict]));
-  it('0 세대로 적힌 것은 값이고, 모르는 것은 값이 아니다', () => {
+  it('모르는 세대수는 0 이상이라는 조건도 통과하지 못한다', () => {
     expect(kinds({ households: { min: 0 } })).toEqual({ ok: 'match', small: 'match', shared: 'undetermined', old: 'match', none: 'match', wait: 'undetermined' });
     expect(kinds({ households: { max: 1000 }, saleMan: { max: 200000 } })).toEqual({ ok: 'match', small: 'match', shared: 'undetermined', old: 'undetermined', none: 'undetermined', wait: 'undetermined' });
   });
-  it('분명히 어긋난 조건이 있으면 다른 값을 몰라도 맞지 않음', () => expect(kinds({ area100: { max: 100 }, households: { min: 1 } })).toMatchObject({ wait: 'fail', small: 'fail', shared: 'undetermined' }));
+  it('분명히 어긋난 조건이 있으면 다른 값을 몰라도 맞지 않음', () => { expect(kinds({ area100: { max: 100 }, households: { min: 1 } })).toMatchObject({ wait: 'undetermined', small: 'fail', shared: 'undetermined' }); expect(kinds({ area100: { max: 9000 }, households: { min: 9999 } })).toMatchObject({ ok: 'fail', old: 'fail', none: 'fail', wait: 'undetermined' }); });
   it('합은 언제나 전체와 같고 까닭은 따로 센다', () => {
     const r = good(runQuery(list, { saleMan: { max: 200000 }, approvedYear: { min: 1999, max: 1999 } })); expect(r.counts).toEqual({ total: 6, match: 2, fail: 0, undetermined: 4 });
-    expect(r.gaps).toEqual([{ on: 'approvedYear', state: 'pending', code: 'loading', n: 1 }, { on: 'approvedYear', state: 'unknown', code: 'shared', n: 1 }, { on: 'deal', state: 'missing', code: 'no-sample', n: 1 }, { on: 'deal', state: 'stale', code: 'old-window', n: 1 }, { on: 'deal', state: 'unknown', code: 'shared', n: 1 }]);
+    expect(r.gaps).toEqual([{ on: 'approvedYear', state: 'pending', code: 'loading', n: 1 }, { on: 'approvedYear', state: 'unknown', code: 'shared', n: 1 }, { on: 'deal', state: 'missing', code: 'no-sample', n: 1 }, { on: 'deal', state: 'pending', code: 'loading', n: 1 }, { on: 'deal', state: 'stale', code: 'old-window', n: 1 }, { on: 'deal', state: 'unknown', code: 'shared', n: 1 }]);
   });
-  it('뒤집힌 범위는 계산하지 않고 까닭을 준다', () => expect(runQuery(list, { saleMan: { min: 5, max: 4 }, area100: { min: 1.5 } })).toMatchObject({ ok: false, errors: ['매매 평균: 최소가 최대보다 큽니다.', '전용면적: 0 이상의 숫자가 아닙니다.'] }));
+  it('뒤집힌 범위는 계산하지 않고 까닭을 준다', () => expect(runQuery(list, { saleMan: { min: 5, max: 4 }, area100: { min: 1.5 } })).toMatchObject({ ok: false, errorCount: 2, errors: [{ code: 'range-order', path: '$.query.saleMan', message: '매매 평균: 최소가 최대보다 큽니다.' }, { code: 'not-integer', path: '$.query.area100.min' }] }));
 });
 
 describe('나란히 비교', () => {
   const a = rec('A', [row(8499, 3, 300000, 0)]), b = rec('B', [row(8499, 5, 700000, 4, 200000), row(8497, 9, 900000)]);
-  const why = (list: ComplexRecord[], area = 8499) => { const r = compare(list, area); return r.ok ? 'ok' : r.reasons.map((x) => x.why).join('/'); };
+  const why = (list: ComplexRecord[], area = 8499) => { const r = compare(list, area); return r.ok ? 'ok' : r.errors.map((x) => `${x.code} ${x.message}`).join('/'); };
   it('번호·면적·기간·출처가 모두 같을 때만 낸다', () => {
-    expect(compare([a, b], 8499)).toMatchObject({ ok: true, area100: 8499, window: W, asof: '2026-12-24', columns: [{ id: 'A', row: { rent: { enough: false, n: 0 } } }, { id: 'B', row: { sale: { n: 5, sumMan: 700000 } } }] });
-    expect(why([a, b], 8497)).toMatch(/84\.97㎡의 매매가 3건 이상이 아닙니다/); expect(why([a])).toMatch(/2곳이나 3곳/); expect(why([a, a])).toMatch(/이미 있습니다/); expect(why([a, b, rec('C', a.deals.state === 'known' ? [...a.deals.rows] : []), rec('D', [])])).toMatch(/2곳이나 3곳/);
-    for (const over of [{ window: { ...W, to: '2026-09-30' } }, { asof: '2026-12-23' }, { saleSourceId: 'z' }, { minSample: 1 }]) expect(why([a, { ...b, deals: { ...b.deals, ...over } as ComplexRecord['deals'] }])).toMatch(/기간이나 출처/);
-    expect(why([a, { ...b, identity: gap('unknown', 'shared') }])).toBe('shared'); expect(why([a, { ...b, deals: gap('stale', 'old-window') }])).toBe('old-window');
+    expect(compare([a, b], 8499)).toMatchObject({ ok: true, area100: 8499, window: W, asof: '2026-12-24', columns: [{ id: num14('A'), row: { rent: { enough: false, n: 0 } } }, { id: num14('B'), row: { sale: { n: 5, sumMan: 700000 } } }] });
+    expect(why([a, b], 8497)).toMatch(/84\.97㎡의 매매가 3건 이상이 아닙니다/); expect(why([a])).toMatch(/^size/); expect(why([a, a])).toMatch(/duplicate-key.*duplicate-id/); expect(why([a, b, rec('C', a.deals.state === 'known' ? [...a.deals.rows] : []), rec('D', [])])).toMatch(/^size/);
+    for (const over of [{ window: { ...W, to: '2026-09-30' } }, { asof: '2026-12-23' }, { saleSourceId: 'z' }, { minSample: 4 }, { minSample: 1 }]) expect(why([a, { ...b, deals: { ...b.deals, ...over } as ComplexRecord['deals'] }])).toMatch(/^(edition-mismatch|unregistered-source|provenance-mismatch|out-of-range)/);
+    const g = gap('unknown', 'shared'); expect(why([a, { ...b, identity: g }])).toMatch(/^identity-required/); expect(why([a, { ...b, identity: g, deals: g, households: g, approved: g }])).toBe('identity-not-verified shared'); expect(why([a, { ...b, deals: gap('stale', 'old-window') }])).toBe('deals-not-known old-window');
   });
 });
 
@@ -97,22 +102,27 @@ describe('실제 자료', () => {
     const ids = all.flatMap((r) => (r.identity.state === 'exact' ? [r.identity.id] : [])); expect(new Set(ids).size).toBe(ids.length);
     let n = 0; for (const ds of Object.values(marks.regions)) for (const ns of Object.values(ds)) for (const m of Object.values(ns)) if (m[2]?.some(([area, s, , sum]) => area >= 84 && area <= 84.99 && sum <= 150000 * s)) n++;
     const r = good(runQuery(all, { saleMan: { max: 150000 }, area100: { min: 8400, max: 8499 } })); expect(r.counts.match).toBe(n); expect(r.counts.match + r.counts.fail + r.counts.undetermined).toBe(13474);
-    console.info('84㎡대 15억 이하', JSON.stringify(r.counts), JSON.stringify(r.gaps));
+    expect(r.counts).toEqual({ total: 13474, match: 1115, fail: 1534, undetermined: 10825 });
+    // 줄마다의 답(단지 이름, 답, 맞은 면적)이 1.0.0 판과 똑같다
+    expect(createHash('sha256').update(JSON.stringify(r.verdicts.map((v) => [v.key, v.verdict, v.verdict === 'match' ? v.rows.map((x) => x.area100) : null]))).digest('hex')).toBe('995f84bea75ef50757aeda5623cf019027e2a8fae582af18c2c8703d09b891c1');
   });
   it('공식 기록이 하나로 정해지지 않은 단지는 세대수 조건을 통과하지 못한다', () => {
     const r = good(runQuery(all, { households: { min: 0 } })); expect(r.counts).toEqual({ total: 13474, match: 13008, fail: 0, undetermined: 466 });
     expect(Object.fromEntries(r.gaps.map((g) => [g.code, g.n]))).toMatchObject({ shared: 293 }); expect(r.gaps.reduce((s, g) => s + g.n, 0)).toBe(466);
   });
+  it('공식 번호를 받기 전에는 거래 값도 내지 않고, 등록되지 않은 판의 거래 자료는 쓰지 않는다', () => {
+    const a = apts.find((x) => x.name === '은마' && x.dong === '대치동')!; expect(toRecord(a, marks, undefined).deals).toMatchObject({ state: 'pending', code: 'loading' }); expect(toRecord(a, marks, null).deals).toMatchObject({ state: 'unknown', code: 'load-failed' });
+    for (const m of [{ ...marks, asof: '2027-01-24' }, { ...marks, period: { ...marks.period, to: '2026-11-30' } }]) expect(toRecord(a, m, official).deals).toMatchObject({ state: 'unknown', code: 'invalid' });
+  });
   it('자료를 받기 전과 못 받은 뒤를 나눈다', () => {
     const a = apts.find((x) => x.name === '은마' && x.dong === '대치동')!; expect([toRecord(a, undefined, undefined), toRecord(a, null, null)].map((r) => [r.deals.state, r.identity.state])).toEqual([['pending', 'pending'], ['unknown', 'unknown']]);
   });
   it('쓰인 출처는 모두 목록에 있고, 목록의 기준일이 자료와 같다', () => {
-    for (const id of Object.values(SOURCE)) expect(sourceOf(id)?.use).toBe('engine'); expect([sourceOf(SOURCE.sale)!.asof, sourceOf(SOURCE.rent)!.asof, sourceOf(SOURCE.official)!.asof]).toEqual([marks.asof, marks.asof, official.data.source.date]);
+    for (const id of Object.values(SOURCE)) expect(sourceOf(id)?.use).toBe('engine'); expect([marks.period, marks.min]).toEqual([{ ...EDITION.window }, 3]); expect([sourceOf(SOURCE.sale)!.asof, sourceOf(SOURCE.rent)!.asof, sourceOf(SOURCE.official)!.asof]).toEqual([marks.asof, marks.asof, official.data.source.date]);
     expect(new Set(SOURCES.map((s) => s.id)).size).toBe(SOURCES.length); expect(SOURCES.every((s) => s.url.startsWith('https://') && s.listed && s.scope)).toBe(true); expect(sourceOf('osm')).toMatchObject({ rights: 'conditional', use: 'app' });
   });
 });
 
-it('계산 모듈은 묶음 도구나 화면 없이 Node 만으로 돌아간다', () => {
-  const code = `import{runQuery}from${JSON.stringify(new URL('../../src/engine/engine.ts', import.meta.url).href)};console.log(runQuery([],{}).contract.version,typeof document)`;
-  expect(execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' }).trim()).toBe('1.0.0 undefined');
-});
+it('검사와 계산은 묶음 도구나 화면 없이 Node 만으로 돌아간다', () => {
+  expect(execFileSync(process.execPath, ['--test', '--test-reporter=tap', new URL('../portable/engine.mjs', import.meta.url).pathname], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } })).toMatch(/# fail 0/);
+}, 60_000);

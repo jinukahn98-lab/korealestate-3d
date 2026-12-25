@@ -3,7 +3,7 @@
  * 금액은 만원 합계와 건수, 면적은 0.01㎡ 정수로만 둔다. 평균을 반올림해 담지 않는다.
  * 형식이 바뀌면 판 번호를 올린다: 뜻이 바뀌면 앞자리, 칸이 늘면 가운데.
  */
-export const CONTRACT = { name: 'kre.area-deals', version: '1.0.0' } as const;
+export const CONTRACT = Object.freeze({ name: 'kre.area-deals', version: '2.0.0' } as const);
 
 /**
  * 값이 없는 네 가지. 0 과 섞지 않는다.
@@ -46,6 +46,23 @@ export interface Query {
   readonly households?: Range;
   readonly approvedYear?: Range;
 }
+/** 조건 없이 모두 고른다는 뜻을 분명히 적은 것. 값이 확인됐다는 뜻이 아니다 */
+export interface MatchAll { readonly matchAll: true }
+export interface QueryRequest { readonly contract: typeof CONTRACT; readonly op: 'query'; readonly records: readonly ComplexRecord[]; readonly query: Query | MatchAll }
+export interface CompareRequest { readonly contract: typeof CONTRACT; readonly op: 'compare'; readonly records: readonly ComplexRecord[]; /** 0.01㎡ */ readonly area100: number }
+export type Request = QueryRequest | CompareRequest;
+
+/** 부호의 뜻은 판이 바뀌기 전까지 그대로다. message 는 사람이 읽는 말이라 바뀔 수 있다 */
+export type ErrorCode =
+  | 'unreadable' | 'type' | 'not-plain' | 'unknown-key' | 'missing-key' | 'size' | 'not-integer' | 'out-of-range' | 'bad-text' | 'bad-date' | 'bad-state' | 'bad-sample' | 'bad-id'
+  | 'unsupported-contract' | 'unsupported-version' | 'unsupported-op' | 'no-predicate' | 'incompatible' | 'empty-range' | 'range-order'
+  | 'key-mismatch' | 'duplicate-key' | 'duplicate-id' | 'duplicate-area' | 'identity-required' | 'identity-conflict'
+  | 'unregistered-source' | 'wrong-source' | 'edition-mismatch' | 'provenance-mismatch'
+  | 'identity-not-verified' | 'deals-not-known' | 'area-not-common';
+export interface RequestError { readonly code: ErrorCode; /** '$.records[3].deals.asof' */ readonly path: string; readonly message: string }
+/** errors 는 앞의 100개까지, errorCount 는 전체 수 */
+export interface Rejected { readonly ok: false; readonly contract: typeof CONTRACT; readonly errorCount: number; readonly errors: readonly RequestError[] }
+
 export type Condition = 'deal' | 'households' | 'approvedYear';
 
 /**
@@ -58,9 +75,9 @@ export type Verdict =
   | { readonly key: string; readonly verdict: 'undetermined'; readonly gaps: readonly (Gap & { readonly on: Condition })[] };
 
 export type QueryResult =
-  | { readonly ok: false; readonly contract: typeof CONTRACT; readonly errors: readonly string[] }
+  | Rejected
   | {
-      readonly ok: true; readonly contract: typeof CONTRACT; readonly query: Query;
+      readonly ok: true; readonly contract: typeof CONTRACT; readonly query: Query | MatchAll;
       readonly counts: { readonly total: number; readonly match: number; readonly fail: number; readonly undetermined: number };
       /** 판단하지 못한 까닭. 한 단지에 까닭이 둘이면 양쪽에 센다 */
       readonly gaps: readonly { readonly on: Condition; readonly state: GapState; readonly code: GapCode; readonly n: number }[];
@@ -69,5 +86,5 @@ export type QueryResult =
 
 export interface CompareColumn { readonly key: string; readonly id: string; readonly name: string; readonly region: string; readonly dong: string; readonly row: AreaRow; readonly households: Field<number>; readonly approved: Field<string> }
 export type CompareResult =
-  | { readonly ok: false; readonly contract: typeof CONTRACT; readonly reasons: readonly { readonly key: string | null; readonly why: string }[] }
+  | Rejected
   | { readonly ok: true; readonly contract: typeof CONTRACT; readonly area100: number; readonly window: Window; readonly minSample: number; readonly saleSourceId: string; readonly rentSourceId: string; readonly asof: string; readonly columns: readonly CompareColumn[] };

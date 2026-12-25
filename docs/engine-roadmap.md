@@ -14,14 +14,53 @@
 | `src/amenities.ts` | 지도 타일의 시설 기록(분류·번호·자리) | 종류별 시설, 직선거리, 개수, 판 날짜(version 1). 지도 점·선과 목록이 같은 결과를 씀 | `none`(기록 없음) `unknown`(빈 조각·미수신) |
 | `scripts/report-rules.mjs` | 거래 원자료 | 기간·취소·중복 규칙을 지킨 집계 | 3건 미만이면 싣지 않음 |
 
-## 분석 형식 `kre.area-deals` 1.0.0 (`src/engine/`)
+## 분석 형식 `kre.area-deals` 2.0.0 (`src/engine/`)
 
-- `contract.ts` 입출력 형식, `engine.ts` 순수 계산(Node 만으로 실행), `fromApp.ts` 이 앱의 자료를 옮기는 곳, `sources.ts` 출처와 이용 조건.
-- 값은 만원 합계와 건수, 0.01㎡ 정수로만 둔다. 예산은 `합계 ≤ 예산 × 건수`로 견주고 반올림한 평균은 쓰지 않는다.
-- 가격과 면적 조건은 같은 거래 줄 하나에서 함께 맞아야 한다.
-- 값이 없으면 `pending`(받는 중) `unknown`(못 받음·단지를 정할 수 없음) `missing`(기록 없음) `stale`(과거 집계) 가운데 하나와 까닭. 0 은 센 값이다. 모르는 값은 조건을 통과하지 못하고 `undetermined` 로 따로 센다.
-- 비교는 단지고유번호가 확인된 2~3곳, 똑같은 면적·기간·표본 기준·출처·신고일일 때만 낸다.
-- 화면 없이 실행: `node scripts/analyze.mjs priceMax=35 areaMin=76.79 areaMax=76.79 region=강남구`. 결과에 자료 파일의 sha256 이 붙고, 같은 자료와 조건이면 같은 글자가 나온다.
+- `contract.ts` 입출력 형식과 오류 부호, `schema.ts` 입력 검사, `engine.ts` 계산(Node 만으로 실행), `fromApp.ts` 이 앱의 자료를 옮기는 곳, `sources.ts` 출처·이용 조건·받아들이는 판.
+- 밖에서 부르는 것은 `validateRequest(input)` `runQuery(input)` `compare(input)` 이고 모두 `unknown` 을 받아 먼저 검사한다. 검사를 건너뛰는 계산은 내보내지 않는다. 어떤 값이 와도 던지지 않는다.
+- 값은 만원 합계와 건수, 0.01㎡ 정수로만 둔다. 예산은 `합계 ≤ 예산 × 건수`로 견주고 반올림한 평균은 쓰지 않는다. 가격과 면적은 같은 거래 줄 하나에서 함께 맞아야 한다.
+- 값이 없으면 `pending` `unknown` `missing` `stale` 가운데 하나와 까닭. 전세 0건은 센 값이고, 매매 줄은 3건부터만 있다. 모르는 값은 `undetermined` 로 따로 센다.
+- 거래 값은 단지고유번호 하나로 확인된 단지에만 붙는다. 기간·신고일·출처는 `sources.ts` 의 `EDITION` `SOURCE` 와 같아야 한다. **자료를 새로 받으면 `EDITION` 도 함께 바꾼다.** 잊으면 단위 시험이 막는다.
+- 1.0.0 과 다른 점: 인자 여러 개 대신 판 번호가 든 요청 하나를 받는다. 조건이 없으면 거절한다. 오류가 문장 배열이 아니라 `{ code, path, message }` 다. 비교의 `reasons` 는 `errors` 가 됐다. 올바른 입력의 답은 같다.
+
+요청의 예 (`node scripts/analyze.mjs request=요청.json`):
+
+```json
+{
+  "contract": { "name": "kre.area-deals", "version": "2.0.0" },
+  "op": "query",
+  "query": { "saleMan": { "max": 350000 }, "area100": { "min": 7679, "max": 7679 } },
+  "records": [{
+    "key": "서울특별시 강남구|대치동|은마", "region": "서울특별시 강남구", "dong": "대치동", "name": "은마",
+    "identity": { "state": "exact", "id": "11680100001381", "officialName": "은마", "sourceId": "data.go.kr:15106861", "asof": "2026-08-31" },
+    "deals": {
+      "state": "known", "window": { "from": "2025-11-01", "to": "2026-10-31" }, "minSample": 3,
+      "saleSourceId": "seoul:OA-21275", "rentSourceId": "seoul:OA-21276", "asof": "2026-12-24",
+      "rows": [{ "area100": 7679, "sale": { "enough": true, "n": 3, "sumMan": 990000 }, "rent": { "enough": false, "n": 0 } }]
+    },
+    "households": { "state": "missing", "code": "invalid", "why": "예시라 비움" },
+    "approved": { "state": "missing", "code": "invalid", "why": "예시라 비움" }
+  }]
+}
+```
+
+위 건수와 합계는 형식을 보이려는 예시이고 실제 거래가 아니다. 모두 고르려면 `"query": { "matchAll": true }`. 비교는 `"op": "compare"`, `query` 대신 `"area100": 8443`, `records` 2~3개.
+
+틀린 요청의 답:
+
+| 보낸 것 | `code` | `path` |
+|---|---|---|
+| `"query": {}` | `no-predicate` | `$.query` |
+| `"query": { "priceMax": 35 }` | `unknown-key` | `$.query.priceMax` |
+| 합계 `300000.5` | `not-integer` | `$.records[0].deals.rows[0].sale.sumMan` |
+| 매매 0건 | `out-of-range` | `$.records[0].deals.rows[0].sale.n` |
+| 신원이 `unknown` 인데 거래 값이 있음 | `identity-required` | `$.records[0].deals` |
+| 다른 기간의 거래 | `edition-mismatch` | `$.records[0].deals.window.to` |
+| 같은 번호의 단지 두 줄 | `duplicate-id` | `$.records[1].identity.id` |
+
+부호 전체는 `contract.ts` 의 `ErrorCode`. 오류는 앞의 100개까지 적고 `errorCount` 가 전체 수다. 명령은 틀린 입력이면 같은 꼴의 답을 내고 2 로 끝난다.
+
+화면 없이 실행: `node scripts/analyze.mjs priceMax=35 areaMin=76.79 areaMax=76.79 region=강남구`. 결과에 자료 파일의 sha256 이 붙고, 같은 자료와 조건이면 같은 글자가 나온다. 시험: `npm run test:engine`.
 
 ## 다음 단계
 

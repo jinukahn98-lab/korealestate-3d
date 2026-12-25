@@ -36,8 +36,8 @@ import { CHECKED_AT } from './developmentFacts';
 import { contextFor, describePlace, groupDevelopments, locateDevelopment, type Development } from './developments';
 import { renderFactorRadarSvg } from './radar';
 import { areaPrices, matchFlagship, scenario } from './areaPrices';
-import type { AreaRow, CompareColumn, ComplexRecord, Condition, GapCode, Query, QueryResult } from './engine/contract';
-import { byMean, compare, isEmpty, parseScaled, runQuery } from './engine/engine';
+import { CONTRACT, type AreaRow, type CompareColumn, type CompareRequest, type ComplexRecord, type Condition, type GapCode, type Query, type QueryRequest, type QueryResult } from './engine/contract';
+import { byMean, compare, parseScaled, runQuery } from './engine/engine';
 import { toRecord } from './engine/fromApp';
 import { sourceOf } from './engine/sources';
 import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
@@ -1000,7 +1000,7 @@ export class MapUI {
     for (const [k, label, unit, digits, field] of FILTERS) {
       const [min, max] = ['Min', 'Max'].map((e) => parseScaled(this.aptFilter[k + e] ?? '', digits));
       if (min === null || max === null) errors.push(`${label}: 숫자로 적어 주세요${digits ? ` (소수 ${digits}자리까지, ${unit})` : ''}.`);
-      else if (min !== undefined || max !== undefined) query[field] = { min, max };
+      else if (min !== undefined || max !== undefined) query[field] = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) };
     }
     return { query, errors };
   }
@@ -1010,7 +1010,8 @@ export class MapUI {
     document.querySelectorAll<HTMLInputElement>('[data-af]').forEach((el) => { const v = this.aptFilter[el.dataset.af!] ?? ''; if (el.value !== v) el.value = v; });
     document.querySelectorAll<HTMLElement>('[data-af-area]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.afArea === `${this.aptFilter.areaMin ?? ''},${this.aptFilter.areaMax ?? ''}`)));
     const { query } = this.filterQuery();
-    if (query.households || query.approvedYear) this.needOfficial();
+    // 가격과 면적도 공식 번호가 확인된 단지에서만 낸다
+    if (Object.keys(query).length) this.needOfficial();
     this.renderComplexList();
   }
 
@@ -1026,9 +1027,9 @@ export class MapUI {
     }).join('');
     const deal = query.saleMan || query.area100, facts = query.households || query.approvedYear, src = sourceOf('data.go.kr:15106861')!, sale = sourceOf('seoul:OA-21275')!;
     const body = errors.length ? `<p class="af-err" role="alert">${errors.map(esc).join('<br/>')}</p>` : result?.ok ? `
-      <p class="af-counts" role="status"><b data-af-match>맞음 ${n(result.counts.match)}곳</b> · 맞지 않음 ${n(result.counts.fail)}곳 · <span data-af-unknown>판단 못 함 ${n(result.counts.undetermined)}곳</span></p>
-      ${result.gaps.length ? this.fold('af-gaps', '판단하지 못한 까닭', `<ul class="af-gaps">${result.gaps.map((g) => `<li data-gap="${g.on}:${g.state}:${g.code}">${GAP_ON[g.on]} · ${GAP_LABEL[g.code]} <b>${n(g.n)}곳</b></li>`).join('')}</ul>모르는 값은 0으로 보지 않고, 맞는 단지에 넣지 않습니다. 까닭이 둘이면 양쪽에 셉니다.`, 'prov') : ''}${result.gaps.some((g) => g.on !== 'deal' && g.code === 'load-failed') ? '<button type="button" class="af-reset" data-af-retry data-key="af-retry">공식 단지 정보 다시 받기</button>' : ''}
-      ${this.fold('af-basis', '기준과 출처', `${deal ? `${m ? `계약 ${esc(m.period.from)} ~ ${esc(m.period.to)}, 같은 전용면적의 매매가 ${m.min}건 이상인 면적만. <a href="${sale.url}" target="_blank" rel="noopener noreferrer">${esc(sale.name)}</a> ${esc(m.asof)} 신고분. 지금은 서울만 있습니다. ` : '면적별 거래 자료가 아직 없습니다. '}` : ''}${facts ? `세대수와 사용승인일은 <a href="${src.url}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.asof!)} 기준)에서 단지고유번호 하나로 정해진 단지만. ` : ''}목록만 거르며 지도의 점은 그대로입니다.`, 'prov')}` : '';
+      <p class="af-counts" role="status"><b data-af-match>맞음 ${n(result.counts.match)}곳</b> · 맞지 않음 ${n(result.counts.fail)}곳 · <span data-af-unknown>판단 못 함 ${n(result.counts.undetermined)}곳</span></p>${this.officialBook ? '' : `<p class="af-wait" data-af-wait="${this.officialBook === null ? 'failed' : 'loading'}" role="status">${this.officialBook === null ? '공식 단지 정보를 받지 못해 어느 단지인지 확인할 수 없습니다. 확인되지 않은 단지는 맞는 것으로 세지 않습니다.' : '공식 단지 정보를 받는 중입니다. 끝나면 결과가 나옵니다.'}</p>`}
+      ${result.gaps.length ? this.fold('af-gaps', '판단하지 못한 까닭', `<ul class="af-gaps">${result.gaps.map((g) => `<li data-gap="${g.on}:${g.state}:${g.code}">${GAP_ON[g.on]} · ${GAP_LABEL[g.code]} <b>${n(g.n)}곳</b></li>`).join('')}</ul>모르는 값은 0으로 보지 않고, 맞는 단지에 넣지 않습니다. 까닭이 둘이면 양쪽에 셉니다.`, 'prov') : ''}${this.officialBook === null ? '<button type="button" class="af-reset" data-af-retry data-key="af-retry">공식 단지 정보 다시 받기</button>' : ''}
+      ${this.fold('af-basis', '기준과 출처', `${deal ? `${m ? `계약 ${esc(m.period.from)} ~ ${esc(m.period.to)}, 같은 전용면적의 매매가 ${m.min}건 이상이고 공식 단지고유번호가 확인된 단지만. <a href="${sale.url}" target="_blank" rel="noopener noreferrer">${esc(sale.name)}</a> ${esc(m.asof)} 신고분. 지금은 서울만 있습니다. ` : '면적별 거래 자료가 아직 없습니다. '}` : ''}${facts ? `세대수와 사용승인일은 <a href="${src.url}" target="_blank" rel="noopener noreferrer">${esc(src.name)}</a>(${esc(src.asof!)} 기준)에서 단지고유번호 하나로 정해진 단지만. ` : ''}목록만 거르며 지도의 점은 그대로입니다.`, 'prov')}` : '';
     this.setHost(bar, `<div class="af-chips">${chips}<button type="button" class="af-reset" data-af-reset data-key="af-reset">조건 모두 지우기</button></div>${body}`);
     bar.querySelectorAll<HTMLElement>('[data-af-drop]').forEach((b) => b.addEventListener('click', () => { const k = b.dataset.afDrop!; this.setFilter({ [`${k}Min`]: '', [`${k}Max`]: '' }); this.focusFilter(); }));
     bar.querySelector('[data-af-retry]')?.addEventListener('click', () => { this.officialBook = undefined; this.records.clear(); this.setFilter({}); });
@@ -1137,7 +1138,7 @@ export class MapUI {
         : !q && this.aptProvFilter === 'all'
           ? this.state.complexes
           : [];
-      if (matchingFlagships.length > 0 && !q && isEmpty(this.filterQuery().query)) {
+      if (matchingFlagships.length > 0 && !q && !Object.keys(this.filterQuery().query).length) {
         const title = this.aptRegionFilter
           ? `${this.shortRegionLabel(this.aptRegionFilter)} 대표 랜드마크 (${matchingFlagships.length})`
           : `대표 랜드마크 (${matchingFlagships.length})`;
@@ -1172,7 +1173,7 @@ export class MapUI {
       return;
     }
 
-    const { query, errors } = this.filterQuery(), filtering = errors.length > 0 || !isEmpty(query);
+    const { query, errors } = this.filterQuery(), filtering = errors.length > 0 || Object.keys(query).length > 0;
     let filtered = this.sortedApts().filter((a) => {
       if (this.aptRegionFilter && a.region !== this.aptRegionFilter) return false;
       if (this.aptDongFilter && a.dong !== this.aptDongFilter) return false;
@@ -1185,12 +1186,12 @@ export class MapUI {
 
     const hits = new Map<string, readonly AreaRow[]>();
     if (filtering) {
-      const byKey = new Map(filtered.map((a) => [this.recordOf(a).key, a])), result = errors.length ? null : runQuery(filtered.map(this.recordOf), query);
+      const byKey = new Map(filtered.map((a) => [this.recordOf(a).key, a])), result = errors.length ? null : runQuery({ contract: CONTRACT, op: 'query', records: filtered.map(this.recordOf), query } satisfies QueryRequest);
       if (result?.ok) for (const v of result.verdicts) if (v.verdict === 'match') hits.set(byKey.get(v.key)!.id, v.rows);
       filtered = filtered.filter((a) => hits.has(a.id));
       // 카드에 적는 값으로 줄 세운다
-      if (this.aptSort === 'price' && (query.saleMan || query.area100)) filtered.sort((a, b) => byMean(this.shownRow(hits.get(b.id)!)!, this.shownRow(hits.get(a.id)!)!));
-      this.renderFilterBar(query, result && !result.ok ? result.errors : errors, result);
+      if (this.aptSort === 'price' && (query.saleMan || query.area100)) filtered.sort((a, b) => byMean(this.shownRow(hits.get(b.id)!)!, this.shownRow(hits.get(a.id)!)!) ?? 0);
+      this.renderFilterBar(query, result && !result.ok ? result.errors.map((e) => e.message) : errors, result);
     } else this.renderFilterBar(query, [], null);
 
     // 이름이 검색어와 똑같은 단지를 앞에 둔다. '탑'처럼 짧은 이름이 80개 밖으로 밀리지 않게 한다.
@@ -2225,7 +2226,7 @@ export class MapUI {
 
   private officialAsked = false;
 
-  /** 공식 단지 정보는 단지를 고르거나 세대수·승인 연도 조건을 쓸 때 한 번만 받는다 */
+  /** 공식 단지 정보는 단지를 고르거나 조건을 쓸 때 한 번만 받는다 */
   private needOfficial(): void {
     if (this.officialBook !== undefined || this.officialAsked) return;
     this.officialAsked = true;
@@ -2233,7 +2234,7 @@ export class MapUI {
       this.officialAsked = false;
       this.records.clear();
       const { query } = this.filterQuery();
-      if (query.households || query.approvedYear) this.renderComplexList();
+      if (Object.keys(query).length) this.renderComplexList();
       this.refreshOfficial();
       if (this.selectedRealApt) this.refreshDeals();
     });
@@ -2548,8 +2549,8 @@ export class MapUI {
     if (!t) return `${title}<div class="data-note" data-cmp="empty">위 '실거래'에서 면적을 고르고 '비교에 담기'를 누르면, 전용면적이 0.01㎡까지 같은 단지끼리 2~3곳을 견줍니다.</div>`;
     const apts = t.ids.flatMap((id) => this.state.sudogwonApts.find((a) => a.id === id) ?? []), clear = '<button type="button" class="am-more" data-cmp-clear data-key="cmp-clear">비교 비우기</button>';
     if (apts.length < 2) return `${title}<div class="data-note" data-cmp="one">${esc(apts[0]?.name ?? '')} 한 곳을 담았습니다. '${t.area}㎡ 단지 찾기'로 면적이 똑같은 단지를 골라 담으세요.</div>${clear}`;
-    const r = compare(apts.map(this.recordOf), Math.round(t.area * 100));
-    if (!r.ok) return `${title}<div class="data-note" data-cmp="blocked">견줄 수 없습니다. ${r.reasons.map((x) => esc(`${x.key?.split('|')[2] ?? ''} ${x.why}`)).join(' ')}</div>${clear}`;
+    const r = compare({ contract: CONTRACT, op: 'compare', records: apts.map(this.recordOf), area100: Math.round(t.area * 100) } satisfies CompareRequest);
+    if (!r.ok) return `${title}<div class="data-note" data-cmp="blocked">견줄 수 없습니다. ${r.errors.map((x) => esc(`${apts[Number(/\[(\d)\]/.exec(x.path)?.[1])]?.name ?? ''} ${x.message}`)).join(' ')}</div>${clear}`;
     const n = (v: number) => v.toLocaleString('ko-KR'), line = (label: string, key: string, f: (c: CompareColumn) => string) => `<tr data-cmp-row="${key}"><th scope="row">${label}</th>${r.columns.map((c) => `<td>${f(c)}</td>`).join('')}</tr>`;
     const official = r.columns.find((c) => c.households.state === 'known')?.households, src = sourceOf(r.saleSourceId)!, rent = sourceOf(r.rentSourceId)!;
     return `${title}<div class="cmp-wrap" data-cmp="ok" tabindex="0" role="region" aria-label="단지 비교표"><table class="cmp"><thead><tr><td></td>${r.columns.map((c) => `<th scope="col" data-cmp-id="${c.id}">${esc(c.name)}<small>${esc(this.shortRegionLabel(c.region))} ${esc(c.dong)}</small></th>`).join('')}</tr></thead><tbody>
