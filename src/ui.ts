@@ -42,11 +42,12 @@ import { CONTRACT, type AreaRow, type CompareColumn, type CompareRequest, type C
 import { byMean, compare, parseScaled, runQuery } from './engine/engine';
 import { toRecord } from './engine/fromApp';
 import { sourceOf } from './engine/sources';
+import { aptMetric, aptTie, direction, orderNumeric, ordinalRanks, type AptSort, type Direction } from './rankSort';
 import { currentJeonse, orderByJeonse, type CurrentJeonse } from './currentJeonse';
 import { AMENITY_KEYS, amenityView, filterAmenities, type AmenityFilter } from './amenities';
 import { areaDeals } from './areaDeals';
 import { INTEREST, INTEREST_ASOF, OFFICIAL_LINKS, scheduleState, type InterestAction, type InterestSource } from './interest';
-import { meanEok, jeonseView, type JeonseView } from './jeonse';
+import { byRate, meanEok, jeonseView, type JeonseView } from './jeonse';
 import { atLeast, locationFacts, type Fact } from './locationFacts';
 import { complexFacts, loadOfficialFacts, officialRecord, type OfficialBook } from './officialFacts';
 import { reportSpan, reportTarget } from './districtReport';
@@ -188,7 +189,11 @@ export class MapUI {
   private aptRegionFilter: string | null = null;
   private aptDongFilter: string | null = null;
   private unscoredRegionName: string | null = null;
-  private aptSort: 'trades' | 'price' | 'jeonse' | 'year' = 'trades';
+  private aptSort: AptSort = 'trades';
+  private aptDirection: Direction = 'desc';
+  private aptSortExplicit = false;
+  private regionDirection: Direction = 'desc';
+  private drawerAptDirection: Direction = 'desc';
   private regionAptSort: 'trades' | 'price' | 'jeonse' = 'trades';
   private aptCountByRegion = new Map<string, number>();
   private selectedRegion: EnrichedRegion | null = null;
@@ -1086,22 +1091,44 @@ export class MapUI {
   }
 
   /** 정렬은 기준마다 한 번만 하고, 검색·지역 필터는 정렬된 순서에서 거른다. */
-  private sortedApts(): RealAptComplex[] {
-    let list = this.aptsSorted.get(this.aptSort);
-    if (!list && this.aptSort === 'jeonse') {
-      const { rated, unrated } = orderByJeonse(this.state.sudogwonApts, this.jeonseOf);
-      this.aptsSorted.set('jeonse', (list = [...rated, ...unrated]));
-    } else if (!list) {
-      const value: Record<Exclude<typeof this.aptSort, 'jeonse'>, (a: RealAptComplex) => number> = {
-        price: (a) => a.latestPrice || a.avgPrice,
-        year: (a) => a.buildYear,
-        trades: (a) => a.tradeCount,
-      };
-      const by = value[this.aptSort as keyof typeof value];
-      list = [...this.state.sudogwonApts].sort((a, b) => by(b) - by(a));
-      this.aptsSorted.set(this.aptSort, list);
+  private orderedApts(list: RealAptComplex[], sort: AptSort, d: Direction): RealAptComplex[] {
+    if (sort === 'jeonse') {
+      const { rated, unrated } = orderByJeonse(list, this.jeonseOf, d);
+      return [...rated, ...unrated];
+    }
+    return orderNumeric(list, (a) => aptMetric(a, sort), d);
+  }
+
+  private aptRankable(a: RealAptComplex, sort: AptSort): boolean {
+    return sort === 'jeonse' ? this.jeonseOf(a).ok : aptMetric(a, sort) != null;
+  }
+
+  private aptRankEqual(a: RealAptComplex, b: RealAptComplex, sort: AptSort): boolean {
+    if (sort !== 'jeonse') return aptMetric(a, sort) === aptMetric(b, sort);
+    const x = this.jeonseOf(a), y = this.jeonseOf(b);
+    return x.ok && y.ok && byRate(x.pair, y.pair) === 0;
+  }
+
+  private sortedApts(d = this.aptDirection): RealAptComplex[] {
+    const key = `${this.aptSort}:${d}`;
+    let list = this.aptsSorted.get(key);
+    if (!list) {
+      list = this.orderedApts(this.state.sudogwonApts, this.aptSort, d);
+      this.aptsSorted.set(key, list);
     }
     return list;
+  }
+
+  private rankBadge(rank: number | undefined): string {
+    return rank != null ? `<span class="apt-rank" data-list-rank="${rank}" aria-label="순위 ${rank}위">${rank}위</span>` : '';
+  }
+
+  private syncSortButtons(id: string, d: Direction): void {
+    document.querySelectorAll<HTMLButtonElement>(`#${id} [data-direction]`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.direction === d)));
+  }
+
+  private sortNote(sort: AptSort): string {
+    return sort === 'year' ? '개별 단지의 원자료 연식 기준 · 순위 밖은 이름순' : sort === 'jeonse' ? '전세가율 순위 · 값 없음은 마지막' : '공식 자료로 다시 계산한 개별 단지 기준 · 과거·미확인 값은 순위 밖 이름순';
   }
 
   private renderComplexList(): void {
@@ -1202,14 +1229,32 @@ export class MapUI {
       if (result?.ok) for (const v of result.verdicts) if (v.verdict === 'match') hits.set(byKey.get(v.key)!.id, v.rows);
       filtered = filtered.filter((a) => hits.has(a.id));
       // 카드에 적는 값으로 줄 세운다
-      if (this.aptSort === 'price' && (query.saleMan || query.area100)) filtered.sort((a, b) => byMean(this.shownRow(hits.get(b.id)!)!, this.shownRow(hits.get(a.id)!)!) ?? 0);
+      if (this.aptSort === 'price' && (query.saleMan || query.area100)) filtered.sort((a, b) => {
+        const x = this.shownRow(hits.get(a.id)!), y = this.shownRow(hits.get(b.id)!);
+        if (!x || !y) return x ? -1 : y ? 1 : aptTie(a, b);
+        return direction(this.aptDirection) * (byMean(y, x) ?? 0) || aptTie(a, b);
+      });
       this.renderFilterBar(query, result && !result.ok ? result.errors.map((e) => e.message) : errors, result);
     } else this.renderFilterBar(query, [], null);
 
     // 이름이 검색어와 똑같은 단지를 앞에 둔다. '탑'처럼 짧은 이름이 80개 밖으로 밀리지 않게 한다.
     const words = q.split(/\s+/);
     const isExact = (a: RealAptComplex) => q !== '' && a.name.toLowerCase().replace(/아파트$/, '') === words[words.length - 1].replace(/아파트$/, '');
-    let shown = [...filtered.filter(isExact), ...filtered.filter((a) => !isExact(a))].slice(0, 80);
+    const priceRows = this.aptSort === 'price' && Boolean(query.saleMan || query.area100);
+    const eligible = (a: RealAptComplex) => priceRows ? Boolean(this.shownRow(hits.get(a.id) ?? [])) : this.aptRankable(a, this.aptSort);
+    const filteredIds = new Set(filtered.map((a) => a.id));
+    const high = priceRows ? [...filtered].sort((a, b) => {
+      const x = this.shownRow(hits.get(a.id) ?? []), y = this.shownRow(hits.get(b.id) ?? []);
+      return x && y ? (byMean(y, x) ?? 0) || aptTie(a, b) : x ? -1 : y ? 1 : aptTie(a, b);
+    }) : this.sortedApts('desc').filter((a) => filteredIds.has(a.id));
+    const ranks = ordinalRanks(high, eligible, a => a.id, (a, b) => priceRows
+      ? byMean(this.shownRow(hits.get(a.id) ?? []), this.shownRow(hits.get(b.id) ?? [])) === 0
+      : this.aptRankEqual(a, b, this.aptSort));
+    // 기본 검색은 정확한 이름을 먼저 찾되 명시적으로 정렬하면 전체 결과의 순서를 유지한다.
+    let shown = (this.aptSortExplicit ? filtered : [...filtered.filter(isExact), ...filtered.filter((a) => !isExact(a))]).slice(0, 80);
+    this.syncSortButtons('apt-order', this.aptDirection);
+    const sortNote = document.getElementById('apt-order-note');
+    if (sortNote) sortNote.textContent = (priceRows ? '같은 면적의 매매 평균 순위' : this.sortNote(this.aptSort)) + (!this.aptSortExplicit && q ? ' · 정확한 이름 우선' : '');
     const byRateNow = this.aptSort === 'jeonse';
     // 전세가율순에서는 이름이 같은 단지도 자르지만 않고, 순위 차례는 지킨다
     if (byRateNow) { const keep = new Set(shown); shown = filtered.filter((a) => keep.has(a)); }
@@ -1221,7 +1266,7 @@ export class MapUI {
       const official = this.state.trades.official;
       const mixed = this.aptSort === 'trades' && filtered.some((a) => official[a.region]) && filtered.some((a) => !official[a.region]);
       const scope = this.aptRegionFilter ? `${esc(this.shortRegionLabel(this.aptRegionFilter))} 단지` : '검색결과';
-      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>상위 ${shown.length}개</span>${mixed ? '<span class="count-note">경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}${basis ? (this.benchmarks ? `<details class="count-note"><summary>${byRateNow ? `전세가율 순위 ${ratedAll.toLocaleString('ko-KR')}곳 · 값 없음 ${(filtered.length - ratedAll).toLocaleString('ko-KR')}곳` : '전세가율 기준'}</summary><span data-jeonse-basis>${esc(basis)}</span></details>` : `<span class="count-note" data-jeonse-basis>${esc(basis)}</span>`) : ''}`;
+      countEl.innerHTML = `<span>${scope} <strong>${matched}</strong> / ${total}단지</span><span>표시 ${shown.length}개</span>${mixed ? '<span class="count-note">경기·인천은 수집이 멈춘 날까지 센 건수라 거래량을 그대로 견줄 수 없습니다</span>' : ''}${basis ? (this.benchmarks ? `<details class="count-note"><summary>${byRateNow ? `전세가율 순위 ${ratedAll.toLocaleString('ko-KR')}곳 · 값 없음 ${(filtered.length - ratedAll).toLocaleString('ko-KR')}곳` : '전세가율 기준'}</summary><span data-jeonse-basis>${esc(basis)}</span></details>` : `<span class="count-note" data-jeonse-basis>${esc(basis)}</span>`) : ''}`;
     }
 
     if (!shown.length) {
@@ -1245,7 +1290,7 @@ export class MapUI {
                 <div class="mc-region">${esc(shortReg)} ${esc(a.dong)} · ${yr}</div>
                 <div class="mc-title">${esc(a.name)}</div>${mixedTag(a)}
               </div>
-              <span class="mc-tag">${a.tradeCount}건</span>
+              <span class="rank-value">${this.rankBadge(ranks.get(a.id))}<span class="mc-tag">${a.tradeCount}건</span></span>
             </div>
             <div class="mc-meta">
               ${hit ? `<span>전용 ${hit.area100 / 100}㎡ · 매매 ${hit.sale.n}건 평균${rows.length > 1 ? ` · 맞는 면적 ${rows.length}개` : ''}</span><strong style="color:var(--accent)">${meanEok(hit.sale.sumMan, hit.sale.n).toFixed(2)}억</strong>` : `<span>${fmt(a.latestArea, 0, '㎡')}</span>
@@ -1291,7 +1336,15 @@ export class MapUI {
     // 지금 값이고 같은 달 자료일 때만 줄 세운다. 오래됐거나 달이 섞이면 이름순이다.
     const ranked = !history && filtered.length > 0 && filtered.every((r) => isMetricCurrent(r, metric))
       && (metric === 'score' || metric === 'momentum' || new Set(filtered.map((r) => r.quality.month)).size === 1);
-    filtered.sort((a, b) => (ranked ? getMetricValue(b, metric)! - getMetricValue(a, metric)! : 0) || a.region.localeCompare(b.region, 'ko'));
+    const high = [...filtered].sort((a, b) => (ranked ? getMetricValue(b, metric)! - getMetricValue(a, metric)! : 0) || a.region.localeCompare(b.region, 'ko'));
+    const ranks = ordinalRanks(high, () => ranked, r => r.region, (a, b) => getMetricValue(a, metric) === getMetricValue(b, metric));
+    filtered.sort((a, b) => (ranked ? direction(this.regionDirection) * (getMetricValue(b, metric)! - getMetricValue(a, metric)!) || a.region.localeCompare(b.region, 'ko') : direction(this.regionDirection) * a.region.localeCompare(b.region, 'ko')));
+    this.syncSortButtons('region-order', this.regionDirection);
+    const order = document.getElementById('region-order')!;
+    const labels = ranked ? ['1위부터', '낮은 순위부터'] : ['가나다순', '가나다 역순'];
+    order.querySelectorAll<HTMLButtonElement>('[data-direction]').forEach((b, i) => b.textContent = labels[i]);
+    const orderNote = document.getElementById('region-order-note');
+    if (orderNote) orderNote.textContent = ranked ? '같은 기준 자료의 지역 순위 · 순위 번호 유지' : '현재 비교 가능한 순위가 없어 이름순으로 표시합니다.';
 
     if (!filtered.length) {
       host.innerHTML = `<div style="padding:28px 12px;text-align:center;color:var(--text-muted);font-size:12px;">조건에 맞는 지역이 없습니다.</div>`;
@@ -1300,7 +1353,7 @@ export class MapUI {
 
     const bounds = computeMetricBounds(this.state.regions, metric);
     host.innerHTML = filtered
-      .map((r, idx) => {
+      .map((r) => {
         const gs = GRADE_STYLES[r.gradeKey];
         const metricColor = ranked ? colorForMetric(r, metric, getMetricNormalized(r, metric, bounds), GRADE_COLORS) : 'var(--text-sub)';
         const asOf = metric === 'score' || metric === 'momentum' ? `${r.quality.scoreDate || '계산일 미상'} 계산` : r.quality.month || '월 미상';
@@ -1314,7 +1367,7 @@ export class MapUI {
         return `
           <button class="region-row ${isSel ? 'selected' : ''}" data-region="${esc(r.region)}">
             <div class="r-left">
-              ${ranked ? `<span class="r-rank ${idx < 3 ? 'top' : ''}">${idx + 1}</span>` : ''}
+              ${ranked ? `<span class="r-rank ${ranks.get(r.region)! <= 3 ? 'top' : ''}">${ranks.get(r.region)}</span>` : ''}
               <div class="r-names">
                 <div class="r-name">${esc(r.shortName)}${aptCnt > 0 ? `<small class="r-apt-cnt">${aptCnt}단지</small>` : ''}</div>
                 <div class="r-sub">${esc(r.province)} · ${history ? `${esc(asOf)}${r.quality.devInflated ? ' · 호재 중복 집계' : ''}` : `${esc(r.quality.month || '월 미상')} · ${fmt(r.avgPrice, 1, '억')} · 전세 ${fmt(r.jeonseRate, 0, '%')}`}</div>
@@ -2485,13 +2538,11 @@ export class MapUI {
   private renderRegionAptsSectionHtml(regionName: string, dongFilter: string | null = null): string {
     const allApts = this.getRegionApts(regionName, dongFilter);
     if (!allApts.length) return '';
-    const byRateNow = this.regionAptSort === 'jeonse', groups = byRateNow ? orderByJeonse(allApts, this.jeonseOf) : null;
-    const sorted = groups ? [...groups.rated, ...groups.unrated] : [...allApts].sort((a, b) => {
-      if (this.regionAptSort === 'price') return (b.latestPrice || b.avgPrice) - (a.latestPrice || a.avgPrice);
-      return b.tradeCount - a.tradeCount;
-    });
-    const top = sorted.slice(0, 10), rated = groups?.rated.length ?? 0;
-    const basis = this.jeonseBasis(byRateNow, groups ? rated : top.filter((a) => this.jeonseOf(a).ok).length, allApts.length - rated);
+    const byRateNow = this.regionAptSort === 'jeonse';
+    const sorted = this.orderedApts(allApts, this.regionAptSort, this.drawerAptDirection);
+    const ranks = ordinalRanks(this.orderedApts(allApts, this.regionAptSort, 'desc'), a => this.aptRankable(a, this.regionAptSort), a => a.id, (a, b) => this.aptRankEqual(a, b, this.regionAptSort));
+    const top = sorted.slice(0, 10), rated = ranks.size;
+    const basis = this.jeonseBasis(byRateNow, byRateNow ? rated : top.filter((a) => this.jeonseOf(a).ok).length, allApts.length - rated);
     const shortReg = this.shortRegionLabel(regionName);
     const titleLabel = dongFilter ? `${esc(dongFilter)} 실거래 단지` : `${esc(shortReg)} 실거래 단지`;
     const flagships = this.state.complexes.filter((c) => c.region === regionName && (!dongFilter || c.dong === dongFilter));
@@ -2510,10 +2561,12 @@ export class MapUI {
         </div>
         ${flagshipHtml}
         <div class="drawer-apt-sort">
-          <button type="button" class="chip ${this.regionAptSort === 'trades' ? 'active' : ''}" data-rapt-sort="trades">거래량순</button>
-          <button type="button" class="chip ${this.regionAptSort === 'price' ? 'active' : ''}" data-rapt-sort="price">실거래가</button>
-          <button type="button" class="chip ${this.regionAptSort === 'jeonse' ? 'active' : ''}" data-rapt-sort="jeonse">전세가율</button>
+          <button type="button" class="chip ${this.regionAptSort === 'trades' ? 'active' : ''}" data-rapt-sort="trades" aria-pressed="${this.regionAptSort === 'trades'}">거래량순</button>
+          <button type="button" class="chip ${this.regionAptSort === 'price' ? 'active' : ''}" data-rapt-sort="price" aria-pressed="${this.regionAptSort === 'price'}">실거래가</button>
+          <button type="button" class="chip ${this.regionAptSort === 'jeonse' ? 'active' : ''}" data-rapt-sort="jeonse" aria-pressed="${this.regionAptSort === 'jeonse'}">전세가율</button>
         </div>
+        <div class="rank-order" id="drawer-apt-order" role="group" aria-label="단지 정렬 방향"><button type="button" data-drawer-direction="desc" aria-pressed="${this.drawerAptDirection === 'desc'}">높은 값 먼저</button><button type="button" data-drawer-direction="asc" aria-pressed="${this.drawerAptDirection === 'asc'}">낮은 값 먼저</button></div>
+        <div class="rank-note">${this.sortNote(this.regionAptSort)}</div>
         ${basis ? `<div class="rate-basis" data-jeonse-basis>${esc(basis)}</div>` : ''}
         <div class="card-list">
           ${top
@@ -2527,7 +2580,7 @@ export class MapUI {
                       <div class="mc-region">${esc(a.dong)}${yr ? ` · ${yr}` : ''} · ${a.tradeCount}건</div>
                       <div class="mc-title">${esc(a.name)}</div>${mixedTag(a)}
                     </div>
-                    <strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong>
+                    <span class="rank-value">${this.rankBadge(ranks.get(a.id))}<strong class="rac-price">${p > 0 ? `${p.toFixed(1)}억` : '—'}</strong></span>
                   </div>
                   <div class="mc-meta">
                     <span>${fmt(a.latestArea, 0, '㎡')}</span>
@@ -2610,6 +2663,14 @@ export class MapUI {
         const s = btn.dataset.raptSort as 'trades' | 'price' | 'jeonse';
         this.regionAptSort = s;
         this.renderCurrentDrawer(false);
+      });
+    });
+
+    container.querySelectorAll<HTMLButtonElement>('[data-drawer-direction]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.drawerAptDirection = btn.dataset.drawerDirection as Direction;
+        this.renderCurrentDrawer(false);
+        document.querySelector<HTMLButtonElement>(`[data-drawer-direction="${this.drawerAptDirection}"]`)?.focus({ preventScroll: true });
       });
     });
 
@@ -3316,10 +3377,22 @@ export class MapUI {
       chip.addEventListener('click', () => {
         document.querySelectorAll('#apt-sort-chips .chip').forEach((c) => c.classList.remove('active'));
         chip.classList.add('active');
-        this.aptSort = (chip.dataset.sort as 'trades' | 'price' | 'jeonse' | 'year') || 'trades';
+        this.aptSort = (chip.dataset.sort as AptSort) || 'trades';
+        this.aptSortExplicit = true;
+        document.querySelectorAll<HTMLButtonElement>('#apt-sort-chips .chip').forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
         this.renderComplexList();
       });
     });
+
+    document.querySelectorAll<HTMLButtonElement>('#apt-order [data-direction]').forEach((btn) => btn.addEventListener('click', () => {
+      this.aptDirection = btn.dataset.direction as Direction;
+      this.aptSortExplicit = true;
+      this.renderComplexList();
+    }));
+    document.querySelectorAll<HTMLButtonElement>('#region-order [data-direction]').forEach((btn) => btn.addEventListener('click', () => {
+      this.regionDirection = btn.dataset.direction as Direction;
+      this.renderRegionList();
+    }));
 
     // Search & grade filter
     const searchInput = document.getElementById('region-search') as HTMLInputElement;

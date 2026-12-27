@@ -2536,3 +2536,15 @@ button.source-pill::after { content: ''; position: absolute; inset: -14px -6px; 
   .apt-filter > summary, .af-row input, .af-quick button, .af-chip, .af-reset { min-height: 34px; }
   .af-body { gap: 5px; }
 }
+
+/* Sorting direction stays visible and reachable on narrow screens. */
+.rank-order { display: flex; gap: 4px; flex-wrap: wrap; }
+.rank-order button { flex: 1 1 auto; min-height: 32px; padding: 4px 9px; border: 1px solid var(--glass-border); color: var(--text-sub); background: transparent; border-radius: 6px; font: inherit; font-weight: 700; font-size: 11px; cursor: pointer; }
+.rank-order button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--glass-strong, transparent); }
+.rank-order button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rank-note { color: var(--text-sub); font-size: 10px; line-height: 1.4; padding: 2px 0 4px; }
+.apt-rank { display: inline-block; color: var(--accent); font-weight: 800; font-size: 10px; margin-right: 5px; white-space: nowrap; }
+.drawer-apt-sort { flex-wrap: wrap; }
+@media (max-width: 820px) { .rank-order button { min-height: 44px; } #apt-sort-chips .chip, .drawer-apt-sort .chip { min-height: 44px; } }
+
+.rank-value { display: inline-flex; align-items: center; flex-shrink: 0; gap: 3px; }

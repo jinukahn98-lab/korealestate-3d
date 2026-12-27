@@ -38,7 +38,7 @@ const server = await preview({
 });
 const base = server.resolvedUrls.local[0];
 // 앞 시험의 그래픽 자원이 다음 시험에 쌓이지 않게 시험마다 새로 띄운다 (동시에는 WORKERS 개만).
-const launch = () => chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+const launch = () => chromium.launch({ channel: 'chrome', args: process.platform === 'darwin' ? ['--use-angle=metal'] : ['--use-angle=d3d11'] });
 
 /** 페이지 안에서 도는 가짜 카카오 SDK. window.__qa 로 실패·응답 보류를 조절한다. */
 function stubKakao(places) {
@@ -1300,6 +1300,42 @@ const mobileTests = {
     const s = await state(page); ok(s.rings === 0 && !s.open, '닫은 뒤 상태');
   },
 };
+
+Object.assign(tests, Object.fromEntries([false, true].map((mobile) => [`정렬 방향: 단지·지역 상세·지역순위 (${mobile ? '모바일' : 'PC'})`, Object.assign(async (page) => {
+  const panel = async () => page.evaluate(() => { if (document.getElementById('left-panel').classList.contains('collapsed')) document.getElementById('btn-panel-toggle').click(); document.querySelector('[data-tab="complex"]').click(); });
+  const cards = async () => page.evaluate(() => [...document.querySelectorAll('#complex-list .complex-card')].map(e => ({ id: e.dataset.aptId, rank: Number(e.querySelector('[data-list-rank]')?.dataset.listRank || 0), rate: Number(e.querySelector('[data-rate]')?.dataset.rate || NaN), price: Number(e.querySelector('.mc-meta strong')?.innerText.replace('억','')), n: Number(e.querySelector('.mc-tag')?.innerText.replace(/[건,]/g,'')) })));
+  const action = async sel => page.locator(sel).click();
+  await panel();
+  await page.waitForFunction(() => document.querySelector('#complex-list .complex-card') && document.querySelector('#apt-count-label [data-jeonse-basis]'), null, { timeout: 30000 });
+  const highRank = a => a.every((v,i) => !i || v.rank >= a[i-1].rank);
+  const lowRank = a => a.every((v,i) => !i || v.rank <= a[i-1].rank);
+  for (const sort of ['trades','price','jeonse','year']) {
+    await action(`#apt-sort-chips [data-sort="${sort}"]`); await action('#apt-order [data-direction="desc"]');
+    const hi = await cards(); ok(hi.length===80 && hi.every(x=>x.rank>0) && hi[0].rank===1 && highRank(hi), `${sort} 높은 순`, hi.slice(0,3));
+    await action('#apt-order [data-direction="asc"]'); const lo = await cards();
+    ok(lo.length===80 && lo.every(x=>x.rank>0) && lo[0].rank>80 && lowRank(lo) && hi[0].id!==lo[0].id, `${sort} 낮은 순`, lo.slice(0,3));
+    if(sort==='price') ok(lo.every((v,i)=>!i || v.price>=lo[i-1].price), '실거래 가격 오름차순',lo.slice(0,3));
+    if(sort==='trades') ok(lo.every((v,i)=>!i || v.n>=lo[i-1].n), '거래량 오름차순',lo.slice(0,3));
+  }
+  await action('#apt-sort-chips [data-sort="jeonse"]');
+  const low = await cards(); ok(low[0].rank>=2070 && low.at(-1).rank>=1990,'2074개 전체 낮은 순 먼저',low.slice(0,2));
+  await action('#apt-prov-chips [data-prov="경기"]'); const emptyHi = await cards(); ok(emptyHi.length===80 && emptyHi.every(x=>!x.rank),'값 없음 순위 밖',emptyHi[0]);
+  await action('#apt-order [data-direction="desc"]'); const emptyLo = await cards(); ok(emptyHi.map(x=>x.id).join()===emptyLo.map(x=>x.id).join(),'값 없음은 두 방향 동일');
+  await action('#apt-prov-chips [data-prov="all"]'); await action('#apt-order [data-direction="asc"]');
+  const accessible = await page.evaluate(() => ({pressed:document.querySelector('#apt-order [aria-pressed=true]')?.dataset.direction, height:document.querySelector('#apt-order button').getBoundingClientRect().height, wide:document.documentElement.scrollWidth>innerWidth}));
+  ok(accessible.pressed==='asc' && accessible.height>=(mobile?44:32) && !accessible.wide,'방향 접근성',accessible);
+  await shot(page,`rank-order-${mobile?'mobile':'pc'}`);
+  await regionTab(page); const region = () => page.evaluate(() => ({names:[...document.querySelectorAll('.region-row')].map(e=>e.dataset.region), rank:document.querySelectorAll('.r-rank').length,note:document.getElementById('region-order-note').innerText}));
+  await action('#region-order [data-direction="desc"]'); const regHi=await region(); await action('#region-order [data-direction="asc"]'); const regLo=await region();
+  ok(regHi.rank===0 && regLo.rank===0 && regHi.names.join()===regLo.names.slice().reverse().join() && /순위가 없어/.test(regLo.note),'오래된 지역 순위 미표시',regLo);
+  await page.evaluate(() => document.querySelector('.region-row[data-region="서울특별시 송파구"]').click());
+  await page.waitForFunction(()=>document.querySelector('#drawer-apt-order'),null,{timeout:20000});
+  const drawer=()=>page.evaluate(()=>[...document.querySelectorAll('.region-apt-card')].map(e=>({id:e.dataset.jumpAptId,rank:Number(e.querySelector('[data-list-rank]')?.dataset.listRank||0)})));
+  await action('[data-rapt-sort="jeonse"]'); await action('#drawer-apt-order [data-drawer-direction="desc"]'); const dh=await drawer();
+  await action('#drawer-apt-order [data-drawer-direction="asc"]'); const dl=await drawer();
+  ok(dh.length===10 && dl.length===10 && dh[0].rank===1 && dl[0].rank>10 && highRank(dh) && lowRank(dl),'지역 상세 전체 정렬 후 10개', {dh,dl});
+  ok(await page.evaluate(()=>document.getElementById('d-title').innerText)==='서울특별시 송파구','선택 지역 유지');
+}, {opt:{mobile}})])));
 
 const jobs = [...Object.entries(tests).map(([n, f]) => [n, f, f.opt ?? {}]), ...Object.entries(mobileTests).map((t) => [...t, { mobile: true }])]
   .filter(([n]) => !process.env.ONLY || process.env.ONLY.split(',').some((k) => n.includes(k)));

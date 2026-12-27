@@ -137,6 +137,10 @@
         <button class="chip" data-metric="volume">거래량</button>
         <button class="chip" data-metric="score">과거 점수</button>
       </div>
+      <div class="rank-order" id="region-order" role="group" aria-label="지역 정렬 방향">
+        <button type="button" data-direction="desc" aria-pressed="true">1위부터</button><button type="button" data-direction="asc" aria-pressed="false">낮은 순위부터</button>
+      </div>
+      <div class="rank-note" id="region-order-note" role="status"></div>
       <div class="data-note" id="score-note"></div>
       <button type="button" id="btn-score-history" class="mini-btn hidden" aria-pressed="false">과거 점수 기록 보기</button>
       <div class="grade-chips" id="grade-chips">
@@ -163,11 +167,15 @@
             <button class="chip" data-prov="인천">인천</button>
           </div>
           <div class="apt-filter-row" id="apt-sort-chips">
-            <button class="chip active" data-sort="trades">거래량순</button>
-            <button class="chip" data-sort="price">실거래가</button>
-            <button class="chip" data-sort="jeonse">전세가율</button>
-            <button class="chip" data-sort="year">신축순</button>
+            <button class="chip active" data-sort="trades" aria-pressed="true">거래량순</button>
+            <button class="chip" data-sort="price" aria-pressed="false">실거래가</button>
+            <button class="chip" data-sort="jeonse" aria-pressed="false">전세가율</button>
+            <button class="chip" data-sort="year" aria-pressed="false">신축순</button>
           </div>
+          <div class="rank-order" id="apt-order" role="group" aria-label="단지 정렬 방향">
+            <button type="button" data-direction="desc" aria-pressed="true">높은 값 먼저</button><button type="button" data-direction="asc" aria-pressed="false">낮은 값 먼저</button>
+          </div>
+          <div class="rank-note" id="apt-order-note" role="status"></div>
           <details id="apt-filter" class="apt-filter">
             <summary>가격·면적·세대수 조건</summary>
             <div class="af-body">

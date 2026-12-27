@@ -6,6 +6,7 @@
 
 import { cohortBlock } from './cohort';
 import { byRate, jeonseView, type JeonsePair, type JeonseView } from './jeonse';
+import { direction, type Direction } from './rankSort';
 import type { Benchmarks, RealAptComplex } from './types';
 
 export type CurrentJeonse = { ok: true; pair: JeonsePair; view: JeonseView } | { ok: false; why: string; short: string };
@@ -23,8 +24,8 @@ const text = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const byName = (a: RealAptComplex, b: RealAptComplex) => text(a.name, b.name) || text(a.region, b.region) || text(a.dong, b.dong) || text(a.id, b.id);
 
 /** 반올림하지 않은 비율이 높은 순, 같으면 이름·지역·동 순. 받은 차례와 상관없이 늘 같다. */
-export function orderByJeonse(list: RealAptComplex[], of: (a: RealAptComplex) => CurrentJeonse): { rated: RealAptComplex[]; unrated: RealAptComplex[] } {
+export function orderByJeonse(list: RealAptComplex[], of: (a: RealAptComplex) => CurrentJeonse, d: Direction = 'desc'): { rated: RealAptComplex[]; unrated: RealAptComplex[] } {
   const rated: { a: RealAptComplex; pair: JeonsePair }[] = [], unrated: RealAptComplex[] = [];
   for (const a of list) { const j = of(a); if (j.ok) rated.push({ a, pair: j.pair }); else unrated.push(a); }
-  return { rated: rated.sort((x, y) => byRate(x.pair, y.pair) || byName(x.a, y.a)).map((x) => x.a), unrated: unrated.sort(byName) };
+  return { rated: rated.sort((x, y) => direction(d) * byRate(x.pair, y.pair) || byName(x.a, y.a)).map((x) => x.a), unrated: unrated.sort(byName) };
 }
